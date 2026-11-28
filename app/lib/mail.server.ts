@@ -1,6 +1,7 @@
-// E-mail de saída por SMTP (caixa contato@ da Hostinger). Sem as variáveis, não envia nada e o site segue normal.
-// Variáveis (Coolify, só Runtime): SMTP_HOST (smtp.hostinger.com), SMTP_PORT (465), SMTP_USER (contato@respawnou.com.br),
-// SMTP_PASSWORD, MAIL_FROM (opcional, "Respawnou <contato@respawnou.com.br>"). Copiado do animeprofile, com destinatário.
+// E-mail de saída por SMTP (Zoho Mail: uma conta, admin@animeprofile.com.br, com o apelido contato@ de cada site).
+// Sem as variáveis, não envia nada e o site segue normal. Variáveis (Coolify, só Runtime): SMTP_HOST (smtppro.zoho.com),
+// SMTP_PORT (465), SMTP_USER (admin@animeprofile.com.br), SMTP_PASSWORD (senha de aplicativo do Zoho), MAIL_FROM
+// ("Respawnou <contato@respawnou.com.br>"). Copiado do animeprofile, com destinatário.
 import nodemailer from "nodemailer";
 import { SITE } from "~/lib/site";
 

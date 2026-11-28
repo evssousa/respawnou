@@ -146,11 +146,12 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **E-mails automáticos do patrocinado (2026-11-28):** cadastrar no Coolify (só Runtime) `SMTP_HOST=smtp.hostinger.com`,
-  `SMTP_PORT=465`, `SMTP_USER=contato@respawnou.com.br`, `SMTP_PASSWORD` (senha da caixa contato@; se não lembrar, trocar no
-  hPanel em E-mails) e `MAIL_FROM=Respawnou <contato@respawnou.com.br>`; reiniciar. Sem isso o cliente não recebe nada (foi o
-  que aconteceu no 1º teste) e o painel mostra o aviso amarelo. Depois: novo pedido de teste com **valor combinado 1,00**.
-
+- **E-mails automáticos do patrocinado (2026-11-28):** o e-mail é o **Zoho Mail** (uma conta, `admin@animeprofile.com.br`,
+  com o apelido `contato@` de cada site; login pelo Google). (1) Em accounts.zoho.com → Segurança → **Senhas específicas de
+  aplicativo** → gerar uma com o nome "Respawnou site"; (2) no Coolify (só Runtime): `SMTP_HOST=smtppro.zoho.com`,
+  `SMTP_PORT=465`, `SMTP_USER=admin@animeprofile.com.br`, `SMTP_PASSWORD` = a senha gerada, `MAIL_FROM=Respawnou
+  <contato@respawnou.com.br>`; reiniciar. Sem isso o cliente não recebe nada (foi o que aconteceu no 1º teste). Depois: novo
+  pedido de teste com **valor combinado 1,00**.
 - **Matérias patrocinadas / Mercado Pago (2026-11-28, `patrocinado.md`, seção "Pendências do dono"):** a conta (CPF) já
   existe e o nome do comércio/fatura **REDE KEST** e a atividade já foram configurados pelo dono (2026-11-28). Falta:
   (1) Pix de teste de R$ 1 pago de outro banco, para ver o que aparece de recebedor (o Pix sempre mostra o titular da conta,
