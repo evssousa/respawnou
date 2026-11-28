@@ -151,7 +151,7 @@ Em ordem (atualizado em 2026-11-22):
   (1) Pix de teste de R$ 1 pago de outro banco, para ver o que aparece de recebedor (o Pix sempre mostra o titular da conta,
   em qualquer site); (3) criar a aplicação "Respawnou" (Checkout Pro) em Suas integrações; (4) ativar as credenciais de produção;
   (5) cadastrar `MERCADO_PAGO_ACCESS_TOKEN` no Coolify (só Runtime); (6) depois que o código estiver no ar, configurar o
-  webhook `https://respawnou.com.br/api/patrocinado/mp` (evento Pagamentos) e cadastrar `MERCADO_PAGO_WEBHOOK_SECRET`;
+  webhook `https://respawnou.com.br/api/patrocinado/mp` (evento **Order (Mercado Pago)**; a aplicação usa a **API de Orders**) e cadastrar `MERCADO_PAGO_WEBHOOK_SECRET`;
   (7) avisar no chat só os nomes das variáveis, nunca os valores; (8) fazer o pagamento real de R$ 1 pelo site junto com o
   Claude. Responder, se quiser, as 10 perguntas do fim do plano (cada uma tem recomendação).
 

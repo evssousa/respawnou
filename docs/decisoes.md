@@ -2,6 +2,12 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-28 — Mercado Pago pela API de Orders (não Preferences)
+
+O painel do Mercado Pago avisa que a API de Preferences "será descontinuada" (na documentação: legada, sem recursos novos).
+Como ainda não havia cobrança nem credencial, o dono preferiu começar já na API de Orders (Checkout Pro). Consequências:
+evento do webhook "Order (Mercado Pago)", sem endereço de aviso por cobrança (uma aplicação por site), sem tarifa no retorno.
+
 ## 2026-11-28 — Matérias patrocinadas: plano em etapas e Mercado Pago compartilhado (`patrocinado.md`)
 
 - **Etapas por urgência** (o dono precisa faturar já): etapa 1 = MVP para cobrar (link pessoal, fila no `/admin`,

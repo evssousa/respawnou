@@ -11,7 +11,7 @@ import { validarEnvio } from "~/patrocinado/checagem";
 import { DURACOES, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
 import { pedidoPorToken, salvarEnvio } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
-import { processarPagamento } from "~/patrocinado/publicar.server";
+import { conciliar } from "~/patrocinado/publicar.server";
 import type { Duracao, ImagemPedido, LinkPedido, Pacote, Status } from "~/patrocinado/tipos";
 
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" };
@@ -31,10 +31,9 @@ async function carregar(token: string) {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   let p = await carregar(params.token);
-  // Volta do Mercado Pago (?payment_id=...): confere o pagamento na hora para já mostrar "confirmado".
-  const paymentId = new URL(request.url).searchParams.get("payment_id");
-  if (paymentId && p.status === "aguardando_pagamento") {
-    await processarPagamento(paymentId).catch((e) => console.error("[patrocinado] volta do checkout:", e));
+  // Volta do Mercado Pago (o link de retorno chega com parâmetros): confere a order na hora para já mostrar "confirmado".
+  if (p.status === "aguardando_pagamento" && new URL(request.url).search.length > 1) {
+    await conciliar(p.id).catch((e) => console.error("[patrocinado] volta do checkout:", e));
     p = (await pedidoPorToken(params.token)) ?? p;
   }
   let urlMateria: string | null = null;

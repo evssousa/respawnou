@@ -1,9 +1,10 @@
-// Mercado Pago (Checkout Pro), sem SDK: só fetch na API. A segurança real é sempre CONSULTAR o pagamento na API
-// (nunca confiar no corpo do aviso). A mesma conta recebe dos 4 sites: cada cobrança leva o prefixo do site em
-// external_reference, o nome do site na fatura e o endereço de aviso do site (docs/patrocinado.md, PT9).
+// Mercado Pago, Checkout Pro pela API de Orders (a de Preferences virou legada), sem SDK: só fetch na API.
+// A segurança real é sempre CONSULTAR a order na API (nunca confiar no corpo do aviso). A mesma conta recebe dos 4
+// sites: cada order leva o prefixo do site em external_reference e o nome do site na fatura (docs/patrocinado.md, PT9).
+// O endereço do aviso NÃO vai na order: é configurado na aplicação do site no painel do Mercado Pago (evento "Order").
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { absoluteUrl } from "~/lib/site";
-import { DURACOES, MARCA_FATURA, PACOTES, PRAZO_PAGAMENTO_DIAS, PREFIXO, ROTA_AVISO, ROTA_PEDIDO, SITE_NOME } from "./config";
+import { DURACOES, MARCA_FATURA, PACOTES, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO, SITE_NOME } from "./config";
 import { idDaReferencia, referencia } from "./referencia";
 import type { Pedido } from "./tipos";
 
@@ -11,89 +12,92 @@ const API = "https://api.mercadopago.com";
 const token = () => process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() || "";
 export const mpConfigurado = () => Boolean(token());
 
-/** "2026-12-05T14:00:00.000-03:00" (o Mercado Pago pede data com fuso). */
-const isoBR = (d: Date) => `${new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 23)}-03:00`;
-
 export { idDaReferencia, referencia };
 
-async function mp<T>(path: string, init: RequestInit = {}): Promise<{ ok: true; data: T } | { ok: false; erro: string }> {
+const reais = (cents: number) => (cents / 100).toFixed(2);
+
+async function mp<T>(path: string, init: RequestInit = {}): Promise<{ ok: true; data: T } | { ok: false; status: number; erro: string }> {
   try {
     const res = await fetch(`${API}${path}`, {
       ...init,
       headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
       signal: AbortSignal.timeout(20_000),
     });
-    const body = (await res.json().catch(() => null)) as T & { message?: string };
-    if (!res.ok) return { ok: false, erro: `Mercado Pago respondeu ${res.status}${body?.message ? `: ${body.message}` : ""}` };
+    const body = (await res.json().catch(() => null)) as T & { message?: string; errors?: { code?: string; message?: string }[] };
+    if (!res.ok) {
+      const det = body?.errors?.map((e) => e.message || e.code).join("; ") || body?.message || "";
+      return { ok: false, status: res.status, erro: `Mercado Pago respondeu ${res.status}${det ? `: ${det}` : ""}` };
+    }
     return { ok: true, data: body };
   } catch (e) {
-    return { ok: false, erro: `Mercado Pago fora do ar (${(e as Error).message}).` };
+    return { ok: false, status: 0, erro: `Mercado Pago fora do ar (${(e as Error).message}).` };
   }
 }
 
+/** Cria a order do Checkout Pro. Guardamos o id da order em mp_preference_id e o checkout_url em mp_init_point. */
 export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoint: string; expira: Date } | { erro: string }> {
   if (!mpConfigurado()) return { erro: "Mercado Pago não configurado (falta a variável MERCADO_PAGO_ACCESS_TOKEN no Coolify)." };
   if (!p.priceCents || !p.package || !p.duration) return { erro: "Pedido sem valor ou pacote." };
-  const agora = new Date();
-  const expira = new Date(agora.getTime() + PRAZO_PAGAMENTO_DIAS * 86400_000);
+  const expira = new Date(Date.now() + PRAZO_PAGAMENTO_DIAS * 86400_000);
   const link = absoluteUrl(`${ROTA_PEDIDO}/${p.token}`);
   const ref = referencia(p.id);
-  const r = await mp<{ id: string; init_point: string }>("/checkout/preferences", {
+  const valor = reais(p.priceCents);
+  const r = await mp<{ id: string; checkout_url?: string }>("/v1/orders", {
     method: "POST",
-    headers: { "X-Idempotency-Key": `${ref}-${p.submissions}-${p.priceCents}-${agora.getTime()}` },
+    headers: { "X-Idempotency-Key": `${ref}-${Date.now()}` },
     body: JSON.stringify({
+      type: "online",
+      processing_mode: "manual",
+      total_amount: valor,
+      external_reference: ref,
+      expiration_time: `P${PRAZO_PAGAMENTO_DIAS}D`,
+      description: `Publicidade ${SITE_NOME}`,
+      payer: { email: p.contactEmail },
       items: [
         {
-          id: ref,
+          external_code: ref,
           title: `Publicidade ${SITE_NOME}: ${PACOTES[p.package].nome} (${DURACOES[p.duration].nome})`,
-          quantity: 1,
-          unit_price: p.priceCents / 100,
-          currency_id: "BRL",
           category_id: "services",
+          quantity: 1,
+          unit_price: valor,
         },
       ],
-      payer: { email: p.contactEmail },
-      external_reference: ref,
-      notification_url: absoluteUrl(`${ROTA_AVISO}?src=${PREFIXO}`),
-      back_urls: { success: link, pending: link, failure: link },
-      auto_return: "approved",
-      statement_descriptor: MARCA_FATURA,
-      payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "atm" }], installments: 1 },
-      expires: true,
-      expiration_date_from: isoBR(agora),
-      expiration_date_to: isoBR(expira),
-      metadata: { site: PREFIXO, order_id: p.id },
+      config: {
+        statement_descriptor: MARCA_FATURA,
+        online: { success_url: link, failure_url: link, pending_url: link, auto_return: "approved" },
+        payment_method: { max_installments: 1 },
+      },
     }),
   });
   if (!r.ok) return { erro: r.erro };
-  if (!r.data.init_point) return { erro: "O Mercado Pago não devolveu o link de pagamento." };
-  return { id: r.data.id, initPoint: r.data.init_point, expira };
+  if (!r.data.checkout_url) return { erro: "O Mercado Pago não devolveu o link de pagamento (checkout_url)." };
+  return { id: r.data.id, initPoint: r.data.checkout_url, expira };
 }
 
-export interface Pagamento {
-  id: number | string;
-  status: string;
-  status_detail?: string;
+export interface Order {
+  id: string;
+  status: string; // created | processing | action_required | processed | refunded | canceled | failed
+  status_detail?: string; // accredited | partially_refunded | refunded | canceled | in_process ...
   external_reference?: string | null;
-  transaction_amount?: number;
-  currency_id?: string;
-  fee_details?: { amount: number }[];
-  date_approved?: string | null;
+  total_amount?: string;
+  total_paid_amount?: string;
+  currency?: string;
+  transactions?: {
+    payments?: { id: string; status?: string; status_detail?: string; amount?: string; paid_amount?: string; payment_method?: { id?: string; type?: string } }[];
+    refunds?: { id: string; status?: string; amount?: string }[];
+    chargebacks?: { id: string; status?: string }[];
+  };
 }
 
-export const consultarPagamento = (id: string) => mp<Pagamento>(`/v1/payments/${encodeURIComponent(id)}`);
+export const consultarOrder = (id: string) => mp<Order>(`/v1/orders/${encodeURIComponent(id)}`);
 
-/** Pagamentos de um pedido, mais novo primeiro (conciliação: cobre aviso perdido). */
-export async function pagamentosDoPedido(id: number): Promise<Pagamento[]> {
-  if (!mpConfigurado()) return [];
-  const r = await mp<{ results: Pagamento[] }>(`/v1/payments/search?external_reference=${referencia(id)}&sort=date_created&criteria=desc`);
-  return r.ok ? (r.data.results ?? []) : [];
-}
-
-/** Assinatura do aviso (cabeçalhos x-signature "ts=...,v1=..." e x-request-id). Sem segredo configurado: aceita. */
-export function assinaturaValida(request: Request, dataId: string): boolean {
+/**
+ * Assinatura do aviso (cabeçalhos x-signature "ts=...,v1=..." e x-request-id; manifesto do Mercado Pago
+ * "id:<data.id>;request-id:<x-request-id>;ts:<ts>;"). Sem segredo configurado: null (não dá para conferir).
+ */
+export function assinaturaValida(request: Request, dataId: string): boolean | null {
   const secret = process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim();
-  if (!secret) return true;
+  if (!secret) return null;
   const sig = request.headers.get("x-signature") ?? "";
   const requestId = request.headers.get("x-request-id");
   const parts = Object.fromEntries(

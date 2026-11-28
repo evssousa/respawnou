@@ -4,48 +4,56 @@
 import { apagarPasta, publicarImagem, urlAdmin } from "./arquivos.server";
 import { DURACOES } from "./config";
 import { exec, query } from "./db";
-import { consultarPagamento, idDaReferencia, mpConfigurado, pagamentosDoPedido, type Pagamento } from "./mercadopago.server";
+import { consultarOrder, idDaReferencia, mpConfigurado, type Order } from "./mercadopago.server";
 import { evento, pedidoPorId, sqlData } from "./pedidos.server";
 import type { Pedido } from "./tipos";
 
-const centavos = (v: number | undefined) => Math.round(Number(v ?? 0) * 100);
+const centavos = (v: string | number | undefined) => Math.round(Number(v ?? 0) * 100);
 
-/** Aviso, volta do checkout, botão do painel e varredura passam por aqui. Idempotente. */
-export async function processarPagamento(paymentId: string): Promise<string> {
-  if (!/^\d{1,30}$/.test(paymentId)) return "id inválido";
+/** Aviso, volta do checkout, botão do painel e varredura passam por aqui (id da order, "ORD..."). Idempotente. */
+export async function processarOrder(orderId: string): Promise<string> {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) return "id inválido";
   if (!mpConfigurado()) return "Mercado Pago não configurado";
-  const r = await consultarPagamento(paymentId);
+  const r = await consultarOrder(orderId);
   if (!r.ok) {
-    await evento(null, "erro", { onde: "consulta", paymentId, msg: r.erro });
-    // 4xx (pagamento inexistente, ex.: o "Simular" do painel do Mercado Pago): responde 200 para não repetir o aviso.
-    if (/respondeu 4\d\d/.test(r.erro)) return "pagamento não encontrado";
+    await evento(null, "erro", { onde: "consulta", orderId, msg: r.erro });
+    // 4xx (order inexistente, ex.: o "Simular" do painel do Mercado Pago): responde 200 para não repetir o aviso.
+    if (r.status >= 400 && r.status < 500) return "order não encontrada";
     throw new Error(r.erro);
   }
-  return aplicarPagamento(r.data);
+  return aplicarOrder(r.data);
 }
 
-async function aplicarPagamento(pg: Pagamento): Promise<string> {
-  const id = idDaReferencia(pg.external_reference);
+/** Paga = status "processed" (accredited ou partially_refunded) e valor pago cobrindo o pedido. */
+const paga = (o: Order) => o.status === "processed" && ["accredited", "partially_refunded"].includes(o.status_detail ?? "accredited");
+
+async function aplicarOrder(o: Order): Promise<string> {
+  const id = idDaReferencia(o.external_reference);
   if (id == null) return "não é deste site"; // outro site da mesma conta: ignora
   const p = await pedidoPorId(id);
   if (!p) {
-    await evento(null, "erro", { onde: "pagamento", msg: "pedido não encontrado", ref: pg.external_reference, paymentId: String(pg.id) });
+    await evento(null, "erro", { onde: "pagamento", msg: "pedido não encontrado", ref: o.external_reference, orderId: o.id });
     return "pedido não encontrado";
   }
-  const valor = centavos(pg.transaction_amount);
-  await evento(id, "mp_aviso", { paymentId: String(pg.id), status: pg.status, detalhe: pg.status_detail, valor });
-  await exec("UPDATE sponsored_orders SET mp_status = ? WHERE id = ?", [pg.status, id]);
+  const valor = centavos(o.total_paid_amount ?? o.total_amount);
+  const metodo = o.transactions?.payments?.[0]?.payment_method?.type ?? o.transactions?.payments?.[0]?.payment_method?.id;
+  await evento(id, "mp_aviso", { orderId: o.id, status: o.status, detalhe: o.status_detail, valor, metodo });
+  await exec("UPDATE sponsored_orders SET mp_status = ? WHERE id = ?", [`${o.status}/${o.status_detail ?? ""}`.slice(0, 30), id]);
 
-  if (pg.status === "approved") {
-    if (pg.currency_id && pg.currency_id !== "BRL") return erro(id, "moeda diferente de BRL");
+  const estorno = o.status === "refunded" || (o.transactions?.chargebacks?.length ?? 0) > 0;
+  if (estorno) {
+    if (["pago", "no_ar"].includes(p.status) && p.mpPaymentId === o.id) {
+      await retirar(id, "estorno");
+      return "retirado (estorno)";
+    }
+    return `registrado (${o.status})`;
+  }
+  if (paga(o)) {
+    if (o.currency && o.currency !== "BRL") return erro(id, "moeda diferente de BRL");
     if (!p.priceCents || valor < p.priceCents - 1) return erro(id, `valor diferente (pago ${valor}, esperado ${p.priceCents})`);
-    return marcarPago(p, pg);
+    return marcarPago(p, o, valor);
   }
-  if ((pg.status === "refunded" || pg.status === "charged_back") && ["pago", "no_ar"].includes(p.status) && p.mpPaymentId === String(pg.id)) {
-    await retirar(id, "estorno");
-    return "retirado (estorno)";
-  }
-  return `registrado (${pg.status})`;
+  return `registrado (${o.status}/${o.status_detail ?? ""})`;
 }
 
 async function erro(id: number, msg: string) {
@@ -54,18 +62,18 @@ async function erro(id: number, msg: string) {
 }
 
 /** Publica a matéria paga. Só age se o pedido estiver esperando pagamento (ou expirou, mas o cliente pagou no limite). */
-export async function marcarPago(p: Pedido, pg: Pagamento): Promise<string> {
-  const fee = (pg.fee_details ?? []).reduce((s, f) => s + centavos(f.amount), 0);
+export async function marcarPago(p: Pedido, o: Order, valor: number): Promise<string> {
+  // A API de Orders não traz a tarifa por pagamento: fee_cents fica vazio (a tela Receita da etapa 2 resolve).
   const claim = await exec(
-    `UPDATE sponsored_orders SET status = 'pago', mp_payment_id = ?, paid_cents = ?, fee_cents = ?, paid_at = UTC_TIMESTAMP(), closed_at = NULL
+    `UPDATE sponsored_orders SET status = 'pago', mp_payment_id = ?, paid_cents = ?, paid_at = UTC_TIMESTAMP(), closed_at = NULL
      WHERE id = ? AND status IN ('aguardando_pagamento','expirado') AND mp_payment_id IS NULL`,
-    [String(pg.id), centavos(pg.transaction_amount), fee || null, p.id],
+    [o.id, valor, p.id],
   ).catch((e) => {
     if (String(e?.code) === "ER_DUP_ENTRY") return { affected: 0, insertId: 0 };
     throw e;
   });
   if (!claim.affected) return "já processado";
-  await evento(p.id, "pago", { paymentId: String(pg.id), valor: centavos(pg.transaction_amount), tarifa: fee });
+  await evento(p.id, "pago", { orderId: o.id, valor });
 
   if (!p.postId) {
     await evento(p.id, "erro", { onde: "publicar", msg: "pedido pago sem rascunho: publicar à mão" });
@@ -110,13 +118,12 @@ export async function retirar(id: number, motivo: "vencido" | "estorno" | "manua
   await evento(id, motivo);
 }
 
-/** Procura pagamento aprovado do pedido direto na API (botão do painel e varredura). */
+/** Confere a order do pedido direto na API (volta do checkout, botão do painel e varredura: cobre aviso perdido). */
 export async function conciliar(id: number): Promise<string> {
   if (!mpConfigurado()) return "Mercado Pago não configurado.";
-  const lista = await pagamentosDoPedido(id);
-  const aprovado = lista.find((x) => x.status === "approved");
-  if (aprovado) return aplicarPagamento(aprovado);
-  return lista.length ? `nenhum aprovado (${lista.map((x) => x.status).join(", ")})` : "nenhum pagamento encontrado";
+  const p = await pedidoPorId(id);
+  if (!p?.mpPreferenceId) return "pedido sem order no Mercado Pago";
+  return processarOrder(p.mpPreferenceId);
 }
 
 let rodando = false;

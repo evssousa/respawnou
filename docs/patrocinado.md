@@ -681,7 +681,16 @@ Patrocinado), `docs/arquitetura.md` (variáveis `MERCADO_PAGO_*`), `docs/README.
 
 # ETAPA 2 — automático (e-mails, IA, prorrogação, pacote de 3, preços, Receita)
 
-### PT15b. Migrar de Preferences para a API de Orders (prioridade da etapa 2)
+### PT15b. Migrar de Preferences para a API de Orders — FEITO em 2026-11-28 (antes da 1ª cobrança, a pedido do dono)
+Como ficou: `mercadopago.server.ts` cria `POST /v1/orders` (`type: "online"`, `processing_mode: "manual"`, valores em texto,
+`expiration_time: "P7D"`, `config.statement_descriptor`, `config.online.success_url/failure_url/pending_url`,
+`config.payment_method.max_installments: 1`) e guarda o id da order (`ORD...`) em `mp_preference_id` e o `checkout_url` em
+`mp_init_point`; pago = `status "processed"` + `status_detail "accredited"`; `mp_payment_id` guarda o id da order; estorno =
+`status "refunded"` ou `transactions.chargebacks` com item. O aviso (`api.patrocinado-mp.ts`) aceita só `type=order` e sempre
+consulta `GET /v1/orders/{id}`; a assinatura é conferida e só registrada quando falha (o manifesto da API de Orders não está
+documentado). A conciliação consulta a order guardada do pedido. Sem `notification_url` na order: o aviso vem só do endereço
+cadastrado na aplicação do site (por isso uma aplicação por site). A API de Orders não traz a tarifa: `fee_cents` fica vazio.
+Texto original do passo:
 O Mercado Pago marcou a API de Preferences como legada: ela continua funcionando, mas recursos novos só saem na API de
 Orders, e o painel avisa que ela "será descontinuada" (2026-11-28, sem data oficial). A etapa 1 usa Preferences para faturar
 já (mesmo token de acesso). Migrar `mercadopago.server.ts` para `POST /v1/orders` (Checkout Pro devolve `checkout_url`),
@@ -825,7 +834,7 @@ A conta Mercado Pago (CPF) **já está criada**. Falta, nesta ordem:
 5. **Cadastrar no Coolify:** painel → projeto `respawnou` → app `respawnou` → **Environment Variables** → adicionar
    `MERCADO_PAGO_ACCESS_TOKEN` = o Access Token (marcar só "Runtime", **não** "Build") → salvar. Ainda não reiniciar.
 6. **Webhook (aviso de pagamento):** na aplicação → **Webhooks** → **Configurar notificações** → **Modo produção** → URL
-   `https://respawnou.com.br/api/patrocinado/mp` → evento **Pagamentos** → salvar. Clicar em **Revelar** na "assinatura
+   `https://respawnou.com.br/api/patrocinado/mp` → evento **Order (Mercado Pago)** → salvar. Clicar em **Revelar** na "assinatura
    secreta" e cadastrar no Coolify como `MERCADO_PAGO_WEBHOOK_SECRET` (só "Runtime"). Depois **Restart/Redeploy** no
    Coolify. (Este passo só funciona depois que o PT9 estiver no ar; antes disso o "Simular" dá 404.)
 7. **Me avisar no chat só com os nomes:** "cadastrei `MERCADO_PAGO_ACCESS_TOKEN` e `MERCADO_PAGO_WEBHOOK_SECRET` no
