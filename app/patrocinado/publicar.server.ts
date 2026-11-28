@@ -13,9 +13,12 @@ const centavos = (v: number | undefined) => Math.round(Number(v ?? 0) * 100);
 /** Aviso, volta do checkout, botão do painel e varredura passam por aqui. Idempotente. */
 export async function processarPagamento(paymentId: string): Promise<string> {
   if (!/^\d{1,30}$/.test(paymentId)) return "id inválido";
+  if (!mpConfigurado()) return "Mercado Pago não configurado";
   const r = await consultarPagamento(paymentId);
   if (!r.ok) {
     await evento(null, "erro", { onde: "consulta", paymentId, msg: r.erro });
+    // 4xx (pagamento inexistente, ex.: o "Simular" do painel do Mercado Pago): responde 200 para não repetir o aviso.
+    if (/respondeu 4\d\d/.test(r.erro)) return "pagamento não encontrado";
     throw new Error(r.erro);
   }
   return aplicarPagamento(r.data);
