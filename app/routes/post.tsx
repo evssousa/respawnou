@@ -4,6 +4,7 @@ import type { Route } from "./+types/post";
 import { AdSlot } from "~/components/AdSlot";
 import { ArcadeThumb } from "~/components/ArcadeThumb";
 import { BodyBlock } from "~/components/BodyBlock";
+import { ROTA_TERMOS } from "~/patrocinado/config";
 import { MostRead, PostCard, ScoreBadge } from "~/components/cards";
 import { ShareButtons } from "~/components/ShareButtons";
 import { Art, Hud, Kicker, PlatformTags, SectionTitle } from "~/components/ui";
@@ -113,7 +114,7 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
         {post.sponsor && (
           <p className="-mb-4 font-mono text-[11px] text-muted">
             <span className="font-bold text-body">PUBLICIDADE</span> · conteúdo pago por {post.sponsor.name} ·{" "}
-            <Link to="/conteudo-patrocinado" className="-my-3 inline-block py-3 underline underline-offset-4 hover:text-acc">
+            <Link to={ROTA_TERMOS} className="-my-3 inline-block py-3 underline underline-offset-4 hover:text-acc">
               como funciona
             </Link>
           </p>
@@ -136,7 +137,7 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-dashed border-line-soft py-3 font-mono text-xs text-muted">
             {post.sponsor ? (
               <span>
-                <Link to="/conteudo-patrocinado" className="text-paper underline decoration-acc underline-offset-4 hover:text-acc">
+                <Link to={ROTA_TERMOS} className="text-paper underline decoration-acc underline-offset-4 hover:text-acc">
                   PUBLICIDADE · {post.sponsor.name.toUpperCase()}
                 </Link>
               </span>

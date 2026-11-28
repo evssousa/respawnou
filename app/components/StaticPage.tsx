@@ -24,6 +24,7 @@ export function StaticPage({
   sections = [],
   children,
   after,
+  toc = [],
 }: {
   /** Caminho da página em DOC_PAGES, ex.: "/termos". */
   path: string;
@@ -35,11 +36,14 @@ export function StaticPage({
   children?: ReactNode;
   /** Blocos visuais depois das seções. */
   after?: ReactNode;
+  /** Itens extras no índice "Nesta página", antes das seções (blocos do children com id). */
+  toc?: { id: string; title: string }[];
 }) {
   const doc = docPage(path);
   const index = DOC_PAGES.findIndex((d) => d.to === path);
   const code = `DOC ${String(index + 1).padStart(2, "0")} // ${doc?.group === "legal" ? "LEGAL" : "INSTITUCIONAL"}`;
   const showToc = sections.length > 2;
+  const indice = [...toc, ...sections.map((s) => ({ id: s.id, title: s.title }))];
 
   return (
     <main id="conteudo" className="mx-auto max-w-[1280px] px-4 pt-10 sm:px-6">
@@ -60,10 +64,10 @@ export function StaticPage({
           {showToc && (
             <details className="ch bg-ink-2 lg:hidden">
               <summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-mono text-xs font-bold text-acc">
-                &gt; NESTA PÁGINA ({sections.length})
+                &gt; NESTA PÁGINA ({indice.length})
                 <span aria-hidden>▾</span>
               </summary>
-              <Toc sections={sections} />
+              <Toc sections={indice} />
             </details>
           )}
 
@@ -92,7 +96,7 @@ export function StaticPage({
           {showToc && (
             <nav aria-label="Nesta página" className="hidden lg:block">
               <p className="mb-2 font-mono text-xs font-bold text-acc">&gt; NESTA PÁGINA</p>
-              <Toc sections={sections} />
+              <Toc sections={indice} />
             </nav>
           )}
           <DocNav />
@@ -102,7 +106,7 @@ export function StaticPage({
   );
 }
 
-function Toc({ sections }: { sections: DocSection[] }) {
+function Toc({ sections }: { sections: { id: string; title: string }[] }) {
   return (
     <ol className="flex flex-col border-t border-line lg:border-t-0 lg:border-l">
       {sections.map((s, i) => (

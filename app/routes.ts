@@ -32,7 +32,10 @@ export default [
   route("acessibilidade", "routes/accessibility.tsx"),
   route("mapa-do-site", "routes/sitemap-page.tsx"),
   // Matérias patrocinadas (docs/patrocinado.md): termos (indexável) e link pessoal do cliente (noindex, fora do sitemap).
+  // 301 para /anuncie (página única); fica para sempre: e-mails e matérias antigas usam este endereço.
   route("conteudo-patrocinado", "routes/sponsored-terms.tsx"),
+  // Mídia kit (noindex, fora do sitemap; "Baixar PDF" = impressão do navegador).
+  route("midia-kit", "routes/midia-kit.tsx"),
   route("pedido-patrocinado/:token", "routes/patrocinado-pedido.tsx"),
   route("pedido-patrocinado/:token/imagem/:file", "routes/patrocinado-imagem.ts"),
 

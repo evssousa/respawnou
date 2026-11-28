@@ -35,7 +35,7 @@ export const AD_PREVIEW_KEY = "respawnou:ads-preview";
 
 export type AdsConfig = { enabled: boolean; slots: Partial<Record<AdUnit, string>> };
 
-const NO_ADS = /^\/(admin|busca|sobre|contato|privacidade|termos|cookies|politica-editorial|como-avaliamos|anuncie|faq|acessibilidade|mapa-do-site)(\/|$)/;
+const NO_ADS = /^\/(admin|busca|sobre|contato|privacidade|termos|cookies|politica-editorial|como-avaliamos|anuncie|conteudo-patrocinado|midia-kit|faq|acessibilidade|mapa-do-site)(\/|$)/;
 
 /** A página pode ter anúncio? (cada página ainda aplica as próprias condições do plano) */
 export function adsPathAllowed(pathname: string, search: string) {

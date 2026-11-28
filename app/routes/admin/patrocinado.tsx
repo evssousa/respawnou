@@ -13,6 +13,9 @@ import { contagens, criarPedido, listarPedidos, recebidoNoMes } from "~/patrocin
 import { aPartirDe, formatarReais, lerReais, precoCentavos, TABELA_PADRAO, type TabelaPrecos } from "~/patrocinado/precos";
 import { carregarPrecos, salvarPrecos } from "~/patrocinado/precos.server";
 import { modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
+import { limparCacheKit } from "~/midia-kit/dados.server";
+import { lerManual, salvarManual } from "~/midia-kit/manual.server";
+import { estadoManual, todayInBrazil, type ManualKit } from "~/midia-kit/regras";
 import { SITE } from "~/lib/site";
 import { textoInicial } from "~/patrocinado/textos";
 import type { Status } from "~/patrocinado/tipos";
@@ -41,6 +44,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     precos,
     padrao: TABELA_PADRAO,
     modelos: modelosDeResposta(SITE.url, aPartirDe(precos)),
+    kit: await lerManual(),
+    hoje: todayInBrazil(),
     pedidos: pedidos.map((p) => ({
       id: p.id,
       status: p.status,
@@ -60,6 +65,19 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   await requireAdmin(request);
   const f = await request.formData();
+  if (f.get("intent") === "midia-kit") {
+    const hoje = todayInBrazil();
+    const item = (k: string) => {
+      const v = String(f.get(`${k}_valor`) ?? "").trim();
+      const d = String(f.get(`${k}_data`) ?? "").trim();
+      const valor = v === "" ? null : Number(v.replace(/\D/g, ""));
+      return { valor: valor != null && Number.isFinite(valor) && valor >= 0 ? valor : null, data: /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= hoje ? d : null };
+    };
+    const m: ManualKit = { instagram: item("instagram"), indexadas: item("indexadas") };
+    await salvarManual(m);
+    limparCacheKit();
+    return { erro: null, criado: null, kitOk: "Números do mídia kit salvos." };
+  }
   if (f.get("intent") === "precos" || f.get("intent") === "precos_padrao") {
     if (f.get("intent") === "precos_padrao") {
       await salvarPrecos(null);
@@ -185,6 +203,8 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
       </div>
 
       <Modelos modelos={d.modelos} />
+
+      <KitCard kit={d.kit} hoje={d.hoje} msg={actionData && "kitOk" in actionData ? actionData.kitOk : undefined} />
 
       <Precos precos={d.precos} padrao={d.padrao} msg={actionData && "precosOk" in actionData ? actionData.precosOk : undefined} />
 
@@ -314,6 +334,49 @@ function Modelos({ modelos }: { modelos: Modelo[] }) {
           </details>
         ))}
       </div>
+    </Card>
+  );
+}
+
+function KitCard({ kit, hoje, msg }: { kit: ManualKit; hoje: string; msg?: string }) {
+  const linhas: [keyof ManualKit, string][] = [
+    ["instagram", "Seguidores no Instagram"],
+    ["indexadas", "Páginas no Google (Search Console → Páginas → Indexadas)"],
+  ];
+  return (
+    <Card title="Mídia kit (números que você informa)">
+      {msg && (
+        <div className="mb-3">
+          <Notice>{msg}</Notice>
+        </div>
+      )}
+      <Form method="post" className="grid gap-4 sm:grid-cols-2">
+        <input type="hidden" name="intent" value="midia-kit" />
+        {linhas.map(([k, rotulo]) => {
+          const estado = estadoManual(kit[k], hoje);
+          return (
+            <div key={k} className="flex flex-col gap-2 sm:col-span-2 sm:grid sm:grid-cols-2 sm:gap-4">
+              <Field label={rotulo}>
+                <input name={`${k}_valor`} type="number" min={0} defaultValue={kit[k].valor ?? ""} className={inputCls} />
+              </Field>
+              <Field label="Contado em" hint={estado === "vencido" ? undefined : "Aparece no kit por 90 dias."}>
+                <input name={`${k}_data`} type="date" max={hoje} defaultValue={kit[k].data ?? hoje} className={inputCls} />
+              </Field>
+              {estado === "vencido" && (
+                <div className="sm:col-span-2">
+                  <Notice tone="warn">Vencido: atualize para voltar a aparecer.</Notice>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <Button tone="primary">Salvar números</Button>
+          <a href="/midia-kit" target="_blank" rel="noopener" className="font-mono text-xs font-bold text-acc hover:text-paper">
+            ABRIR MÍDIA KIT ↗
+          </a>
+        </div>
+      </Form>
     </Card>
   );
 }

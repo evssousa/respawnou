@@ -104,6 +104,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 7 | Vídeos, estabilidade na Hostinger (2026-11-24): roteiro em segundo plano com tentativas automáticas quando o Gemini está sobrecarregado, correção automática de roteiro reprovado, montagem em 2 passadas com imagens pelo filtro `movie` (~5 threads em vez de ~25), nova tentativa automática quando a conta fica sem processos (`pthread_create`), prévia da capa sem cache e com "Mover e alinhar", cartões liberados na hora | ✅ no ar; vigiar o limite de processos da conta |
 | 9 | **Matérias patrocinadas, etapa 1** (`patrocinado.md`, PT1–PT15; migration 018): link do cliente, painel `/admin/patrocinado`, Mercado Pago, selo, vencimento, termos | ✅ no ar e testado com pagamento real (2026-11-28); guia para copiar em `app/patrocinado/README.md` |
 | 9 | **Anuncie unificada + Mídia kit com PDF** (`anuncie-midia-kit.md`, AK1–AK14) | ⏳ planejado (2026-11-28); depende dos preços no painel (`settings.sponsored_prices`, em andamento) |
+| 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
+| 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
 

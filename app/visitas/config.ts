@@ -38,6 +38,7 @@ export const VISITAS = {
   /** Títulos fixos das páginas que não são de um conteúdo. */
   fixos: {
     "/": "Página inicial",
+    "/midia-kit": "Mídia kit",
     "/noticias": "Notícias",
     "/artigos": "Artigos",
     "/reviews": "Reviews",

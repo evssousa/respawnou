@@ -1,0 +1,111 @@
+/* Mídia kit: versão de impressão A4 (o "Baixar PDF" usa a impressão do navegador). [SITE nas cores]
+   Papel branco; destaque de texto #3d5200 (o verde-limão no branco não dá contraste); faixas cheias em #c8ff2e. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 12mm 14mm;
+  }
+  body:has(.mk-page) > :not(.mk-page):not(:has(.mk-page)) {
+    display: none !important;
+  }
+  body:has(.mk-page) header:not(.mk-cover),
+  body:has(.mk-page) footer,
+  body:has(.mk-page) nav {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color-scheme: light;
+  }
+  .mk-page {
+    max-width: none;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+  .mk-sheet {
+    clip-path: none;
+    border: 0 !important;
+    background: #fff !important;
+    color: #060807;
+    font-size: 10pt;
+  }
+  .mk-sheet * {
+    color: #060807 !important;
+    border-color: #c9d2c4 !important;
+    background-color: transparent !important;
+  }
+  .mk-sheet .text-acc,
+  .mk-sheet .text-warn {
+    color: #3d5200 !important;
+  }
+  .mk-sheet .text-muted,
+  .mk-sheet .text-body {
+    color: #3f4a3c !important;
+  }
+  .mk-cover {
+    background-image: none !important;
+    padding: 0 0 10pt !important;
+    border-bottom: 4pt solid #c8ff2e !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    gap: 8pt !important;
+  }
+  .mk-cover h1 {
+    font-size: 34pt !important;
+  }
+  .mk-sec {
+    padding: 10pt 0 !important;
+    gap: 8pt !important;
+  }
+  .mk-sec h2 {
+    font-size: 16pt !important;
+  }
+  .mk-sheet dl dd {
+    font-size: 24pt !important;
+  }
+  .mk-contact {
+    background-color: #c8ff2e !important;
+    padding: 12pt !important;
+    clip-path: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .mk-bar > *,
+  .mk-logo-mark .chs {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .mk-bar .bg-acc {
+    background-color: #c8ff2e !important;
+  }
+  .mk-bar .bg-acc-deep {
+    background-color: #3d5200 !important;
+  }
+  .mk-bar .bg-line-soft {
+    background-color: #c9d2c4 !important;
+  }
+  .mk-logo-mark .chs {
+    background-color: #c8ff2e !important;
+  }
+  #formatos {
+    break-before: page;
+  }
+  .mk-sec li,
+  .mk-sheet dl > div,
+  .mk-contact,
+  .mk-card {
+    break-inside: avoid;
+  }
+  .mk-sec h2,
+  .mk-sec h3 {
+    break-after: avoid;
+  }
+  .mk-sheet a {
+    text-decoration: none;
+  }
+  .ch,
+  .chs {
+    clip-path: none !important;
+  }
+}

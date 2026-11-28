@@ -25,7 +25,7 @@ export const MAX_IMAGEM_BYTES = 5 * 1024 * 1024;
 export const MAX_ENVIO_BYTES = 22 * 1024 * 1024;
 
 export const ROTA_PEDIDO = "/pedido-patrocinado";
-export const ROTA_TERMOS = "/conteudo-patrocinado";
+export const ROTA_TERMOS = "/anuncie#como-funciona"; // termos ficam no /anuncie (o antigo /conteudo-patrocinado redireciona)
 export const ROTA_AVISO = "/api/patrocinado/mp";
 
 export const FRASE_FATURA = `A cobrança pode aparecer na fatura do cartão como ${MARCA_FATURA} ou ${REDE}. No Pix, o recebedor aparece como o titular da conta do Mercado Pago.`;
