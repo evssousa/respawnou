@@ -1,26 +1,14 @@
-// E-mails automáticos do patrocinado (docs/patrocinado.md, PT16/PT17): um por mudança de situação, para o cliente,
-// e um aviso para a caixa do site quando chega um envio novo. Nunca lança; sem SMTP configurado só registra no
-// histórico e o botão "Copiar" do painel continua valendo.
+// E-mails automáticos do patrocinado (docs/patrocinado.md, PT16/PT17): um por mudança de situação, para o cliente
+// (HTML no visual do site + texto simples), e um aviso para a caixa do site quando chega um envio novo. Nunca lança;
+// sem SMTP configurado só registra no histórico e o botão "Copiar" do painel continua valendo.
 import { mailConfigured, sendMail } from "~/lib/mail.server";
 import { absoluteUrl } from "~/lib/site";
-import { DURACOES, PACOTES, SITE_NOME } from "./config";
+import { DURACOES, EDITORIAS, MARCA_FATURA, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, PRAZO_LINK_DIAS, REDE, RESPOSTA_DIAS_UTEIS, SITE_NOME } from "./config";
 import { query } from "./db";
+import { html, texto, type Email } from "./email-modelo";
 import { evento, linkDoPedido, pedidoPorId } from "./pedidos.server";
-import { diaBR, formatarReais, quandoBR } from "./precos";
-import { textoDaSituacao } from "./textos";
-import type { Pedido, Status } from "./tipos";
-
-const ASSUNTO: Partial<Record<Status, (p: Pedido) => string>> = {
-  aguardando_envio: () => `Seu link para publicar no ${SITE_NOME}`,
-  em_analise: (p) => `Recebemos sua matéria (pedido #${p.id})`,
-  ajuste: (p) => `Precisamos de um ajuste na sua matéria (pedido #${p.id})`,
-  aguardando_pagamento: (p) => `Matéria aprovada: pagamento liberado (pedido #${p.id})`,
-  pago: (p) => `Pagamento confirmado (pedido #${p.id})`,
-  no_ar: (p) => `Sua matéria está no ar (pedido #${p.id})`,
-  recusado: (p) => `Sobre o seu pedido de publicidade #${p.id}`,
-  encerrado: (p) => `Sua publicação no ${SITE_NOME} terminou (pedido #${p.id})`,
-  expirado: (p) => `O link do seu pedido expirou (pedido #${p.id})`,
-};
+import { diaBR, formatarReais, precoCentavos, quandoBR } from "./precos";
+import type { Pedido } from "./tipos";
 
 async function urlDaMateria(p: Pedido) {
   if (!p.postId) return null;
@@ -28,46 +16,173 @@ async function urlDaMateria(p: Pedido) {
   return post ? absoluteUrl(`/${post.section}/${post.slug}`) : null;
 }
 
-function recibo(p: Pedido) {
-  if (p.paidCents == null) return "";
-  return [
-    "",
-    "— Recibo —",
-    `Pedido: #${p.id}`,
-    `Valor pago: ${formatarReais(p.paidCents)}`,
-    `Data do pagamento: ${quandoBR(p.paidAt, true)}`,
-    p.package ? `Pacote: ${PACOTES[p.package].nome}` : "",
-    p.duration ? `Tempo no ar: ${DURACOES[p.duration].nome}${p.liveUntil ? ` (até ${diaBR(p.liveUntil)})` : ""}` : "",
-    "Recibo simples, sem valor fiscal.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+const primeiroNome = (p: Pedido) => (p.contactName || "").trim().split(/\s+/)[0] || "";
+const motivosDe = (p: Pedido) =>
+  p.decisionReasons.map((c) => [...MOTIVOS_AJUSTE, ...MOTIVOS_RECUSA].find((m) => m.code === c)?.text).filter(Boolean) as string[];
+
+function detalhesDo(p: Pedido, extra: [string, string][] = []): [string, string][] {
+  const linhas: [string, string][] = [["Pedido", `#${p.id}`]];
+  if (p.title) linhas.push(["Matéria", p.title]);
+  if (p.package) linhas.push(["Pacote", PACOTES[p.package].nome]);
+  const ed = EDITORIAS.find((e) => e.slug === p.section)?.nome;
+  if (ed) linhas.push(["Editoria", ed]);
+  if (p.duration) linhas.push(["Tempo no ar", DURACOES[p.duration].nome]);
+  return [...linhas, ...extra];
+}
+
+const fatura = `No cartão, a cobrança pode aparecer como **${MARCA_FATURA}** ou **${REDE}**. No Pix, o recebedor aparece como o titular da conta do Mercado Pago.`;
+
+/** Conteúdo do e-mail para a situação atual (null = situação sem e-mail). */
+export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
+  const link = linkDoPedido(p.token);
+  const nome = primeiroNome(p);
+  const saudacao = nome ? `Olá, ${nome}!` : "Olá!";
+  const titulo = p.title ? `“${p.title}”` : "sua matéria";
+  const nota = p.decisionNote?.trim();
+
+  switch (p.status) {
+    case "aguardando_envio":
+      return {
+        assunto: `Seu link para publicar no ${SITE_NOME}`,
+        resumo: "Envie o texto, as imagens e os links. Você só paga depois da aprovação.",
+        titulo: `Publique sua matéria no ${SITE_NOME}`,
+        saudacao,
+        paragrafos: [
+          `Obrigado pelo interesse em divulgar no ${SITE_NOME}. Separamos um link pessoal para você montar a sua matéria: lá você envia o texto, as imagens e os links, escolhe o pacote, a editoria e o tempo no ar, e vê como ela vai ficar.`,
+          `Depois do envio, nossa redação revisa em até ${RESPOSTA_DIAS_UTEIS} dias úteis. **Você só paga depois da aprovação**, por Pix ou cartão. Se não aprovarmos, nada é cobrado.`,
+          "A matéria é publicada com o selo “Publicidade” e os links marcados como patrocinados, como pedem o CONAR e o Google.",
+        ],
+        botao: { rotulo: "Montar minha matéria", url: link },
+        detalhes: [
+          ["Pedido", `#${p.id}`],
+          ["A partir de", formatarReais(PACOTES.pequena.centavos)],
+          ["Link válido até", quandoBR(p.linkExpiresAt, true)],
+        ],
+        rodape: [`Este link é pessoal e vale por ${PRAZO_LINK_DIAS} dias. Não compartilhe.`],
+      };
+    case "em_analise":
+      return {
+        assunto: `Recebemos sua matéria (pedido #${p.id})`,
+        resumo: `Nossa redação revisa em até ${RESPOSTA_DIAS_UTEIS} dias úteis.`,
+        titulo: "Recebemos sua matéria",
+        saudacao,
+        paragrafos: [
+          `Recebemos ${titulo} e ela já está na fila da nossa redação. A revisão leva até **${RESPOSTA_DIAS_UTEIS} dias úteis** e a resposta chega por e-mail.`,
+          "Se estiver tudo certo, você recebe o link de pagamento. Se precisarmos de algum ajuste, explicamos o que mudar e você corrige pelo mesmo link.",
+        ],
+        botao: { rotulo: "Acompanhar o pedido", url: link },
+        detalhes: detalhesDo(p, p.package && p.duration ? [["Valor", formatarReais(precoCentavos(p.package, p.duration))]] : []),
+      };
+    case "ajuste":
+      return {
+        assunto: `Sua matéria precisa de um ajuste (pedido #${p.id})`,
+        resumo: "Falta pouco: veja o que ajustar e envie de novo pelo mesmo link.",
+        titulo: "Falta pouco: precisamos de um ajuste",
+        saudacao,
+        paragrafos: [`Revisamos ${titulo} e, antes de aprovar, precisamos que você ajuste o seguinte:`],
+        lista: [...motivosDe(p), ...(nota ? [nota] : [])],
+        botao: { rotulo: "Fazer o ajuste", url: link },
+        detalhes: detalhesDo(p, [["Ajuste até", quandoBR(p.linkExpiresAt, true)]]),
+        rodape: ["É só abrir o link, corrigir e enviar de novo. Nada foi cobrado."],
+      };
+    case "aguardando_pagamento":
+      return {
+        assunto: `Sua matéria foi aprovada (pedido #${p.id})`,
+        resumo: "Falta só o pagamento, por Pix ou cartão.",
+        titulo: "Sua matéria foi aprovada",
+        saudacao,
+        paragrafos: [
+          `Boa notícia: ${titulo} foi aprovada pela nossa redação. Falta só o pagamento, por **Pix ou cartão**, pelo Mercado Pago.`,
+          p.publishAt
+            ? `Com o pagamento confirmado, a matéria entra no ar em **${quandoBR(p.publishAt)}**.`
+            : "Assim que o pagamento for confirmado, a matéria entra no ar automaticamente.",
+        ],
+        destaque: formatarReais(p.priceCents ?? 0),
+        botao: { rotulo: "Pagar com Pix ou cartão", url: link },
+        detalhes: detalhesDo(p, [["Pagamento até", quandoBR(p.mpPrefExpiresAt, true)]]),
+        rodape: [fatura],
+      };
+    case "pago":
+    case "no_ar": {
+      const url = await urlDaMateria(p);
+      const noAr = p.status === "no_ar";
+      return {
+        assunto: noAr ? `Sua matéria está no ar (pedido #${p.id})` : `Pagamento confirmado (pedido #${p.id})`,
+        resumo: noAr ? "Pagamento confirmado e matéria publicada." : `Publicação agendada para ${quandoBR(p.publishAt)}.`,
+        titulo: noAr ? "Sua matéria está no ar" : "Pagamento confirmado",
+        saudacao,
+        paragrafos: noAr
+          ? [
+              `Pagamento confirmado e ${titulo} já está publicada no ${SITE_NOME}.`,
+              p.liveUntil ? `Ela fica no ar até **${diaBR(p.liveUntil)}**.` : "Ela fica no ar **sem prazo para sair**.",
+            ]
+          : [`Recebemos o seu pagamento. ${titulo[0].toUpperCase()}${titulo.slice(1)} será publicada em **${quandoBR(p.publishAt)}**, e avisamos quando entrar no ar.`],
+        botao: noAr && url ? { rotulo: "Ver a matéria", url } : { rotulo: "Acompanhar o pedido", url: link },
+        detalhes: detalhesDo(p, [
+          ["Valor pago", formatarReais(p.paidCents ?? 0)],
+          ["Pago em", quandoBR(p.paidAt, true)],
+          ...(p.liveUntil ? ([["No ar até", diaBR(p.liveUntil)]] as [string, string][]) : []),
+        ]),
+        rodape: ["Este e-mail serve como recibo simples, sem valor fiscal.", fatura],
+      };
+    }
+    case "recusado":
+      return {
+        assunto: `Sobre o seu pedido de publicidade #${p.id}`,
+        resumo: "Não vamos publicar este conteúdo. Nada foi cobrado.",
+        titulo: "Não vamos publicar este conteúdo",
+        saudacao,
+        paragrafos: [`Obrigado pelo interesse no ${SITE_NOME}. Revisamos ${titulo} e, desta vez, não vamos publicar, pelo seguinte motivo:`],
+        lista: [...motivosDe(p), ...(nota ? [nota] : [])],
+        detalhes: detalhesDo(p),
+        rodape: ["**Nada foi cobrado.** Se quiser enviar outro conteúdo, é só responder este e-mail."],
+      };
+    case "encerrado":
+      return {
+        assunto: `Sua publicação no ${SITE_NOME} terminou (pedido #${p.id})`,
+        resumo: "O período contratado chegou ao fim.",
+        titulo: "O período da sua publicação terminou",
+        saudacao,
+        paragrafos: [
+          `${titulo[0].toUpperCase()}${titulo.slice(1)} cumpriu o período contratado e saiu do ar. Obrigado por anunciar no ${SITE_NOME}.`,
+          "Quer publicar de novo ou divulgar outra coisa? É só responder este e-mail.",
+        ],
+        detalhes: detalhesDo(p),
+      };
+    case "expirado":
+      return {
+        assunto: `O link do seu pedido expirou (pedido #${p.id})`,
+        resumo: "Se ainda quiser publicar, responda este e-mail.",
+        titulo: "O link do seu pedido expirou",
+        saudacao,
+        paragrafos: [
+          p.priceCents && !p.paidAt
+            ? "O prazo para o pagamento terminou e a cobrança foi encerrada. Nada foi cobrado."
+            : "O prazo para enviar a matéria terminou.",
+          "Se ainda quiser publicar, é só responder este e-mail que mandamos um novo link.",
+        ],
+        detalhes: detalhesDo(p),
+      };
+    default:
+      return null;
+  }
 }
 
 /** E-mail da situação atual para o cliente. */
 export async function avisarCliente(id: number): Promise<void> {
   try {
     const p = await pedidoPorId(id);
-    const assunto = p && ASSUNTO[p.status]?.(p);
-    if (!p || !assunto) return;
+    if (!p) return;
+    const e = await emailDaSituacao(p);
+    if (!e) return;
     if (!mailConfigured()) {
       await evento(id, "email", { status: p.status, enviado: false, motivo: "SMTP não configurado" });
       return;
     }
-    const corpo = [
-      textoDaSituacao(p, linkDoPedido(p.token), await urlDaMateria(p)),
-      ["pago", "no_ar"].includes(p.status) ? recibo(p) : "",
-      "",
-      `Acompanhe o pedido por este link: ${linkDoPedido(p.token)}`,
-      "Responda este e-mail se precisar de ajuda.",
-      `— ${SITE_NOME}`,
-    ]
-      .filter((x) => x !== undefined)
-      .join("\n");
-    const ok = await sendMail({ to: p.contactEmail, subject: assunto, text: corpo });
+    const ok = await sendMail({ to: p.contactEmail, subject: e.assunto, text: texto(e), html: html(e) });
     await evento(id, "email", { status: p.status, enviado: ok });
-  } catch (e) {
-    console.error("[patrocinado] e-mail:", e);
+  } catch (err) {
+    console.error("[patrocinado] e-mail:", err);
   }
 }
 
@@ -76,19 +191,19 @@ export async function avisarDono(id: number): Promise<void> {
   try {
     const p = await pedidoPorId(id);
     if (!p || !mailConfigured()) return;
-    const bloqueios = p.checkResult.filter((c) => c.level !== "ok").map((c) => `- ${c.msg}`);
-    await sendMail({
-      subject: `[Patrocinado] Pedido #${p.id} para analisar: ${p.title ?? ""}`,
-      replyTo: p.contactEmail,
-      text: [
-        `${p.advertiser ?? p.contactEmail} enviou ${p.submissions > 1 ? `o ajuste (envio ${p.submissions})` : "uma matéria"} para análise.`,
-        p.package && p.duration ? `${PACOTES[p.package].nome} · ${DURACOES[p.duration].nome}` : "",
-        bloqueios.length ? `Checagem:\n${bloqueios.join("\n")}` : "Checagem: dentro do pacote.",
-        "",
-        `Analisar: ${absoluteUrl(`/admin/patrocinado/${p.id}`)}`,
-      ].join("\n"),
-    });
-  } catch (e) {
-    console.error("[patrocinado] e-mail do dono:", e);
+    const alertas = p.checkResult.filter((c) => c.level !== "ok").map((c) => `${c.level === "bloqueio" ? "✕" : "▲"} ${c.msg}`);
+    const e: Email = {
+      assunto: `[Patrocinado] Pedido #${p.id} para analisar: ${p.title ?? ""}`,
+      resumo: alertas.length ? `${alertas.length} ponto(s) na checagem` : "Checagem: dentro do pacote",
+      titulo: `Pedido #${p.id} esperando sua análise`,
+      saudacao: `${p.advertiser ?? p.contactEmail} enviou ${p.submissions > 1 ? `o ajuste (envio ${p.submissions})` : "uma matéria"}.`,
+      paragrafos: [alertas.length ? "A checagem encontrou:" : "A checagem não encontrou problemas: está dentro do pacote."],
+      lista: alertas,
+      botao: { rotulo: "Analisar no painel", url: absoluteUrl(`/admin/patrocinado/${p.id}`) },
+      detalhes: detalhesDo(p, [["E-mail do cliente", p.contactEmail]]),
+    };
+    await sendMail({ subject: e.assunto, replyTo: p.contactEmail, text: texto(e), html: html(e) });
+  } catch (err) {
+    console.error("[patrocinado] e-mail do dono:", err);
   }
 }

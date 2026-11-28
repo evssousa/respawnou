@@ -9,10 +9,10 @@ export function mailConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
 }
 
-type Mail = { to?: string; replyTo?: string; subject: string; text: string };
+type Mail = { to?: string; replyTo?: string; subject: string; text: string; html?: string };
 
 /** Envia um e-mail (sem "to", vai para a caixa do site). Nunca lança: falha vira linha no log e devolve false. */
-export async function sendMail({ to, replyTo, subject, text }: Mail): Promise<boolean> {
+export async function sendMail({ to, replyTo, subject, text, html }: Mail): Promise<boolean> {
   if (!mailConfigured()) return false;
   try {
     const port = Number(process.env.SMTP_PORT) || 465;
@@ -31,6 +31,7 @@ export async function sendMail({ to, replyTo, subject, text }: Mail): Promise<bo
       replyTo: replyTo || SITE.email,
       subject,
       text,
+      ...(html ? { html } : {}),
     });
     return true;
   } catch (err) {
