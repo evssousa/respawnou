@@ -6,7 +6,9 @@ import { Logo } from "./Header";
 
 export function Footer() {
   const available = useAvailability();
-  const ads = Boolean((useRouteLoaderData("root") as { adsClient?: string | null } | undefined)?.adsClient);
+  // "Preferências de cookies" existe com anúncios ou Google Analytics ligados.
+  const raiz = useRouteLoaderData("root") as { adsClient?: string | null; gaId?: string | null } | undefined;
+  const ads = Boolean(raiz?.adsClient || raiz?.gaId);
   return (
     <footer className="mt-20 border-t border-line">
       <div className="mx-auto grid max-w-[1280px] grid-cols-2 gap-x-6 gap-y-8 px-4 pt-10 sm:px-6 md:grid-cols-4 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">

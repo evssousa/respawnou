@@ -4,10 +4,10 @@ import { SITE } from "~/lib/site";
 
 export const meta = () => seo({ title: "Política de cookies", description: `Quais cookies o ${SITE.name} usa e como desativá-los.`, path: "/cookies" });
 
-// Banner de consentimento: app/components/CookieConsent.tsx (liga junto com ADSENSE_CLIENT).
+// Banner de consentimento: app/components/CookieConsent.tsx (liga com ADSENSE_CLIENT ou GA_MEASUREMENT_ID; lógica em app/analytics/).
 const COOKIE_TYPES = [
   { type: "Essenciais", status: "Só o necessário", use: "Fazem o site funcionar e protegem contra abusos.", consent: "Não precisa: o site não funciona sem eles." },
-  { type: "Preferências", status: "Em uso", use: "Guardam a sua escolha no aviso de cookies, para não perguntar de novo.", consent: "Não precisa: só guardam o que você escolheu." },
+  { type: "Preferências", status: "Em uso", use: "Guardam as suas escolhas no aviso de cookies (Estatística e Anúncios), no armazenamento local do navegador (respawnou_consent), para não perguntar de novo.", consent: "Não precisa: só guardam o que você escolheu." },
   {
     type: "Armazenamento local (jogos)",
     status: "Em uso",
@@ -16,10 +16,16 @@ const COOKIE_TYPES = [
   },
   { type: "Métricas", status: "Contagem própria, sem cookies", use: "Contam visitas e páginas lidas de forma agregada, sem cookie, sem guardar o seu IP e sem nada salvo no seu aparelho.", consent: "Não precisa: não há cookie nem dado pessoal." },
   {
+    type: "Estatística",
+    status: "Google Analytics",
+    use: "O Google Analytics 4 mede quais páginas são vistas, por quanto tempo e de onde vêm as visitas, de forma agregada, com um identificador aleatório no cookie _ga (guardado por até 14 meses). O Google não guarda o seu IP (usa só para estimar a região). Não usamos esses dados para anúncios nem ligamos a sua conta Google.",
+    consent: "Sim: só com a sua permissão em “Estatística”. Sem ela, o Google Analytics nem é carregado.",
+  },
+  {
     type: "Publicidade",
     status: "Google AdSense",
     use: "Exibem anúncios, evitam repetir o mesmo anúncio e medem resultados. Os personalizados usam o seu histórico de navegação.",
-    consent: "Sim: anúncios personalizados só se você clicar em “Aceitar todos”.",
+    consent: "Sim: anúncios personalizados só com a sua permissão em “Anúncios” (ou “Aceitar todos”).",
   },
 ];
 
@@ -111,7 +117,10 @@ const sections: DocSection[] = [
             </li>
           ))}
         </ul>
-        <p>Você também pode mudar a sua escolha a qualquer momento pelo link “Preferências de cookies”, no rodapé do site.</p>
+        <p>
+          Na primeira visita você escolhe entre aceitar tudo, só os essenciais ou personalizar (Estatística e Anúncios separados). Depois, mude a sua escolha a
+          qualquer momento pelo link “Preferências de cookies”, no rodapé do site. Desligar a Estatística apaga os cookies _ga do Google Analytics deste site.
+        </p>
       </>
     ),
   },
@@ -132,7 +141,7 @@ export default function Cookies() {
       path="/cookies"
       title="Política de"
       accent="cookies"
-      lead="Usamos o essencial para o site funcionar. Anúncios personalizados e métricas só com a sua permissão, pedida num aviso na primeira visita."
+      lead="Usamos cookies essenciais para o site funcionar e cookies opcionais (estatística e anúncios personalizados) que só rodam depois que você aceita, cada um separado, num aviso na primeira visita."
       sections={sections}
     />
   );

@@ -6,7 +6,9 @@ import { Footer } from "./components/Footer";
 import { Header, PlatformBar, StatusBar } from "./components/Header";
 import { CookieConsent } from "./components/CookieConsent";
 import { AdPreviewBadge } from "./components/AdSlot";
-import { adsenseClient, consentBootstrap } from "./lib/ads";
+import { adsenseClient, gaMeasurementId } from "./lib/ads";
+import { consentBootstrap } from "./analytics/consent";
+import { GoogleAnalytics } from "./analytics/GoogleAnalytics";
 import { getAdsConfig } from "./lib/ads.server";
 import { getAvailability, getStatus } from "./lib/content.server";
 import { formatDate } from "./lib/format";
@@ -24,7 +26,7 @@ export const links: Route.LinksFunction = () => [
 
 export async function loader() {
   const [status, available, ads] = await Promise.all([getStatus(), getAvailability(), getAdsConfig()]);
-  return { status: { ...status, today: formatDate(new Date().toISOString()).toUpperCase() }, available, adsClient: adsenseClient(), ads };
+  return { status: { ...status, today: formatDate(new Date().toISOString()).toUpperCase() }, available, adsClient: adsenseClient(), gaId: gaMeasurementId(), ads };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -35,8 +37,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // Páginas dos jogos (/arcade/<jogo>) nunca carregam o script de anúncios: com anúncios automáticos
   // o Google poderia colar um anúncio em cima do jogo, e clique acidental em jogo é motivo de punição.
   const gamePage = /^\/arcade\/[^/]+/.test(pathname);
-  // Anúncios + banner de cookies só com ADSENSE_CLIENT configurado, e nunca no painel.
+  // Anúncios só com ADSENSE_CLIENT; Google Analytics só com GA_MEASUREMENT_ID; nenhum dos dois no painel.
+  // O consentimento (script do <head> e banner) existe se houver um dos dois.
   const adsClient = admin ? null : (data?.adsClient ?? null);
+  const gaId = admin ? null : (data?.gaId ?? null);
+  const consentimento = Boolean(adsClient || gaId);
   return (
     <html lang="pt-BR">
       <head>
@@ -45,12 +50,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="theme-color" content="#060807" />
         <Meta />
         <Links />
-        {adsClient && (
-          <>
-            <script dangerouslySetInnerHTML={{ __html: consentBootstrap() }} />
-            {!gamePage && <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsClient}`} crossOrigin="anonymous" />}
-          </>
-        )}
+        {consentimento && <script dangerouslySetInnerHTML={{ __html: consentBootstrap() }} />}
+        {adsClient && !gamePage && <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsClient}`} crossOrigin="anonymous" />}
       </head>
       <body className="min-h-screen">
         <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-acc focus:px-4 focus:py-3 focus:text-ink">
@@ -61,7 +62,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {!admin && <PlatformBar />}
         {children}
         {!admin && <Footer />}
-        {adsClient && <CookieConsent />}
+        {consentimento && <CookieConsent ads={Boolean(adsClient)} analytics={Boolean(gaId)} />}
+        {gaId && <GoogleAnalytics id={gaId} />}
         {!admin && <AdPreviewBadge />}
         <ScrollRestoration />
         <Scripts />

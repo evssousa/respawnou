@@ -2,6 +2,20 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-28 — Google Analytics 4 com consentimento por categoria
+
+- **Módulo do animeprofile copiado** (`app/analytics/`, plano em `animeprofile/docs/plano-google-analytics.md`): consentimento
+  v2 por categoria (`{ v: 2, analytics, ads }` em `respawnou_consent`), Modo de Consentimento v2, GA4 no modo básico (sem
+  permissão de Estatística o `gtag.js` nem é baixado), page_view manual por troca de rota, sem sinais do Google.
+- **ID pelo ambiente:** `GA_MEASUREMENT_ID=G-SDG7DBP241` no Coolify (só execução), lido em `app/lib/ads.ts`
+  (`gaMeasurementId()`) e repassado pelo loader da raiz, como o AdSense. Trocar não pede build.
+- **Sem GA:** `/admin` e `/api`; navegador marcado com `?nao-medir=1`. Os jogos do Arcade **são** medidos (não têm anúncio,
+  mas a medição é útil).
+- **Escolhas antigas (v1):** "só os essenciais" vira tudo negado sem perguntar de novo; "aceitar todos" libera só os
+  anúncios e mostra o banner uma vez (o texto antigo não falava de estatística).
+- **Banner** em 2 camadas no visual do respawnou (resumo + personalizar com chaves). Textos de Cookies e Privacidade
+  atualizados (2026-11-28). Teste: `npx tsx --tsconfig tsconfig.json app/analytics/analytics.teste.tsx`.
+
 ## 2026-11-26 — Instagram: posts duplicados/triplicados (corrigido)
 
 - **Causa:** a Meta às vezes publica o post e mesmo assim devolve erro no `media_publish` (no caso: "Application request
