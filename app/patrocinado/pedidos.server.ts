@@ -179,6 +179,28 @@ export async function salvarEnvio(p: Pedido, e: Envio): Promise<boolean> {
   return true;
 }
 
+/** Máximo de imagens guardadas no pedido enquanto o cliente monta a matéria (o pacote é conferido no envio). */
+export const MAX_IMAGENS_GUARDADAS = 8;
+const EDITAVEL = "status IN ('aguardando_envio','ajuste') AND link_expires_at > UTC_TIMESTAMP()";
+
+/** Imagem enviada na hora pelo cliente: entra no fim da lista do pedido. */
+export async function adicionarImagem(p: Pedido, img: ImagemPedido): Promise<string | null> {
+  const atual = (await pedidoPorId(p.id))?.images ?? [];
+  if (atual.length >= MAX_IMAGENS_GUARDADAS) return `Limite de ${MAX_IMAGENS_GUARDADAS} imagens: remova alguma antes de enviar outra.`;
+  const r = await exec(`UPDATE sponsored_orders SET images = ? WHERE id = ? AND ${EDITAVEL}`, [JSON.stringify([...atual, img]), p.id]);
+  return r.affected ? null : "Este pedido não aceita mais imagens.";
+}
+
+/** Remove uma imagem do pedido (e o arquivo). */
+export async function removerImagem(p: Pedido, file: string): Promise<string | null> {
+  const atual = (await pedidoPorId(p.id))?.images ?? [];
+  if (!atual.some((i) => i.file === file)) return null;
+  const r = await exec(`UPDATE sponsored_orders SET images = ? WHERE id = ? AND ${EDITAVEL}`, [JSON.stringify(atual.filter((i) => i.file !== file)), p.id]);
+  if (!r.affected) return "Este pedido não aceita mais mudanças.";
+  await apagarImagem(p.id, file);
+  return null;
+}
+
 export type Acao = "aprovar" | "ajuste" | "recusar";
 
 /** Decisão do dono. Devolve uma mensagem de erro (ou null quando deu certo). */

@@ -5,7 +5,7 @@ import type { Block } from "~/lib/types";
 import { urlAdmin } from "./arquivos.server";
 import { AUTOR, EDITORIAS, ROTA_TERMOS, SECAO_DESTINO, TAG } from "./config";
 import { exec, query } from "./db";
-import { textoParaBlocos } from "./formato";
+import { idDaImagem, textoParaBlocos } from "./formato";
 import { contarPalavras } from "./precos";
 import type { Pedido } from "./tipos";
 
@@ -31,11 +31,11 @@ function ligar(corpo: Block[], label: string, url: string): boolean {
 
 /** Texto do cliente → blocos do corpo (formatação, imagens no lugar marcado, links e aviso de publicidade). */
 export function montarCorpo(p: Pedido, src: (file: string) => string): Block[] {
-  const imagem = (n: number): Block | null => {
-    const x = p.images[n - 1];
+  const imagem = (id: string): Block | null => {
+    const x = p.images.find((i) => idDaImagem(i.file) === id);
     return x ? { type: "img", src: src(x.file), alt: p.title ?? "", width: x.w, height: x.h, credit: x.credit || undefined } : null;
   };
-  const corpo = textoParaBlocos(p.bodyText ?? "", p.images.length, imagem);
+  const corpo = textoParaBlocos(p.bodyText ?? "", p.images.map((i) => idDaImagem(i.file)), imagem);
 
   const sobra: string[] = [];
   for (const l of p.links) {

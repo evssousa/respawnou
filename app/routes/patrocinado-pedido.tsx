@@ -1,17 +1,17 @@
 // Link pessoal do cliente de matéria patrocinada (docs/patrocinado.md, PT5). Fora do menu e do sitemap, noindex,
 // Disallow no robots.txt, sem contagem de visitas, sem GA e sem anúncios.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { data, Form, Link, useNavigation } from "react-router";
+import { data, Form, Link, useFetcher, useNavigation } from "react-router";
 import type { Route } from "./+types/patrocinado-pedido";
 import { BodyBlock } from "~/components/BodyBlock";
 import { SectionTitle } from "~/components/ui";
 import { sameOrigin } from "~/lib/admin/auth.server";
 import { hasDatabase, query } from "~/lib/db.server";
-import { guardarImagem, urlCliente } from "~/patrocinado/arquivos.server";
+import { apagarImagem, guardarImagem, urlCliente } from "~/patrocinado/arquivos.server";
 import { validarEnvio } from "~/patrocinado/checagem";
-import { marcaImagem, textoParaBlocos } from "~/patrocinado/formato";
+import { idDaImagem, idsNoTexto, marcaImagem, textoParaBlocos, tirarMarca } from "~/patrocinado/formato";
 import { DURACOES, EDITORIAS, SECAO_DESTINO, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
-import { pedidoPorToken, salvarEnvio } from "~/patrocinado/pedidos.server";
+import { adicionarImagem, pedidoPorToken, removerImagem, salvarEnvio } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
 import { conciliar } from "~/patrocinado/publicar.server";
 import { avisarCliente, avisarDono } from "~/patrocinado/avisos.server";
@@ -87,6 +87,21 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const f = await request.formData();
   const str = (k: string) => String(f.get(k) ?? "").trim();
+
+  // Imagens enviadas na hora (fetcher): adicionar ou remover, sem mexer no resto do pedido.
+  if (str("intent") === "imagem") {
+    const file = f.get("imagem");
+    if (!(typeof file === "object" && file && "size" in file && file.size > 0)) return data({ erros: [] as string[], erroImagem: "Escolha uma imagem." }, { headers: NOINDEX });
+    const r = await guardarImagem(p.id, file as File);
+    if ("erro" in r) return data({ erros: [] as string[], erroImagem: r.erro }, { headers: NOINDEX });
+    const e = await adicionarImagem(p, { ...r, credit: "" });
+    if (e) await apagarImagem(p.id, r.file);
+    return data({ erros: [] as string[], erroImagem: e ?? undefined }, { headers: NOINDEX });
+  }
+  if (str("intent") === "remover") {
+    const e = await removerImagem(p, str("file"));
+    return data({ erros: [] as string[], erroImagem: e ?? undefined }, { headers: NOINDEX });
+  }
   const pacote = (str("pacote") in PACOTES ? str("pacote") : "pequena") as Pacote;
   const duracao = (str("duracao") in DURACOES ? str("duracao") : "6m") as Duracao;
   const secao = EDITORIAS.some((e) => e.slug === str("secao")) ? str("secao") : SECAO_DESTINO;
@@ -110,21 +125,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (f.get("direitos") !== "1") erros.push("Confirme que você tem direito de usar as imagens.");
   if (f.get("termos") !== "1") erros.push("Aceite os termos do conteúdo patrocinado.");
 
-  // Imagens: as já enviadas que o cliente manteve, depois as novas.
-  const manter = new Set(f.getAll("manter").map(String));
-  const mantidas: ImagemPedido[] = p.images.filter((i) => manter.has(i.file)).map((i) => ({ ...i, credit: str(`credito_${i.file}`).slice(0, 120) }));
-  const novos = f.getAll("imagens").filter((x): x is File => typeof x === "object" && "size" in x && x.size > 0);
-  const creditosNovos = f.getAll("credito_novo").map((v) => String(v).trim().slice(0, 120));
-  const total = mantidas.length + novos.length;
-  erros.push(...validarEnvio({ pacote, titulo, texto, links, imagens: total }));
+  // Imagens: as que estão no pedido (enviadas na hora), com a capa escolhida em primeiro.
+  const capa = str("capa");
+  const imagens: ImagemPedido[] = [...p.images]
+    .sort((a, b) => Number(b.file === capa) - Number(a.file === capa))
+    .map((i) => ({ ...i, credit: str(`credito_${i.file}`).slice(0, 120) }));
+  erros.push(...validarEnvio({ pacote, titulo, texto, links, imagens: imagens.length }));
   if (erros.length) return data({ erros }, { status: 400, headers: NOINDEX });
-
-  const imagens = [...mantidas];
-  for (const [i, file] of novos.entries()) {
-    const r = await guardarImagem(p.id, file);
-    if ("erro" in r) return data({ erros: [r.erro] }, { status: 400, headers: NOINDEX });
-    imagens.push({ ...r, credit: creditosNovos[i] ?? "" });
-  }
 
   const ok = await salvarEnvio(p, { advertiser, contactEmail: email, pacote, duracao, secao, publishAt, titulo, texto, links, imagens, rightsOk: true });
   if (!ok) return data({ erros: ["Não foi possível salvar. Recarregue a página e tente de novo."] }, { status: 400, headers: NOINDEX });
@@ -335,21 +342,46 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const [previa, setPrevia] = useState(false);
   const areaTexto = useRef<HTMLTextAreaElement>(null);
   const [links, setLinks] = useState<LinkPedido[]>(d.links.length ? d.links : [{ url: "", label: "" }]);
-  const [manter, setManter] = useState<string[]>(d.imagens.map((i) => i.file));
-  const [novas, setNovas] = useState<{ url: string; name: string }[]>([]);
+  const envioImg = useFetcher<typeof action>();
+  const remocao = useFetcher<typeof action>();
+  const [fila, setFila] = useState<File[]>([]);
+  const [capa, setCapa] = useState<string | null>(d.imagens[0]?.file ?? null);
   const caixaErros = useRef<HTMLDivElement>(null);
 
   const p = PACOTES[pacote];
   const palavras = contarPalavras(texto);
   const palavrasOk = palavras >= p.minPalavras && palavras <= p.maxPalavras;
   const total = precoCentavos(pacote, duracao);
-  const nImagens = manter.length + novas.length;
-
-  // Imagens na ordem em que o servidor vai gravar: as mantidas e depois as novas.
-  const fontes = [...d.imagens.filter((i) => manter.includes(i.file)).map((i) => i.src), ...novas.map((n) => n.url)];
+  // Imagens do pedido (já enviadas, vêm do loader), com a capa escolhida em primeiro: a mesma ordem do servidor.
+  const capaAtual = d.imagens.some((i) => i.file === capa) ? capa : (d.imagens[0]?.file ?? null);
+  const imagens = [...d.imagens].sort((a, b) => Number(b.file === capaAtual) - Number(a.file === capaAtual));
+  const nImagens = imagens.length;
+  const ids = imagens.map((i) => idDaImagem(i.file));
+  const noTexto = idsNoTexto(texto, ids);
+  const enviandoImg = fila.length + (envioImg.state !== "idle" ? 1 : 0);
+  const erroDe = (x: unknown) => (x as { erroImagem?: string } | undefined)?.erroImagem;
+  const erroImg = erroDe(envioImg.data) ?? erroDe(remocao.data);
   const blocosPrevia = previa
-    ? textoParaBlocos(texto, fontes.length, (n) => (fontes[n - 1] ? { type: "img", src: fontes[n - 1], alt: "" } : null))
+    ? textoParaBlocos(texto, ids, (id) => {
+        const i = imagens.find((x) => idDaImagem(x.file) === id);
+        return i ? { type: "img", src: i.src, alt: "" } : null;
+      })
     : [];
+
+  // Envia as imagens escolhidas uma por vez.
+  useEffect(() => {
+    if (envioImg.state !== "idle" || !fila.length) return;
+    const fd = new FormData();
+    fd.set("intent", "imagem");
+    fd.set("imagem", fila[0]);
+    envioImg.submit(fd, { method: "post", encType: "multipart/form-data" });
+    setFila((f) => f.slice(1));
+  }, [envioImg.state, fila]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function remover(file: string) {
+    remocao.submit({ intent: "remover", file }, { method: "post" });
+    setTexto((t) => tirarMarca(t, file));
+  }
 
   /** Aplica a ferramenta na seleção do texto (envolve com marcas) ou insere um bloco novo na posição do cursor. */
   function aplicar(f: Ferramenta) {
@@ -387,7 +419,6 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   useEffect(() => {
     if (erros.length) caixaErros.current?.focus();
   }, [erros]);
-  useEffect(() => () => novas.forEach((n) => URL.revokeObjectURL(n.url)), [novas]);
 
   const amanha = useMemo(() => {
     const t = new Date(Date.now() + 86400_000 - 3 * 3600_000);
@@ -466,7 +497,85 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
         </fieldset>
 
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 03 · A MATÉRIA</legend>
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 03 · IMAGENS</legend>
+          <p className="text-sm text-body">
+            As imagens sobem na hora. Escolha a <strong className="text-paper">capa</strong>, coloque as outras no texto (botão “Colocar no texto” ou a
+            miniatura na barra do texto) e remova as que não quiser: dá para testar à vontade antes de enviar.
+          </p>
+          <input type="hidden" name="capa" value={capaAtual ?? ""} />
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {imagens.map((img, i) => {
+              const ehCapa = img.file === capaAtual;
+              const posicionada = noTexto.has(idDaImagem(img.file));
+              return (
+                <li key={img.file} className={"flex flex-col gap-2 border p-2 " + (ehCapa ? "border-acc bg-ink-3" : "border-line-soft bg-ink")}>
+                  <div className="relative">
+                    <img src={img.src} alt="" className="aspect-video w-full object-cover" />
+                    <span className="absolute top-1 left-1 bg-ink/90 px-2 font-mono text-[10px] font-bold text-paper">{i + 1}</span>
+                    <span
+                      className={
+                        "absolute top-1 right-1 px-2 font-mono text-[10px] font-bold " +
+                        (ehCapa ? "bg-acc text-ink" : posicionada ? "bg-paper text-ink" : "bg-ink/90 text-muted")
+                      }
+                    >
+                      {ehCapa ? "CAPA" : posicionada ? "NO TEXTO" : "AUTOMÁTICA"}
+                    </span>
+                  </div>
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2 font-mono text-xs text-paper">
+                    <input type="radio" name="capa_escolha" checked={ehCapa} onChange={() => setCapa(img.file)} className="size-4 accent-[var(--color-acc)]" />
+                    USAR COMO CAPA
+                  </label>
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => aplicar({ rotulo: "", titulo: "", bloco: marcaImagem(img.file) })}
+                      className="min-h-9 flex-1 border border-line-soft px-2 font-mono text-[11px] font-bold uppercase text-paper hover:border-acc hover:text-acc"
+                    >
+                      Colocar no texto
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => remover(img.file)}
+                      disabled={remocao.state !== "idle"}
+                      className="min-h-9 border border-warn/50 px-2 font-mono text-[11px] font-bold uppercase text-warn hover:bg-warn hover:text-ink disabled:opacity-50"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                  <input name={`credito_${img.file}`} defaultValue={img.credit} placeholder="Crédito (ex.: Divulgação/Marca)" className={`${inputCls} text-xs`} />
+                </li>
+              );
+            })}
+            <li>
+              <label className="chs flex h-full min-h-40 cursor-pointer flex-col items-center justify-center gap-2 border border-dashed border-line-soft bg-ink p-5 text-center hover:border-acc has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-acc">
+                <span className="font-mono text-sm font-bold text-paper">{enviandoImg ? `ENVIANDO ${enviandoImg}…` : "+ ADICIONAR IMAGENS"}</span>
+                <span className="text-xs text-muted">JPG, PNG OU WEBP · ATÉ 5 MB CADA</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    setFila((f) => [...f, ...(e.target.files ?? [])]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </li>
+          </ul>
+          {erroImg && <p className="text-sm text-warn">{erroImg}</p>}
+          <p className={`font-mono text-xs ${nImagens >= p.minImagens && nImagens <= p.maxImagens ? "text-muted" : "text-warn"}`}>
+            {nImagens} / {p.maxImagens} {p.maxImagens === 1 ? "IMAGEM" : "IMAGENS"} NESTE PACOTE (A CAPA CONTA)
+            {nImagens > p.maxImagens ? " · REMOVA ALGUMA OU ESCOLHA A MATÉRIA MAIOR" : nImagens < p.minImagens ? " · ENVIE PELO MENOS A CAPA" : ""}
+          </p>
+          <label className="flex items-start gap-3 text-[15px] text-paper">
+            <input type="checkbox" name="direitos" value="1" required className="mt-1 size-4 accent-[var(--color-acc)]" />
+            Tenho direito de usar estas imagens.
+          </label>
+        </fieldset>
+
+        <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 04 · A MATÉRIA</legend>
           <span className={rotulo}>Editoria (onde a matéria aparece)</span>
           <div role="radiogroup" aria-label="Editoria" className="grid gap-2 sm:grid-cols-2">
             {EDITORIAS.map((e) => (
@@ -505,15 +614,15 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
                   {f.rotulo}
                 </button>
               ))}
-              {Array.from({ length: Math.max(0, nImagens - 1) }, (_, i) => i + 2).map((n) => (
+              {imagens.map((img, i) => (
                 <button
-                  key={n}
+                  key={img.file}
                   type="button"
-                  title={`Coloca a imagem ${n} neste ponto do texto`}
-                  onClick={() => aplicar({ rotulo: "", titulo: "", bloco: marcaImagem(n) })}
-                  className="min-h-9 border border-dashed border-line-soft bg-ink px-2.5 font-mono text-xs font-bold text-paper hover:border-acc hover:text-acc"
+                  title={`Coloca a imagem ${i + 1} neste ponto do texto`}
+                  onClick={() => aplicar({ rotulo: "", titulo: "", bloco: marcaImagem(img.file) })}
+                  className="flex min-h-9 items-center gap-1.5 border border-dashed border-line-soft bg-ink py-1 pr-2.5 pl-1 font-mono text-xs font-bold text-paper hover:border-acc hover:text-acc"
                 >
-                  + IMAGEM {n}
+                  <img src={img.src} alt="" className="h-7 w-10 object-cover" />+ IMG {i + 1}
                 </button>
               ))}
               <button
@@ -537,6 +646,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
             />
             {previa && (
               <div className="article-body border border-line-soft bg-ink p-4 sm:p-6">
+                {imagens[0] && <img src={imagens[0].src} alt="" className="mb-4 aspect-video w-full object-cover" />}
                 <h2>{titulo || "Título da matéria"}</h2>
                 {blocosPrevia.map((b, i) => (
                   <BodyBlock key={i} block={b} sponsored />
@@ -545,72 +655,11 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
             )}
             <span className="text-xs text-muted">
               Parágrafos separados por uma linha em branco. **negrito**, *itálico*, ## intertítulo, ### subtítulo, - lista e &gt; citação (ou use os
-              botões). A 1ª imagem é a capa; as outras entram onde você marcar com “+ IMAGEM” (as não marcadas são distribuídas pelo texto). Os links
+              botões). Para pôr uma imagem no meio do texto, deixe o cursor no lugar e clique na miniatura “+ IMG”; as que você não posicionar são
+              distribuídas pelo texto. Os links
               entram pelo campo “Links”. Não cole HTML.
             </span>
           </div>
-        </fieldset>
-
-        <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 04 · IMAGENS</legend>
-          {d.imagens.length > 0 && (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {d.imagens.map((img, i) => (
-                <li key={img.file} className="flex flex-col gap-2">
-                  <div className="relative">
-                    <img src={img.src} alt="" className="aspect-video w-full border border-line object-cover" />
-                    {i === 0 && manter[0] === img.file && <span className="absolute top-1 left-1 bg-acc px-2 font-mono text-[10px] text-ink">CAPA</span>}
-                  </div>
-                  <label className="flex items-center gap-2 font-mono text-xs text-body">
-                    <input
-                      type="checkbox"
-                      name="manter"
-                      value={img.file}
-                      checked={manter.includes(img.file)}
-                      onChange={(e) => setManter((m) => (e.target.checked ? [...m, img.file] : m.filter((x) => x !== img.file)))}
-                      className="accent-[var(--color-acc)]"
-                    />
-                    MANTER
-                  </label>
-                  <input name={`credito_${img.file}`} defaultValue={img.credit} placeholder="Crédito da imagem" className={`${inputCls} text-xs`} />
-                </li>
-              ))}
-            </ul>
-          )}
-          <label className="chs flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 border border-dashed border-line-soft bg-ink p-6 text-center hover:border-acc has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-acc">
-            <span className="font-mono text-sm font-bold text-paper">ESCOLHER IMAGENS</span>
-            <span className="text-xs text-muted">
-              JPG, PNG OU WEBP · ATÉ 5 MB CADA · ATÉ {p.maxImagens} {p.maxImagens === 1 ? "IMAGEM" : "IMAGENS"} NESTE PACOTE · A 1ª VIRA A CAPA
-            </span>
-            <input
-              type="file"
-              name="imagens"
-              multiple
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              onChange={(e) => setNovas([...(e.target.files ?? [])].map((f) => ({ url: URL.createObjectURL(f), name: f.name })))}
-            />
-          </label>
-          {novas.length > 0 && (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {novas.map((n, i) => (
-                <li key={n.url} className="flex flex-col gap-2">
-                  <div className="relative">
-                    <img src={n.url} alt="" className="aspect-video w-full border border-line object-cover" />
-                    {manter.length === 0 && i === 0 && <span className="absolute top-1 left-1 bg-acc px-2 font-mono text-[10px] text-ink">CAPA</span>}
-                  </div>
-                  <input name="credito_novo" placeholder="Crédito (ex.: Divulgação/Marca)" className={`${inputCls} text-xs`} />
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className={`font-mono text-xs ${nImagens >= p.minImagens && nImagens <= p.maxImagens ? "text-muted" : "text-warn"}`}>
-            {nImagens} / {p.maxImagens} {p.maxImagens === 1 ? "IMAGEM" : "IMAGENS"}
-          </p>
-          <label className="flex items-start gap-3 text-[15px] text-paper">
-            <input type="checkbox" name="direitos" value="1" required className="mt-1 size-4 accent-[var(--color-acc)]" />
-            Tenho direito de usar estas imagens.
-          </label>
         </fieldset>
 
         <fieldset className="ch flex flex-col gap-4 bg-ink-2 p-5 sm:p-6">
@@ -702,7 +751,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
         <p className="text-sm text-body">Você só paga depois da aprovação. Pix ou cartão, pelo Mercado Pago. Se não aprovarmos, nada é cobrado.</p>
         <button
           type="submit"
-          disabled={enviando || !palavrasOk}
+          disabled={enviando || !palavrasOk || enviandoImg > 0}
           className="chs min-h-14 w-full bg-acc px-5 font-display text-2xl uppercase text-ink hover:bg-paper disabled:opacity-70"
         >
           {enviando ? "Enviando…" : "Enviar para análise →"}

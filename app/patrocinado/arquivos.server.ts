@@ -30,7 +30,7 @@ export async function guardarImagem(id: number, file: File): Promise<{ file: str
   try {
     const buf = Buffer.from(await file.arrayBuffer());
     const out = await sharp(buf).rotate().resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
-    const nome = `${randomBytes(6).toString("hex")}.webp`;
+    const nome = `${randomBytes(6).toString("hex")}.webp`; // o nome sem ".webp" é o id da imagem no texto ([imagem:id])
     await mkdir(pasta(id), { recursive: true });
     await writeFile(join(pasta(id), nome), out.data);
     return { file: nome, w: out.info.width, h: out.info.height };

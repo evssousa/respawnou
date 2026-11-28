@@ -691,6 +691,13 @@ Patrocinado), `docs/arquitetura.md` (variáveis `MERCADO_PAGO_*`), `docs/README.
 > **rodapé "faz parte da Rede Kest"** (PT23); **cancelar pedido cancela a order no Mercado Pago** (e reabrir cancela a
 > antiga); pagamento que chega em pedido cancelado/recusado gera alerta e e-mail "ESTORNAR" ao dono; "Será cobrado: R$ X"
 > no Aprovar.
+>
+> **Imagens (2026-11-28, 2º pedido do dono):** gerenciador no link do cliente (seção 03, antes do texto): cada imagem sobe na
+> hora (`intent=imagem`, uma por vez, até 8 guardadas; o pacote é conferido no envio), aparece numa grade com "Usar como capa"
+> (qualquer uma; vai em 1º no pedido), "Colocar no texto" (escreve `[imagem:<id>]` no cursor; id = nome do arquivo sem
+> `.webp`, estável ao remover outras), "Remover" (`intent=remover`, apaga o arquivo e tira a marca do texto) e crédito. Selo na
+> miniatura: CAPA / NO TEXTO / AUTOMÁTICA (as não posicionadas são distribuídas). A barra do texto também tem as miniaturas.
+> O formato antigo `[imagem N]` continua aceito.
 
 ### PT15b. Migrar de Preferences para a API de Orders — FEITO em 2026-11-28 (antes da 1ª cobrança, a pedido do dono)
 Como ficou: `mercadopago.server.ts` cria `POST /v1/orders` (`type: "online"`, `processing_mode: "manual"`, valores em texto,

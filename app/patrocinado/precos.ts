@@ -19,7 +19,7 @@ export function lerReais(v: string): number | null {
 
 /** Palavras do texto, sem contar os marcadores [imagem N] nem os símbolos de formatação. */
 export function contarPalavras(texto: string) {
-  const limpo = texto.replace(/^\s*\[imagem \d+\]\s*$/gim, " ");
+  const limpo = texto.replace(/^\s*\[imagem[:\s]\s*[a-z0-9]+\]\s*$/gim, " ");
   return (limpo.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? []).length;
 }
 
