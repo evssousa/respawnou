@@ -2,6 +2,13 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-28 — Nome do negócio no Mercado Pago: "Rede Kest · Portais de Conteúdo"
+
+O checkout mostra a foto e o nome do cadastro da conta (não dá para mudar pela API). Decisão do dono: nome do negócio
+"Rede Kest · Portais de Conteúdo" (serve para os 4 sites; se o "·" não for aceito, usar "Rede Kest - Portais de Conteúdo").
+O nome na fatura do cartão segue "REDE KEST". A foto de perfil (era a do dono) deve virar uma logo da Rede Kest. O item da
+cobrança leva o nome e a logo de cada site (`picture_url`).
+
 ## 2026-11-28 — Mercado Pago pela API de Orders (não Preferences)
 
 O painel do Mercado Pago avisa que a API de Preferences "será descontinuada" (na documentação: legada, sem recursos novos).
