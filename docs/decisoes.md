@@ -2,6 +2,26 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-28 — Matérias patrocinadas: plano em etapas e Mercado Pago compartilhado (`patrocinado.md`)
+
+- **Etapas por urgência** (o dono precisa faturar já): etapa 1 = MVP para cobrar (link pessoal, fila no `/admin`,
+  pagamento só depois da aprovação, publicação e vencimento automáticos); e-mails automáticos e checagem com Gemini ficam
+  na etapa 2 porque o respawnou ainda não envia e-mail. Na etapa 1, o painel dá o texto pronto para copiar e o cliente
+  acompanha tudo pelo próprio link.
+- **Vencimento na condição SQL de "publicada"** (`sponsored_until`), não só numa tarefa agendada: o link pago vencido sai do
+  ar e do sitemap no instante em que vence, mesmo se a tarefa falhar (regra do dono).
+- **Uma conta Mercado Pago (CPF) para os 4 sites:** cada cobrança leva `statement_descriptor` com a marca do site
+  (RESPAWNOU, ANIMEPROFILE, VIBECOIN, CRIASITE; até 13 caracteres), `external_reference` com prefixo do site (`rsp-<id>`,
+  `anp-`, `vbc-`, `crs-`) e `notification_url` do próprio site; cada site ignora pagamento de outro prefixo e a receita fica
+  separada no banco de cada um. O aviso nunca é confiado: o pagamento é sempre conferido na API.
+- **Nome neutro de reserva na fatura: REDE KEST** (decisão do dono, 2026-11-28), porque algumas bandeiras/emissores
+  ignoram o nome enviado por cobrança. Termos, página de pagamento e recibo dizem "a cobrança pode aparecer na fatura como
+  <SITE> ou REDE KEST". No Pix o recebedor é sempre o titular da conta, em qualquer site. Opcional (etapa 2): linha
+  "<site> faz parte da Rede Kest" no rodapé dos 4 sites.
+- **Imagens do cliente privadas até o pagamento** (`/media/_pedidos` bloqueado no servidor), porque o link não tem login.
+- **Patrocinada fora de home, mais lidas, RSS, Instagram, vídeos e links automáticos** (destaque na home é extra pago,
+  etapa 3); aparece na editoria Artigos, na busca e no sitemap, com selo "Publicidade" e links `rel="sponsored"`.
+
 ## 2026-11-28 — Google Analytics 4 com consentimento por categoria
 
 - **Módulo do animeprofile copiado** (`app/analytics/`, plano em `animeprofile/docs/plano-google-analytics.md`): consentimento

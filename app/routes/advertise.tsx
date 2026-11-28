@@ -7,7 +7,7 @@ export const meta = () =>
 
 const FORMATS = [
   { code: "FORMATO 01", title: "Display", text: "Banners nas páginas de notícias, listagens e home, em posições que não atrapalham a leitura." },
-  { code: "FORMATO 02", title: "Patrocinado", text: "Matéria produzida em parceria, marcada como patrocinada do título ao fim do texto." },
+  { code: "FORMATO 02", title: "Patrocinado", text: "Matéria enviada por você, revisada pela redação e marcada como publicidade, a partir de R$ 49,90." },
   { code: "FORMATO 03", title: "Módulo da home", text: "Patrocínio de um módulo, como o calendário de lançamentos ou o de promoções." },
   { code: "FORMATO 04", title: "Lançamento", text: "Pacote de divulgação para a semana de estreia de um jogo, com trailer e destaque." },
 ];
@@ -36,7 +36,8 @@ const sections: DocSection[] = [
           <li>não aceitamos anúncios de apostas, jogos de azar, golpes ou produtos ilegais.</li>
         </ul>
         <p>
-          A lista completa está na <TextLink to="/politica-editorial#patrocinio">política editorial</TextLink>.
+          A lista completa está na <TextLink to="/politica-editorial#patrocinio">política editorial</TextLink>. Preços, prazos e regras das matérias
+          patrocinadas estão em <TextLink to="/conteudo-patrocinado">conteúdo patrocinado</TextLink>.
         </p>
       </>
     ),

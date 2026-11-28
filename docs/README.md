@@ -21,6 +21,7 @@ e o que vem a seguir.
 | [crescimento.md](crescimento.md) | Plano de crescimento orgânico (custo zero): SEO do Arcade, fichas de jogos, evergreen, Discover, divulgação |
 | [crescimento-rapido.md](crescimento-rapido.md) | Estratégia de crescimento rápido (seguidores, visitas, receita, rotina, equipe) e modelo para criar sites novos; vale para todos os sites |
 | [patrocinado-decisoes.md](patrocinado-decisoes.md) | Matérias patrocinadas: decisões do dono (2026-11-27), entrada do plano dos 4 sites (respawnou piloto) |
+| [patrocinado.md](patrocinado.md) | **Plano (2026-11-28), etapa 1 feita no código** das matérias patrocinadas: etapa 1 MVP para faturar (PT1–PT15: link do cliente, fila no /admin, Mercado Pago Checkout Pro, selo, vencimento), etapa 2 (e-mails, Gemini, prorrogação, pacote de 3, preços, Receita), etapa 3 (extras, mídia kit), como copiar para os outros sites, pendências do dono no Mercado Pago |
 | [deploy-hostinger.md](deploy-hostinger.md) | Domínio, site Node.js, SSL, e-mail, variáveis (Hostinger Cloud Startup, de onde o site está saindo) |
 | [deploy-vps.md](deploy-vps.md) | **Onde o site roda hoje:** VPS com Coolify (app, banco, mídia, tarefas, rótulos do proxy, comandos) |
 | [migracao-vps.md](migracao-vps.md) | Migração para a VPS (Coolify), 2026-11-26: específico do site, ensaio, virada, volta e andamento |
@@ -100,6 +101,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 7 | **Vídeos: melhorias** (etapas 0–12, `video-melhorias.md`; migration 017) | 🔄 etapas 0 a 10 e 12 feitas; a etapa 11 (peso por métricas) foi CANCELADA com a retirada das estatísticas (2026-11-25); falta conferir com serviços reais (voz, Gemini, série, botão de Reels) |
 | 7 | **Vídeos: tela dividida** (vídeo enviado em cima, imagem da matéria embaixo, legenda no meio; DV1–DV11, `video-tela-dividida.md`) | ✅ código pronto e testado localmente (2026-11-26, DV1–DV10); falta o 1º vídeo real em tela dividida na VPS |
 | 7 | Vídeos, estabilidade na Hostinger (2026-11-24): roteiro em segundo plano com tentativas automáticas quando o Gemini está sobrecarregado, correção automática de roteiro reprovado, montagem em 2 passadas com imagens pelo filtro `movie` (~5 threads em vez de ~25), nova tentativa automática quando a conta fica sem processos (`pthread_create`), prévia da capa sem cache e com "Mover e alinhar", cartões liberados na hora | ✅ no ar; vigiar o limite de processos da conta |
+| 9 | **Matérias patrocinadas, etapa 1** (`patrocinado.md`, PT1–PT15; migration 018): link do cliente, painel `/admin/patrocinado`, Mercado Pago, selo, vencimento, termos | 🔄 código no ar (2026-11-28); falta o dono cadastrar as credenciais do Mercado Pago e o teste real de R$ 1 (PT14) |
 
 ## Próximos passos
 
@@ -131,9 +133,27 @@ Em ordem (atualizado em 2026-11-22):
    Outra fonte de renda, vale para todos os sites. **Decisão (2026-11-15): só depois do AdSense ligado no respawnou.** Falta planejar (`planejador`, tem parte visual); o piloto é o criasite.
    Cuidado: não misturar com as regras do AdSense (`adsense.md`).
 
-7. **Matérias patrocinadas (2026-11-27):** planejar com o `planejador` a partir de [patrocinado-decisoes.md](patrocinado-decisoes.md) (G, um plano para os 4 sites; respawnou piloto, depois animeprofile). Marcado para domingo 29/11 depois das 15h (reset do uso).
+7. **Matérias patrocinadas: ETAPA 1 FEITA NO CÓDIGO (2026-11-28), URGENTE (faturar já).** Plano em [patrocinado.md](patrocinado.md).
+   No ar: painel `/admin/patrocinado` (criar link + texto pronto, fila, aprovar/ajuste/recusar), link do cliente
+   `/pedido-patrocinado/:token`, rascunho automático, Mercado Pago Checkout Pro (preferência, aviso `/api/patrocinado/mp`,
+   conciliação na varredura do `coletar`), publicação na hora ou agendada com selo "Publicidade" e `rel="sponsored"`,
+   vencimento pela condição `PUBLISHED`, termos em `/conteudo-patrocinado` (migration 018).
+   Próximo: (1) dono cadastra `MERCADO_PAGO_ACCESS_TOKEN` e o webhook; (2) PT14 em produção: pedido de teste para o e-mail do
+   dono → enviar → aprovar com valor combinado R$ 1,00 → pagar Pix → conferir publicação, selo, `rel` e o nome no Pix/fatura →
+   "Tirar do ar"; (3) começar a responder os e-mails de quem pede publicação com o link; (4) etapa 2 (e-mails automáticos
+   copiando o `mail.server.ts` do animeprofile, Gemini, prorrogação, pacote de 3, preços no painel, Receita, rodapé Rede Kest),
+   etapa 3 e cópia para animeprofile → vibecoin → criasite.
 
 ## Pendências suas
+
+- **Matérias patrocinadas / Mercado Pago (2026-11-28, `patrocinado.md`, seção "Pendências do dono"):** a conta (CPF) já
+  existe e o nome do comércio/fatura **REDE KEST** e a atividade já foram configurados pelo dono (2026-11-28). Falta:
+  (1) Pix de teste de R$ 1 pago de outro banco, para ver o que aparece de recebedor (o Pix sempre mostra o titular da conta,
+  em qualquer site); (3) criar a aplicação "Respawnou" (Checkout Pro) em Suas integrações; (4) ativar as credenciais de produção;
+  (5) cadastrar `MERCADO_PAGO_ACCESS_TOKEN` no Coolify (só Runtime); (6) depois que o código estiver no ar, configurar o
+  webhook `https://respawnou.com.br/api/patrocinado/mp` (evento Pagamentos) e cadastrar `MERCADO_PAGO_WEBHOOK_SECRET`;
+  (7) avisar no chat só os nomes das variáveis, nunca os valores; (8) fazer o pagamento real de R$ 1 pelo site junto com o
+  Claude. Responder, se quiser, as 10 perguntas do fim do plano (cada uma tem recomendação).
 
 - **Instagram, posts repetidos (2026-11-26):** apagar à mão no app do Instagram as cópias repetidas (vistas nas matérias 88, 89 e 90; deixar só uma de cada). A causa foi corrigida (ver `decisoes.md`): a fila agora confere se a tentativa anterior já publicou antes de postar de novo.
 

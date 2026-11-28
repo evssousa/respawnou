@@ -67,14 +67,17 @@ export function meta({ loaderData }: Route.MetaArgs) {
       "script:ld+json": {
         "@context": "https://schema.org",
         // Reviews são consenso da crítica: a nota não é nossa, então não marcamos como Review.
-        "@type": "NewsArticle",
+        // Patrocinada: Article com o anunciante como autor (docs/patrocinado.md, PT8).
+        "@type": post.sponsor ? "Article" : "NewsArticle",
         headline: post.title,
         description: post.metaDescription ?? post.excerpt,
         articleSection: loaderData.section.label,
         ...(post.tags?.length ? { keywords: post.tags.join(", ") } : {}),
         datePublished: post.publishedAt,
         dateModified: post.updatedAt ?? post.publishedAt,
-        author: authorByName(post.author)
+        author: post.sponsor
+          ? { "@type": "Organization", name: post.sponsor.name }
+          : authorByName(post.author)
           ? { "@type": "Person", name: post.author, url: absoluteUrl(`/autores/${authorByName(post.author)!.slug}`), worksFor: { "@type": "Organization", name: SITE.name, url: SITE.url } }
           : { "@type": "Organization", name: post.author, url: absoluteUrl("/redacao") },
         publisher: { "@type": "Organization", name: SITE.name, url: SITE.url, logo: { "@type": "ImageObject", url: absoluteUrl("/logo-512.png"), width: 512, height: 512 } },
@@ -107,6 +110,15 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
         </div>
       )}
       <article className="flex flex-col gap-8">
+        {post.sponsor && (
+          <div className="ch flex flex-wrap items-center gap-x-4 gap-y-1 border border-acc bg-ink-2 px-4 py-3 font-mono text-xs">
+            <span className="font-bold text-acc">&gt; PUBLICIDADE</span>
+            <span className="text-paper">Conteúdo pago por {post.sponsor.name}</span>
+            <Link to="/conteudo-patrocinado" className="ml-auto inline-flex min-h-11 items-center text-muted hover:text-acc">
+              COMO FUNCIONA →
+            </Link>
+          </div>
+        )}
         <nav aria-label="Você está em" className="font-mono text-xs font-semibold text-muted">
           &gt;{" "}
           <Link to="/" className="-my-3 inline-block py-3 hover:text-acc">
@@ -123,12 +135,20 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
           <h1 className="font-display text-5xl uppercase leading-[0.9] sm:text-[84px]">{post.title}</h1>
           <p className="max-w-3xl text-xl leading-relaxed text-body">{post.excerpt}</p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-dashed border-line-soft py-3 font-mono text-xs text-muted">
+            {post.sponsor ? (
+              <span>
+                <Link to="/conteudo-patrocinado" className="text-paper underline decoration-acc underline-offset-4 hover:text-acc">
+                  PUBLICIDADE · {post.sponsor.name.toUpperCase()}
+                </Link>
+              </span>
+            ) : (
             <span>
               POR{" "}
               <Link to={authorByName(post.author) ? `/autores/${authorByName(post.author)!.slug}` : "/redacao"} className="text-paper underline decoration-acc underline-offset-4 hover:text-acc">
                 {post.author.toUpperCase()}
               </Link>
             </span>
+            )}
             <time dateTime={post.publishedAt}>{formatDateTime(post.publishedAt)}</time>
             <span>{post.readMinutes} MIN DE LEITURA</span>
           </div>
@@ -146,7 +166,7 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
             <div className="article-body">
               {post.body.map((b, i) => (
                 <Fragment key={i}>
-                  <BodyBlock block={b} />
+                  <BodyBlock block={b} sponsored={Boolean(post.sponsor)} />
                   {adSlots.includes(i) && <AdSlot kind="meio" place={`materia-meio-${adSlots.indexOf(i) + 1}`} />}
                 </Fragment>
               ))}

@@ -4,7 +4,7 @@ import { absoluteUrl, SITE, sectionBySlug } from "~/lib/site";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export async function loader() {
-  const posts = (await getAllPosts()).slice(0, 50);
+  const posts = (await getAllPosts()).filter((p) => !p.sponsor).slice(0, 50);
   const items = posts
     .map((p) => {
       const url = absoluteUrl(postUrl(p));

@@ -21,6 +21,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { Route } from "./+types/cron";
 import { hasDatabase } from "~/lib/db.server";
 import { tick as tickSocial } from "~/social/server/fila.server";
+import { varrer as varrerPatrocinado } from "~/patrocinado/publicar.server";
 import { collect, collectGames, collectOffers, diag, feedStats, publish, recentRuns, type JobResult } from "~/lib/robot/robot.server";
 
 function authorized(request: Request) {
@@ -66,6 +67,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Uma linha por chamada do agendador nos logs do aplicativo (hPanel / API da Hostinger). Em 13/11 o
   // "publicar" deixou de rodar por 5 h sem rastro: assim dá para separar "o cron não chamou" de
   // "chamou e o site não respondeu". Só aqui, depois do token; não loga o token nem a URL.
+  // Matérias patrocinadas (docs/patrocinado.md, PT10): prazos, pagamentos perdidos, agendadas e vencidas.
+  if (params.job === "coletar") varrerPatrocinado().catch((e) => console.error("[patrocinado]", e));
   if (params.job === "coletar" || params.job === "publicar") console.log(`[cron] ${params.job} recebido (${flag("wait") ? "síncrono" : "202"})`);
 
   if (!flag("wait")) {

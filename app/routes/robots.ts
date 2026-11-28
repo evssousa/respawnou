@@ -6,6 +6,7 @@ Allow: /
 Disallow: /busca
 Disallow: /admin
 Disallow: /api/
+Disallow: /pedido-patrocinado/
 
 Sitemap: ${absoluteUrl("/sitemap.xml")}
 `;

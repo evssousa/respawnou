@@ -61,6 +61,9 @@ interface PostRow {
   source_url: string | null;
   published_at: string;
   updated_at: string | null;
+  sponsor_order_id: number | null;
+  sponsor_name: string | null;
+  sponsored_until: string | null;
 }
 
 interface GameRow {
@@ -119,6 +122,7 @@ function toPost(r: PostRow): Post {
     featured: Boolean(r.featured),
     views: r.views,
     source: r.source_name && r.source_url ? { name: r.source_name, url: r.source_url } : undefined,
+    sponsor: r.sponsor_order_id ? { name: r.sponsor_name ?? "", until: iso(r.sponsored_until) ?? null, orderId: r.sponsor_order_id } : undefined,
   };
 }
 
@@ -157,12 +161,17 @@ function toGame(r: GameRow): Game {
 
 // Listagens não precisam do corpo do texto: evita trafegar o JSON inteiro.
 const POST_COLS = `p.section, p.slug, p.title, p.excerpt, p.tag, p.platforms, g.slug AS game_slug, p.author, p.read_minutes,
-  p.art, p.image_url, p.image_alt, p.image_credit, p.review, p.featured, p.views, p.source_name, p.source_url, p.published_at, p.updated_at`;
+  p.art, p.image_url, p.image_alt, p.image_credit, p.review, p.featured, p.views, p.source_name, p.source_url, p.published_at, p.updated_at,
+  p.sponsor_order_id, p.sponsor_name, p.sponsored_until`;
 const FROM_POSTS = `FROM posts p LEFT JOIN games g ON g.id = p.game_id`;
-const PUBLISHED = `p.status = 'published' AND p.published_at <= UTC_TIMESTAMP()`;
+// Matéria patrocinada (docs/patrocinado.md): some no instante em que vence, mesmo se a varredura falhar.
+const PUBLISHED = `p.status = 'published' AND p.published_at <= UTC_TIMESTAMP() AND (p.sponsored_until IS NULL OR p.sponsored_until > UTC_TIMESTAMP())`;
+const NOT_SPONSORED = `p.sponsor_order_id IS NULL`;
 
 function where(f: PostFilter) {
   const sql = [PUBLISHED];
+  // Patrocinadas só entram onde pedirem (listagem da editoria); home, relacionadas, autor etc. ficam sem.
+  if (f.sponsored !== "include") sql.push(NOT_SPONSORED);
   const params: unknown[] = [];
   if (f.section) {
     sql.push("p.section = ?");
@@ -202,7 +211,7 @@ export const mysqlRepo: Repo = {
   },
 
   async findFeatured() {
-    const rows = await query<PostRow>(`SELECT ${POST_COLS} ${FROM_POSTS} WHERE ${PUBLISHED} ORDER BY p.featured DESC, p.published_at DESC LIMIT 1`);
+    const rows = await query<PostRow>(`SELECT ${POST_COLS} ${FROM_POSTS} WHERE ${PUBLISHED} AND ${NOT_SPONSORED} ORDER BY p.featured DESC, p.published_at DESC LIMIT 1`);
     return rows[0] ? toPost(rows[0]) : null;
   },
 

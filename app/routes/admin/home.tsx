@@ -1,21 +1,29 @@
 import { Link } from "react-router";
 import type { Route } from "./+types/home";
-import { adminMeta, Card, PageTitle, Pill, Stat, when } from "~/components/admin-ui";
+import { adminMeta, Card, Notice, PageTitle, Pill, Stat, when } from "~/components/admin-ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { dashboard, getSettings } from "~/lib/admin/data.server";
+import { contagens } from "~/patrocinado/pedidos.server";
 
 export const meta = () => adminMeta("Painel");
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const [d, settings] = await Promise.all([dashboard(), getSettings()]);
-  return { ...d, settings };
+  const [d, settings, patrocinado] = await Promise.all([dashboard(), getSettings(), contagens().catch(() => null)]);
+  return { ...d, settings, emAnalise: patrocinado?.em_analise ?? 0 };
 }
 
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
   return (
     <>
       <PageTitle>Painel</PageTitle>
+      {d.emAnalise > 0 && (
+        <Notice tone="warn">
+          <Link to="/admin/patrocinado" className="underline">
+            {d.emAnalise} {d.emAnalise === 1 ? "pedido patrocinado em análise" : "pedidos patrocinados em análise"} →
+          </Link>
+        </Notice>
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Publicadas hoje" value={`${d.posts.today}/${d.settings.posts_per_day}`} />
         <Stat label="Últimos 7 dias" value={d.posts.week} />

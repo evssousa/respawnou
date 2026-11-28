@@ -376,7 +376,7 @@ export async function postarAgora(id: number): Promise<string> {
 }
 
 /** As N matérias publicadas mais recentes (a "vitrine" da fila: é só isso que o painel mostra). */
-const RECENTES = `SELECT id FROM (SELECT id FROM posts WHERE status = 'published' AND published_at <= UTC_TIMESTAMP() ORDER BY published_at DESC, id DESC LIMIT ?) r`;
+const RECENTES = `SELECT id FROM (SELECT id FROM posts WHERE status = 'published' AND published_at <= UTC_TIMESTAMP() AND sponsor_order_id IS NULL ORDER BY published_at DESC, id DESC LIMIT ?) r`;
 
 /** Coloca na fila as N últimas matérias publicadas que ainda não estão (para ver as artes de matérias que já existiam). Repetir o clique não acrescenta nada além das N mais recentes. */
 export async function enfileirarRecentes(n = 30): Promise<number> {

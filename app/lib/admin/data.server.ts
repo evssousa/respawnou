@@ -57,6 +57,8 @@ export interface AdminPostRow {
   views: number;
   image_url: string | null;
   published_at: string | null;
+  /** Matéria patrocinada: id do pedido (publica sozinha pelo pagamento). */
+  sponsor_order_id: number | null;
 }
 
 export async function listPosts(f: { q?: string; section?: string; status?: string; page: number }) {
@@ -77,7 +79,7 @@ export async function listPosts(f: { q?: string; section?: string; status?: stri
   const per = 30;
   const [rows, [{ total }]] = await Promise.all([
     query<AdminPostRow>(
-      `SELECT id, section, slug, title, status, origin, featured, views, image_url, published_at FROM posts
+      `SELECT id, section, slug, title, status, origin, featured, views, image_url, published_at, sponsor_order_id FROM posts
        WHERE ${where.join(" AND ")} ORDER BY COALESCE(published_at, created_at) DESC LIMIT ? OFFSET ?`,
       [...params, per, (f.page - 1) * per],
     ),
@@ -159,7 +161,7 @@ export async function updatePost(id: number, e: PostEdit) {
 }
 
 /** Endereço livre na editoria ("titulo", "titulo-2"...). */
-async function freeSlug(section: string, title: string, exceptId?: number) {
+export async function freeSlug(section: string, title: string, exceptId?: number) {
   const base = slugify(title) || "materia";
   const rows = await query<{ slug: string }>("SELECT slug FROM posts WHERE section = ? AND (slug = ? OR slug LIKE ?) AND id <> ?", [section, base, `${base}-%`, exceptId ?? 0]);
   const taken = new Set(rows.map((r) => r.slug));

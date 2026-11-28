@@ -701,7 +701,7 @@ export async function escolherDoDia(): Promise<string> {
   if (Number(hoje?.n ?? 0) >= cfg.perDay) return "já criado hoje";
   const candidatos = await query<{ id: number; v: number | null }>(
     `SELECT p.id, (SELECT SUM(vp.views) FROM visit_pages vp WHERE vp.day >= UTC_DATE() - INTERVAL 1 DAY AND vp.path = CONCAT('/', p.section, '/', p.slug)) AS v
-       FROM posts p WHERE p.status = 'published' AND p.published_at <= UTC_TIMESTAMP() AND p.published_at > UTC_TIMESTAMP() - INTERVAL ${VIDEO.janelaHoras} HOUR
+       FROM posts p WHERE p.status = 'published' AND p.published_at <= UTC_TIMESTAMP() AND p.sponsor_order_id IS NULL AND p.published_at > UTC_TIMESTAMP() - INTERVAL ${VIDEO.janelaHoras} HOUR
          AND NOT EXISTS (SELECT 1 FROM video_jobs j WHERE j.post_id = p.id) ORDER BY p.published_at DESC LIMIT 40`,
   ).catch(() => [] as { id: number; v: number | null }[]);
   let melhor: { id: number; rank: number; v: number; rumor: boolean } | null = null;

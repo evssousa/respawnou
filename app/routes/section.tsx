@@ -20,7 +20,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Promoções: a lista de jogos grátis fica no topo (só na 1ª página, sem filtro de plataforma).
   const withFree = section.slug === "promocoes" && page === 1 && !platform;
   const [posts, mostRead, free, upcoming] = await Promise.all([
-    listPosts({ section: section.slug, platform, page }),
+    listPosts({ section: section.slug, platform, page, sponsored: "include" }),
     getMostRead(5),
     withFree ? getFreeGames() : [],
     withFree ? getUpcomingFreeGames() : [],

@@ -440,7 +440,7 @@ async function uniqueSlug(section: string, base: string) {
 /** Matérias do site para link interno: as que dividem palavras com o assunto vêm primeiro. */
 async function relatedPosts(titles: string[], excludeId?: number) {
   const rows = await query<{ id: number; section: string; slug: string; title: string }>(
-    `SELECT id, section, slug, title FROM posts WHERE status = 'published' AND published_at <= UTC_TIMESTAMP()
+    `SELECT id, section, slug, title FROM posts WHERE status = 'published' AND published_at <= UTC_TIMESTAMP() AND sponsor_order_id IS NULL
      AND published_at > UTC_TIMESTAMP() - INTERVAL 120 DAY ORDER BY published_at DESC LIMIT 200`,
   );
   const kw = new Set(titles.flatMap((t) => [...keywords(t)]));

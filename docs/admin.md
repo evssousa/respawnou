@@ -56,6 +56,13 @@ Código: `app/routes/admin/*`, `app/lib/admin/*` (auth, dados, conversor do corp
    execuções com detalhes; atualiza sozinho a cada 5 s enquanto algo roda. Card **Compilação agora**:
    ofertas da Steam, resumo da semana, grátis do mês ou lançamentos do mês, com teste sem gravar ou
    publicação imediata (ignora dia, horário e limite).
+5b. **Patrocinado** (`/admin/patrocinado`, 2026-11-28, `patrocinado.md`): "+ Novo pedido" (e-mail de quem pediu) gera o
+   link pessoal do cliente (`/pedido-patrocinado/<token>`, 7 dias) e o texto pronto do e-mail (botões Copiar); números do mês
+   (em análise, aguardando pagamento, no ar, recebido bruto/líquido); abas por situação. **Detalhe** (`/admin/patrocinado/:id`):
+   conteúdo enviado, imagens (privadas, `/admin/patrocinado/arquivo/<id>/<arquivo>`), links, histórico, checagem (só o dono vê),
+   Aprovar (valor combinado opcional, gera o pagamento no Mercado Pago), Pedir ajuste e Recusar (motivos prontos), Conferir
+   pagamento, Reabrir, Tirar do ar, Cancelar e o texto pronto da situação. O rascunho da matéria é criado sozinho a cada envio e
+   pode ser editado em `/admin/materias/:id`; o editor bloqueia Publicar/Destaque/Vídeo (quem publica é o pagamento).
 6. **Configurações** (`/admin/config`): robô ligado, matérias por dia, janela de horário, mínimo de
    palavras e editorias permitidas (reviews fica de fora: consenso da crítica ainda não automatizado).
 

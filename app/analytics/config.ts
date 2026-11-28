@@ -16,7 +16,7 @@ export const NAO_MEDIR_KEY = "respawnou-nao-medir";
 /** Liga o DebugView do GA até fechar a aba (?ga_debug=1). */
 export const GA_DEBUG_KEY = "respawnou-ga-debug";
 /** Caminhos sem GA e sem banner (os jogos do Arcade são medidos: não têm anúncio, mas a medição é útil). */
-export const SEM_ANALYTICS = /^\/(admin|api)(\/|$)/;
+export const SEM_ANALYTICS = /^\/(admin|api|pedido-patrocinado)(\/|$)/;
 /** Domínio dos cookies _ga (para apagar ao revogar). */
 export const COOKIE_DOMAIN = ".respawnou.com.br";
 

@@ -21,7 +21,7 @@ function toView(post: Post, now = Date.now()): PostView {
   return {
     ...rest,
     url: postUrl(post),
-    kicker: post.tag ?? sectionBySlug(post.section)?.kicker ?? "Notícias",
+    kicker: post.sponsor ? "Publicidade" : post.tag ?? sectionBySlug(post.section)?.kicker ?? "Notícias",
     ago: timeAgo(post.publishedAt, now),
     dateLabel: formatDate(post.publishedAt),
     timeLabel: formatTime(post.publishedAt),
@@ -34,6 +34,7 @@ export interface ListOptions {
   gameSlug?: string;
   author?: string;
   exclude?: string[];
+  sponsored?: "include" | "exclude";
   page?: number;
   perPage?: number;
 }

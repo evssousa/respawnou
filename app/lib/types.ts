@@ -66,6 +66,8 @@ export interface Post {
   /** Só na pré-visualização do admin (rascunho/arquivada). */
   status?: string;
   source?: { name: string; url: string };
+  /** Matéria patrocinada (docs/patrocinado.md): anunciante e vencimento (null = permanente). */
+  sponsor?: { name: string; until: string | null; orderId: number };
 }
 
 /** Post como chega nos componentes: com textos de data já calculados no servidor. */

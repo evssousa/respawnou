@@ -11,6 +11,7 @@ const NAV = [
   { to: "/admin/instagram", label: "Instagram" },
   { to: "/admin/videos", label: "Vídeos" },
   { to: "/admin/materias", label: "Matérias" },
+  { to: "/admin/patrocinado", label: "Patrocinado" },
   { to: "/admin/fila", label: "Fila" },
   { to: "/admin/fontes", label: "Fontes" },
   { to: "/admin/robo", label: "Robô" },
@@ -91,6 +92,18 @@ const PILL: Record<string, string> = {
   archived: "bg-line text-muted",
   error: "bg-warn/15 text-warn",
   failed: "bg-warn/15 text-warn",
+  // Pedidos de matéria patrocinada (app/patrocinado).
+  aguardando_envio: "bg-paper/10 text-paper",
+  em_analise: "bg-warn/15 text-warn",
+  ajuste: "bg-warn/15 text-warn",
+  aguardando_pagamento: "bg-paper/10 text-paper",
+  pago: "bg-acc/15 text-acc",
+  no_ar: "bg-acc/15 text-acc",
+  encerrado: "bg-line text-muted",
+  expirado: "bg-line text-muted",
+  cancelado: "bg-line text-muted",
+  recusado: "bg-warn/15 text-warn",
+  patrocinado: "bg-acc/15 text-acc",
 };
 
 const PILL_LABEL: Record<string, string> = {
@@ -104,6 +117,17 @@ const PILL_LABEL: Record<string, string> = {
   archived: "arquivada",
   error: "erro",
   failed: "reprovada",
+  aguardando_envio: "esperando envio",
+  em_analise: "em análise",
+  ajuste: "ajuste",
+  aguardando_pagamento: "aguardando pgto.",
+  pago: "agendada",
+  no_ar: "no ar",
+  encerrado: "encerrado",
+  expirado: "expirado",
+  cancelado: "cancelado",
+  recusado: "recusado",
+  patrocinado: "patrocinado",
 };
 
 export function Pill({ status }: { status: string }) {

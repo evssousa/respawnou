@@ -86,7 +86,8 @@ const sections: DocSection[] = [
         </p>
         <p>
           A escolha das promoções segue critério editorial: só entram ofertas que consideramos boas de verdade. Mais detalhes em{" "}
-          <TextLink to="/anuncie">anuncie</TextLink>.
+          <TextLink to="/anuncie">anuncie</TextLink>. Regras e preços das matérias patrocinadas em{" "}
+          <TextLink to="/conteudo-patrocinado">conteúdo patrocinado</TextLink>.
         </p>
       </>
     ),

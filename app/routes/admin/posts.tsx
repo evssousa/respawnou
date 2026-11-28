@@ -122,6 +122,7 @@ export default function AdminPosts({ loaderData }: Route.ComponentProps) {
                 <td className="p-3 text-body">{SECTIONS.find((s) => s.slug === p.section)?.label ?? p.section}</td>
                 <td className="p-3">
                   <Pill status={p.status} />
+                  {p.sponsor_order_id ? <> <Pill status="patrocinado" /></> : null}
                 </td>
                 <td className="whitespace-nowrap p-3 font-mono text-xs text-body">{when(p.published_at)}</td>
                 <td className="p-3 text-right font-mono text-xs">{p.views}</td>

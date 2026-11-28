@@ -5,8 +5,9 @@ import type { Block } from "~/lib/types";
 
 const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 
-/** Texto com links no formato [texto](url): interno vira <Link>, externo abre em outra aba. */
-function RichText({ text }: { text: string }) {
+/** Texto com links no formato [texto](url): interno vira <Link>, externo abre em outra aba.
+ *  sponsored: matéria patrocinada, todo link externo leva rel="sponsored" (regra do Google). */
+function RichText({ text, sponsored }: { text: string; sponsored?: boolean }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(LINK)) {
@@ -15,7 +16,7 @@ function RichText({ text }: { text: string }) {
     if (href.startsWith("/")) parts.push(<Link key={m.index} to={href}>{label}</Link>);
     else if (/^https:\/\//.test(href))
       parts.push(
-        <a key={m.index} href={href} target="_blank" rel="noopener">
+        <a key={m.index} href={href} target="_blank" rel={sponsored ? "sponsored noopener" : "noopener"}>
           {label}
         </a>,
       );
@@ -26,7 +27,7 @@ function RichText({ text }: { text: string }) {
   return <>{parts}</>;
 }
 
-export function BodyBlock({ block }: { block: Block }) {
+export function BodyBlock({ block, sponsored }: { block: Block; sponsored?: boolean }) {
   switch (block.type) {
     case "p": {
       const also = block.text.match(/^Leia também:\s*(.+)$/);
@@ -34,12 +35,12 @@ export function BodyBlock({ block }: { block: Block }) {
         return (
           <p className="read-also">
             <span>&gt; LEIA TAMBÉM</span>
-            <RichText text={also[1]} />
+            <RichText text={also[1]} sponsored={sponsored} />
           </p>
         );
       return (
         <p>
-          <RichText text={block.text} />
+          <RichText text={block.text} sponsored={sponsored} />
         </p>
       );
     }
@@ -50,7 +51,7 @@ export function BodyBlock({ block }: { block: Block }) {
     case "quote":
       return (
         <blockquote>
-          <RichText text={block.text} />
+          <RichText text={block.text} sponsored={sponsored} />
         </blockquote>
       );
     case "ul":
@@ -58,7 +59,7 @@ export function BodyBlock({ block }: { block: Block }) {
         <ul>
           {block.items.map((item, i) => (
             <li key={i}>
-              <RichText text={item} />
+              <RichText text={item} sponsored={sponsored} />
             </li>
           ))}
         </ul>

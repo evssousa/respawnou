@@ -12,6 +12,8 @@ export interface PostFilter {
   /** Nome do autor (posts.author), para a página do autor. */
   author?: string;
   exclude?: string[];
+  /** Matérias patrocinadas: só a listagem da editoria pede "include" (padrão: fora). */
+  sponsored?: "include" | "exclude";
 }
 
 export type RawFreeGame = Omit<FreeGame, "untilLabel" | "daysLeft" | "hoursLeft" | "untilTime" | "startsLabel">;

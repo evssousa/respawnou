@@ -185,7 +185,7 @@ async function weekRecap(week: string): Promise<Compilation | null> {
   const posts = await query<{ section: string; slug: string; title: string; excerpt: string; body: unknown; image_url: string | null; image_credit: string | null; published_at: string; tag: string | null }>(
     `SELECT section, slug, title, excerpt, body, image_url, image_credit, published_at, tag FROM posts
      WHERE status = 'published' AND published_at <= UTC_TIMESTAMP() AND published_at > UTC_TIMESTAMP() - INTERVAL 7 DAY
-       AND NOT (section = 'artigos' AND tag = 'Resumo')
+       AND sponsor_order_id IS NULL AND NOT (section = 'artigos' AND tag = 'Resumo')
      ORDER BY views DESC, published_at DESC LIMIT 10`,
   );
   if (posts.length < 5) return null;

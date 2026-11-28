@@ -26,7 +26,7 @@ export function VisitBeacon() {
   const primeiro = useRef(true);
 
   useEffect(() => {
-    if (/^\/(admin|api)(\/|$)/.test(pathname)) return;
+    if (/^\/(admin|api|pedido-patrocinado)(\/|$)/.test(pathname)) return;
     const f = primeiro.current ? 1 : 0;
     primeiro.current = false;
     let cancelado = false;
@@ -65,7 +65,7 @@ export function VisitBeacon() {
   // voltar pelo histórico com a página restaurada da memória: conta de novo (sem origem)
   useEffect(() => {
     const aoMostrar = (e: PageTransitionEvent) => {
-      if (e.persisted && !/^\/(admin|api)(\/|$)/.test(location.pathname)) enviar({ p: location.pathname, f: 0 });
+      if (e.persisted && !/^\/(admin|api|pedido-patrocinado)(\/|$)/.test(location.pathname)) enviar({ p: location.pathname, f: 0 });
     };
     window.addEventListener("pageshow", aoMostrar);
     return () => window.removeEventListener("pageshow", aoMostrar);

@@ -54,6 +54,7 @@ docs/                    este plano
 | `GEMINI_API_KEY` | escrita dos posts | 3 |
 | `RAWG_API_KEY` | dados de jogos e lançamentos | 3 |
 | `ADMIN_EMAIL` `ADMIN_PASSWORD_HASH` `SESSION_SECRET` | login do /admin | 3 |
+| `MERCADO_PAGO_ACCESS_TOKEN` `MERCADO_PAGO_WEBHOOK_SECRET` | matérias patrocinadas: cobrança (Checkout Pro) e assinatura do aviso de pagamento (`patrocinado.md`); só Runtime no Coolify | 2026-11-28 |
 
 Modelo em `.env.example`. O `.env` real nunca vai para o Git (repositório público).
 

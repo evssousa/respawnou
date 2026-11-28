@@ -1,0 +1,631 @@
+// Link pessoal do cliente de matéria patrocinada (docs/patrocinado.md, PT5). Fora do menu e do sitemap, noindex,
+// Disallow no robots.txt, sem contagem de visitas, sem GA e sem anúncios.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { data, Form, Link, useNavigation } from "react-router";
+import type { Route } from "./+types/patrocinado-pedido";
+import { SectionTitle } from "~/components/ui";
+import { sameOrigin } from "~/lib/admin/auth.server";
+import { hasDatabase, query } from "~/lib/db.server";
+import { guardarImagem, urlCliente } from "~/patrocinado/arquivos.server";
+import { validarEnvio } from "~/patrocinado/checagem";
+import { DURACOES, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
+import { pedidoPorToken, salvarEnvio } from "~/patrocinado/pedidos.server";
+import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
+import { processarPagamento } from "~/patrocinado/publicar.server";
+import type { Duracao, ImagemPedido, LinkPedido, Pacote, Status } from "~/patrocinado/tipos";
+
+const NOINDEX = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" };
+
+export const meta = () => [{ title: `Seu pedido de publicidade · ${SITE_NOME}` }, { name: "robots", content: "noindex, nofollow" }];
+
+export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
+  return actionHeaders ?? loaderHeaders;
+}
+
+async function carregar(token: string) {
+  if (!hasDatabase()) throw data("Não encontrado", { status: 404, headers: NOINDEX });
+  const p = await pedidoPorToken(token);
+  if (!p) throw data("Não encontrado", { status: 404, headers: NOINDEX });
+  return p;
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  let p = await carregar(params.token);
+  // Volta do Mercado Pago (?payment_id=...): confere o pagamento na hora para já mostrar "confirmado".
+  const paymentId = new URL(request.url).searchParams.get("payment_id");
+  if (paymentId && p.status === "aguardando_pagamento") {
+    await processarPagamento(paymentId).catch((e) => console.error("[patrocinado] volta do checkout:", e));
+    p = (await pedidoPorToken(params.token)) ?? p;
+  }
+  let urlMateria: string | null = null;
+  if (p.postId && (p.status === "no_ar" || p.status === "pago")) {
+    const [post] = await query<{ section: string; slug: string }>("SELECT section, slug FROM posts WHERE id = ?", [p.postId]);
+    if (post) urlMateria = `/${post.section}/${post.slug}`;
+  }
+  // Só o que o cliente pode ver (nunca a checagem, a observação interna ou o nome do contato).
+  return data(
+    {
+      id: p.id,
+      status: p.status,
+      email: p.contactEmail,
+      advertiser: p.advertiser ?? "",
+      pacote: p.package,
+      duracao: p.duration,
+      publishAt: p.publishAt,
+      titulo: p.title ?? "",
+      texto: p.bodyText ?? "",
+      links: p.links,
+      imagens: p.images.map((i) => ({ ...i, src: urlCliente(p.token, i.file) })),
+      linkExpiresAt: p.linkExpiresAt,
+      submittedAt: p.submittedAt,
+      motivos: p.decisionReasons.map((c) => [...MOTIVOS_AJUSTE, ...MOTIVOS_RECUSA].find((m) => m.code === c)?.text).filter(Boolean) as string[],
+      nota: p.decisionNote,
+      preco: p.priceCents,
+      pagarUrl: p.status === "aguardando_pagamento" ? p.mpInitPoint : null,
+      pagarAte: p.mpPrefExpiresAt,
+      liveUntil: p.liveUntil,
+      closedAt: p.closedAt,
+      urlMateria,
+    },
+    { headers: NOINDEX },
+  );
+}
+
+/** "2026-12-02T10:00" (horário de Brasília) → Date. */
+const dataBR = (v: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? new Date(`${v}:00-03:00`) : null);
+
+export async function action({ request, params }: Route.ActionArgs) {
+  if (!sameOrigin(request)) throw new Response("Origem inválida", { status: 403 });
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_ENVIO_BYTES)
+    return data({ erros: ["O envio passou de 20 MB. Diminua as imagens e tente de novo."] }, { status: 413, headers: NOINDEX });
+  const p = await carregar(params.token);
+  if (!["aguardando_envio", "ajuste"].includes(p.status) || Date.parse(p.linkExpiresAt) < Date.now())
+    return data({ erros: ["Este pedido não aceita mais envios. Recarregue a página."] }, { status: 400, headers: NOINDEX });
+
+  const f = await request.formData();
+  const str = (k: string) => String(f.get(k) ?? "").trim();
+  const pacote = (str("pacote") in PACOTES ? str("pacote") : "pequena") as Pacote;
+  const duracao = (str("duracao") in DURACOES ? str("duracao") : "6m") as Duracao;
+  const advertiser = str("advertiser").slice(0, 80);
+  const email = str("email").slice(0, 190);
+  const titulo = str("titulo").replace(/\s+/g, " ");
+  const texto = String(f.get("texto") ?? "").replace(/\r/g, "").trim();
+  const urls = f.getAll("link_url").map((v) => String(v).trim());
+  const labels = f.getAll("link_label").map((v) => String(v).trim().slice(0, 60));
+  const links: LinkPedido[] = urls.map((url, i) => ({ url, label: labels[i] ?? "" })).filter((l) => l.url);
+  const quando = str("quando");
+  const publishAt = quando === "data" ? dataBR(str("data")) : null;
+
+  const erros: string[] = [];
+  if (advertiser.length < 2) erros.push("Informe o nome da marca, produto ou pessoa (aparece no selo).");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) erros.push("Informe um e-mail válido para os avisos.");
+  if (quando === "data") {
+    const min = Date.now() + 12 * 3600_000;
+    if (!publishAt || publishAt.getTime() < min || publishAt.getTime() > Date.now() + 60 * 86400_000) erros.push("Escolha uma data de publicação entre amanhã e 60 dias.");
+  }
+  if (f.get("direitos") !== "1") erros.push("Confirme que você tem direito de usar as imagens.");
+  if (f.get("termos") !== "1") erros.push("Aceite os termos do conteúdo patrocinado.");
+
+  // Imagens: as já enviadas que o cliente manteve, depois as novas.
+  const manter = new Set(f.getAll("manter").map(String));
+  const mantidas: ImagemPedido[] = p.images.filter((i) => manter.has(i.file)).map((i) => ({ ...i, credit: str(`credito_${i.file}`).slice(0, 120) }));
+  const novos = f.getAll("imagens").filter((x): x is File => typeof x === "object" && "size" in x && x.size > 0);
+  const creditosNovos = f.getAll("credito_novo").map((v) => String(v).trim().slice(0, 120));
+  const total = mantidas.length + novos.length;
+  erros.push(...validarEnvio({ pacote, titulo, texto, links, imagens: total }));
+  if (erros.length) return data({ erros }, { status: 400, headers: NOINDEX });
+
+  const imagens = [...mantidas];
+  for (const [i, file] of novos.entries()) {
+    const r = await guardarImagem(p.id, file);
+    if ("erro" in r) return data({ erros: [r.erro] }, { status: 400, headers: NOINDEX });
+    imagens.push({ ...r, credit: creditosNovos[i] ?? "" });
+  }
+
+  const ok = await salvarEnvio(p, { advertiser, contactEmail: email, pacote, duracao, publishAt, titulo, texto, links, imagens, rightsOk: true });
+  if (!ok) return data({ erros: ["Não foi possível salvar. Recarregue a página e tente de novo."] }, { status: 400, headers: NOINDEX });
+  return data({ erros: [] as string[], enviado: true }, { headers: NOINDEX });
+}
+
+// ───────────── Tela ─────────────
+
+const ETAPAS = ["Envio", "Análise", "Pagamento", "No ar"];
+const etapaDe = (s: Status) => ({ aguardando_envio: 0, ajuste: 0, em_analise: 1, aguardando_pagamento: 2, pago: 3, no_ar: 3 })[s as string] ?? -1;
+
+const inputCls = "min-h-11 w-full border border-line-soft bg-ink px-3 py-2 text-paper placeholder:text-muted focus:border-acc focus:outline-none";
+const rotulo = "font-mono text-xs font-bold uppercase text-body";
+
+export default function PedidoPatrocinado({ loaderData: d, actionData }: Route.ComponentProps) {
+  const formulario = d.status === "aguardando_envio" || d.status === "ajuste";
+  const etapa = etapaDe(d.status);
+
+  return (
+    <main id="conteudo" className="mx-auto flex max-w-[1180px] flex-col gap-10 px-4 pt-8 pb-16 sm:px-6">
+      <header className="flex flex-col gap-3">
+        <p className="font-mono text-xs font-semibold text-acc">&gt; PEDIDO DE PUBLICIDADE · #{d.id}</p>
+        <h1 className="font-display text-5xl uppercase leading-[0.9] sm:text-7xl">
+          Sua matéria no <span className="text-acc">{SITE_NOME}</span>
+        </h1>
+        <p className="max-w-2xl text-lg text-body">
+          Envie o texto, as imagens e os links. A gente revisa e, se aprovar, você paga e a matéria entra no ar marcada como publicidade.
+        </p>
+        {formulario && (
+          <p className="font-mono text-xs text-muted">LINK PESSOAL · VÁLIDO ATÉ {quandoBR(d.linkExpiresAt).toUpperCase()} · NÃO COMPARTILHE</p>
+        )}
+      </header>
+
+      {etapa >= 0 && (
+        <ol className="grid grid-cols-4 gap-1" aria-label="Etapas do pedido">
+          {ETAPAS.map((e, i) => {
+            const nome = i === 0 && d.status === "ajuste" ? "Ajuste" : e;
+            const feito = i < etapa || (i === 3 && d.status === "no_ar");
+            const atual = i === etapa && !feito;
+            return (
+              <li
+                key={e}
+                aria-current={atual ? "step" : undefined}
+                className={
+                  "chs px-2 py-2 font-mono text-[10px] font-bold uppercase sm:px-3 sm:text-xs " +
+                  (feito ? "bg-acc text-ink" : atual ? "border border-acc text-acc" : "border border-line text-muted")
+                }
+              >
+                {feito ? "✓ " : ""}
+                {i + 1} {nome}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {formulario ? <Formulario d={d} erros={actionData?.erros ?? []} /> : <Situacao d={d} />}
+
+      <Perguntas />
+    </main>
+  );
+}
+
+type D = Route.ComponentProps["loaderData"];
+
+function Faixa({ tom, titulo, children }: { tom: "ok" | "warn"; titulo: string; children?: React.ReactNode }) {
+  return (
+    <div className={`ch flex flex-col gap-2 border-l-4 bg-ink-2 px-5 py-4 ${tom === "ok" ? "border-acc" : "border-warn"}`}>
+      <p className={`font-mono text-xs font-bold ${tom === "ok" ? "text-acc" : "text-warn"}`}>&gt; {titulo}</p>
+      <div className="flex flex-col gap-2 text-[15px] text-paper">{children}</div>
+    </div>
+  );
+}
+
+function Resumo({ d }: { d: D }) {
+  if (!d.pacote || !d.duracao) return null;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-xs">
+      <dt className="text-muted">PACOTE</dt>
+      <dd className="text-paper">{PACOTES[d.pacote].nome}</dd>
+      <dt className="text-muted">TEMPO NO AR</dt>
+      <dd className="text-paper">{DURACOES[d.duracao].nome}</dd>
+      <dt className="text-muted">PUBLICAÇÃO</dt>
+      <dd className="text-paper">{d.publishAt ? quandoBR(d.publishAt) : "Assim que pagar"}</dd>
+      <dt className="text-muted">TOTAL</dt>
+      <dd className="text-paper">{formatarReais(d.preco ?? precoCentavos(d.pacote, d.duracao))}</dd>
+    </dl>
+  );
+}
+
+function Situacao({ d }: { d: D }) {
+  switch (d.status) {
+    case "em_analise":
+      return (
+        <section className="ch flex max-w-[720px] flex-col gap-4 bg-ink-2 p-6">
+          <p className="font-mono text-xs font-bold text-acc">&gt; RECEBIDO EM {quandoBR(d.submittedAt).toUpperCase()}</p>
+          <p className="text-[15px] text-paper">
+            Vamos revisar em até {RESPOSTA_DIAS_UTEIS} dias úteis. Você recebe a resposta por e-mail e pode acompanhar por este link.
+          </p>
+          <Resumo d={d} />
+        </section>
+      );
+    case "aguardando_pagamento":
+      return (
+        <section className="ch flex max-w-[720px] flex-col gap-4 border border-acc bg-ink-2 p-6">
+          <p className="font-mono text-xs font-bold text-acc">&gt; APROVADO</p>
+          <p className="font-display text-6xl leading-none text-paper">{formatarReais(d.preco ?? 0)}</p>
+          {d.pagarUrl && (
+            <a href={d.pagarUrl} className="chs flex min-h-14 items-center justify-center bg-acc px-5 font-display text-2xl uppercase text-ink hover:bg-paper">
+              Pagar com Pix ou cartão →
+            </a>
+          )}
+          <p className="font-mono text-xs text-muted">PIX · CARTÃO À VISTA</p>
+          <p className="text-sm text-body">
+            Pagamento seguro pelo Mercado Pago. O cartão não passa pelo nosso site. Este pagamento vale até {quandoBR(d.pagarAte)}.
+          </p>
+          <p className="text-sm text-body">{FRASE_FATURA}</p>
+          <Resumo d={d} />
+        </section>
+      );
+    case "pago":
+      return (
+        <Faixa tom="ok" titulo="PAGAMENTO CONFIRMADO">
+          <p>A matéria será publicada em {quandoBR(d.publishAt)}.</p>
+          <p className="text-sm text-body">{FRASE_FATURA}</p>
+        </Faixa>
+      );
+    case "no_ar":
+      return (
+        <Faixa tom="ok" titulo="NO AR">
+          {d.urlMateria && (
+            <p>
+              <Link to={d.urlMateria} className="text-paper underline decoration-acc underline-offset-4 hover:text-acc">
+                Ver a matéria →
+              </Link>
+            </p>
+          )}
+          <p>{d.liveUntil ? `Fica no ar até ${diaBR(d.liveUntil)}.` : "Permanente."}</p>
+        </Faixa>
+      );
+    case "encerrado":
+      return <Faixa tom="warn" titulo="ENCERRADO">Esta publicação terminou em {diaBR(d.closedAt)}.</Faixa>;
+    case "recusado":
+      return (
+        <Faixa tom="warn" titulo="NÃO APROVADO">
+          <ul className="flex flex-col gap-1">
+            {d.motivos.map((m) => (
+              <li key={m}>
+                <span className="text-warn">✕</span> {m}
+              </li>
+            ))}
+          </ul>
+          {d.nota && <p>{d.nota}</p>}
+          <p>Nada foi cobrado.</p>
+        </Faixa>
+      );
+    case "expirado":
+      return <Faixa tom="warn" titulo="LINK EXPIRADO">Este link expirou. Responda o e-mail para pedir outro.</Faixa>;
+    default:
+      return <Faixa tom="warn" titulo="CANCELADO">Este pedido foi cancelado.</Faixa>;
+  }
+}
+
+function Opcao({ name, value, checked, onChange, children }: { name: string; value: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {
+  return (
+    <label
+      className={
+        "chs relative flex cursor-pointer flex-col gap-2 border p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-acc " +
+        (checked ? "border-acc bg-ink-3" : "border-line-soft bg-ink hover:border-acc/60")
+      }
+    >
+      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="sr-only" />
+      {checked && <span aria-hidden className="absolute top-2 right-3 text-acc">■</span>}
+      {children}
+    </label>
+  );
+}
+
+function Formulario({ d, erros }: { d: D; erros: string[] }) {
+  const nav = useNavigation();
+  const enviando = nav.state !== "idle";
+  const [pacote, setPacote] = useState<Pacote>(d.pacote ?? "pequena");
+  const [duracao, setDuracao] = useState<Duracao>(d.duracao ?? "6m");
+  const [quando, setQuando] = useState(d.publishAt ? "data" : "pagar");
+  const [titulo, setTitulo] = useState(d.titulo);
+  const [texto, setTexto] = useState(d.texto);
+  const [links, setLinks] = useState<LinkPedido[]>(d.links.length ? d.links : [{ url: "", label: "" }]);
+  const [manter, setManter] = useState<string[]>(d.imagens.map((i) => i.file));
+  const [novas, setNovas] = useState<{ url: string; name: string }[]>([]);
+  const caixaErros = useRef<HTMLDivElement>(null);
+
+  const p = PACOTES[pacote];
+  const palavras = contarPalavras(texto);
+  const palavrasOk = palavras >= p.minPalavras && palavras <= p.maxPalavras;
+  const total = precoCentavos(pacote, duracao);
+  const nImagens = manter.length + novas.length;
+
+  useEffect(() => {
+    if (erros.length) caixaErros.current?.focus();
+  }, [erros]);
+  useEffect(() => () => novas.forEach((n) => URL.revokeObjectURL(n.url)), [novas]);
+
+  const amanha = useMemo(() => {
+    const t = new Date(Date.now() + 86400_000 - 3 * 3600_000);
+    return t.toISOString().slice(0, 16);
+  }, []);
+  const limite = useMemo(() => new Date(Date.now() + 60 * 86400_000 - 3 * 3600_000).toISOString().slice(0, 16), []);
+  const publishLocal = d.publishAt ? new Date(Date.parse(d.publishAt) - 3 * 3600_000).toISOString().slice(0, 16) : "";
+
+  return (
+    <Form method="post" encType="multipart/form-data" className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="flex flex-col gap-6">
+        {d.status === "ajuste" && (
+          <Faixa tom="warn" titulo="PRECISAMOS DE UM AJUSTE">
+            <ul className="flex flex-col gap-1">
+              {d.motivos.map((m) => (
+                <li key={m}>
+                  <span className="text-warn">▲</span> {m}
+                </li>
+              ))}
+            </ul>
+            {d.nota && <p>{d.nota}</p>}
+            <p className="text-sm text-body">Corrija abaixo e envie de novo.</p>
+          </Faixa>
+        )}
+        {erros.length > 0 && (
+          <div ref={caixaErros} tabIndex={-1} role="alert" className="border-l-4 border-warn bg-ink-2 p-4 focus:outline-none">
+            <p className="font-mono text-xs font-bold text-warn">&gt; CONFIRA OS CAMPOS</p>
+            <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[15px] text-paper">
+              {erros.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 01 · QUEM ANUNCIA</legend>
+          <label className="flex flex-col gap-1.5">
+            <span className={rotulo}>Nome da marca, produto ou pessoa (aparece no selo)</span>
+            <input name="advertiser" required minLength={2} maxLength={80} defaultValue={d.advertiser} className={inputCls} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={rotulo}>E-mail para avisos</span>
+            <input name="email" type="email" required defaultValue={d.email} className={inputCls} />
+          </label>
+        </fieldset>
+
+        <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 02 · O PACOTE</legend>
+          <div role="radiogroup" aria-label="Pacote" className="grid gap-3 sm:grid-cols-2">
+            {(Object.keys(PACOTES) as Pacote[]).map((k) => (
+              <Opcao key={k} name="pacote" value={k} checked={pacote === k} onChange={() => setPacote(k)}>
+                <span className="font-mono text-xs font-bold uppercase text-paper">{PACOTES[k].nome}</span>
+                <span className="font-display text-4xl leading-none text-paper">{formatarReais(PACOTES[k].centavos)}</span>
+                <ul className="font-mono text-[11px] text-muted">
+                  <li>
+                    {PACOTES[k].minPalavras} A {PACOTES[k].maxPalavras.toLocaleString("pt-BR")} PALAVRAS
+                  </li>
+                  <li>{PACOTES[k].maxImagens === 1 ? "1 IMAGEM" : `1 A ${PACOTES[k].maxImagens} IMAGENS`}</li>
+                  <li>{PACOTES[k].maxLinks === 1 ? "1 LINK" : `ATÉ ${PACOTES[k].maxLinks} LINKS`}</li>
+                </ul>
+              </Opcao>
+            ))}
+          </div>
+          <span className={rotulo}>Tempo no ar</span>
+          <div role="radiogroup" aria-label="Tempo no ar" className="grid grid-cols-3 gap-2">
+            {(Object.keys(DURACOES) as Duracao[]).map((k) => (
+              <Opcao key={k} name="duracao" value={k} checked={duracao === k} onChange={() => setDuracao(k)}>
+                <span className="font-mono text-[11px] font-bold uppercase text-paper">{DURACOES[k].nome}</span>
+                <span className="font-display text-xl leading-none text-paper">
+                  {DURACOES[k].extraCentavos ? `+ ${formatarReais(DURACOES[k].extraCentavos)}` : "INCLUÍDO"}
+                </span>
+              </Opcao>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 03 · A MATÉRIA</legend>
+          <label className="flex flex-col gap-1.5">
+            <span className="flex justify-between gap-3">
+              <span className={rotulo}>Título</span>
+              <span className="font-mono text-xs text-muted">{titulo.length} / 90</span>
+            </span>
+            <input name="titulo" required minLength={10} maxLength={90} value={titulo} onChange={(e) => setTitulo(e.target.value)} className={inputCls} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="flex flex-wrap justify-between gap-3">
+              <span className={rotulo}>Texto</span>
+              <span className={`font-mono text-xs font-bold ${palavrasOk ? "text-acc" : "text-warn"}`} aria-live="polite">
+                {palavras} / {p.maxPalavras} PALAVRAS
+                {palavras < p.minPalavras ? ` · ABAIXO DO MÍNIMO (${p.minPalavras})` : palavras > p.maxPalavras ? " · ACIMA DO LIMITE" : ""}
+              </span>
+            </span>
+            <textarea
+              name="texto"
+              required
+              rows={14}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              className={`${inputCls} font-sans text-[15px] leading-relaxed`}
+            />
+            <span className="text-xs text-muted">Parágrafos separados por uma linha em branco. Não cole HTML.</span>
+          </label>
+        </fieldset>
+
+        <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 04 · IMAGENS</legend>
+          {d.imagens.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {d.imagens.map((img, i) => (
+                <li key={img.file} className="flex flex-col gap-2">
+                  <div className="relative">
+                    <img src={img.src} alt="" className="aspect-video w-full border border-line object-cover" />
+                    {i === 0 && manter[0] === img.file && <span className="absolute top-1 left-1 bg-acc px-2 font-mono text-[10px] text-ink">CAPA</span>}
+                  </div>
+                  <label className="flex items-center gap-2 font-mono text-xs text-body">
+                    <input
+                      type="checkbox"
+                      name="manter"
+                      value={img.file}
+                      checked={manter.includes(img.file)}
+                      onChange={(e) => setManter((m) => (e.target.checked ? [...m, img.file] : m.filter((x) => x !== img.file)))}
+                      className="accent-[var(--color-acc)]"
+                    />
+                    MANTER
+                  </label>
+                  <input name={`credito_${img.file}`} defaultValue={img.credit} placeholder="Crédito da imagem" className={`${inputCls} text-xs`} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="chs flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 border border-dashed border-line-soft bg-ink p-6 text-center hover:border-acc has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-acc">
+            <span className="font-mono text-sm font-bold text-paper">ESCOLHER IMAGENS</span>
+            <span className="text-xs text-muted">
+              JPG, PNG OU WEBP · ATÉ 5 MB CADA · ATÉ {p.maxImagens} {p.maxImagens === 1 ? "IMAGEM" : "IMAGENS"} NESTE PACOTE · A 1ª VIRA A CAPA
+            </span>
+            <input
+              type="file"
+              name="imagens"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(e) => setNovas([...(e.target.files ?? [])].map((f) => ({ url: URL.createObjectURL(f), name: f.name })))}
+            />
+          </label>
+          {novas.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {novas.map((n, i) => (
+                <li key={n.url} className="flex flex-col gap-2">
+                  <div className="relative">
+                    <img src={n.url} alt="" className="aspect-video w-full border border-line object-cover" />
+                    {manter.length === 0 && i === 0 && <span className="absolute top-1 left-1 bg-acc px-2 font-mono text-[10px] text-ink">CAPA</span>}
+                  </div>
+                  <input name="credito_novo" placeholder="Crédito (ex.: Divulgação/Marca)" className={`${inputCls} text-xs`} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className={`font-mono text-xs ${nImagens >= p.minImagens && nImagens <= p.maxImagens ? "text-muted" : "text-warn"}`}>
+            {nImagens} / {p.maxImagens} {p.maxImagens === 1 ? "IMAGEM" : "IMAGENS"}
+          </p>
+          <label className="flex items-start gap-3 text-[15px] text-paper">
+            <input type="checkbox" name="direitos" value="1" required className="mt-1 size-4 accent-[var(--color-acc)]" />
+            Tenho direito de usar estas imagens.
+          </label>
+        </fieldset>
+
+        <fieldset className="ch flex flex-col gap-4 bg-ink-2 p-5 sm:p-6">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 05 · LINKS</legend>
+          {links.map((l, i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-[1fr_220px]">
+              <input
+                name="link_url"
+                type="url"
+                placeholder="https://..."
+                value={l.url}
+                onChange={(e) => setLinks((ls) => ls.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
+                className={inputCls}
+                aria-label={`Endereço do link ${i + 1}`}
+              />
+              <input
+                name="link_label"
+                maxLength={60}
+                placeholder="Texto do link"
+                value={l.label}
+                onChange={(e) => setLinks((ls) => ls.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                className={inputCls}
+                aria-label={`Texto do link ${i + 1}`}
+              />
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-3">
+            {links.length < p.maxLinks && (
+              <button
+                type="button"
+                onClick={() => setLinks((ls) => [...ls, { url: "", label: "" }])}
+                className="inline-flex min-h-10 items-center border border-line-soft px-4 font-mono text-xs font-bold uppercase text-paper hover:border-acc hover:text-acc"
+              >
+                + Adicionar link
+              </button>
+            )}
+            <span className={`font-mono text-xs ${links.filter((l) => l.url).length > p.maxLinks ? "text-warn" : "text-muted"}`}>
+              {links.filter((l) => l.url).length} / {p.maxLinks} {p.maxLinks === 1 ? "LINK" : "LINKS"}
+            </span>
+          </div>
+          <p className="text-xs text-muted">
+            O link entra no texto onde aparecer o “texto do link”; se não aparecer, vai para o fim, em “Saiba mais”. Todos os links são marcados como
+            patrocinados para o Google.
+          </p>
+        </fieldset>
+
+        <fieldset className="ch flex flex-col gap-4 bg-ink-2 p-5 sm:p-6">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; 06 · QUANDO PUBLICAR</legend>
+          <label className="flex min-h-10 items-center gap-3 text-[15px] text-paper">
+            <input type="radio" name="quando" value="pagar" checked={quando === "pagar"} onChange={() => setQuando("pagar")} className="size-4 accent-[var(--color-acc)]" />
+            Assim que o pagamento for confirmado
+          </label>
+          <label className="flex min-h-10 items-center gap-3 text-[15px] text-paper">
+            <input type="radio" name="quando" value="data" checked={quando === "data"} onChange={() => setQuando("data")} className="size-4 accent-[var(--color-acc)]" />
+            Em uma data
+          </label>
+          {quando === "data" && (
+            <label className="flex flex-col gap-1.5">
+              <input type="datetime-local" name="data" min={amanha} max={limite} defaultValue={publishLocal} required className={`${inputCls} max-w-xs`} />
+              <span className="text-xs text-muted">Horário de Brasília. Se o pagamento chegar depois da data, publica na hora.</span>
+            </label>
+          )}
+          <label className="flex items-start gap-3 border-t border-line pt-4 text-[15px] text-paper">
+            <input type="checkbox" name="termos" value="1" required className="mt-1 size-4 accent-[var(--color-acc)]" />
+            <span>
+              Li e aceito os{" "}
+              <a href={ROTA_TERMOS} target="_blank" rel="noopener" className="underline decoration-acc underline-offset-4 hover:text-acc">
+                termos do conteúdo patrocinado
+              </a>
+              .
+            </span>
+          </label>
+        </fieldset>
+      </div>
+
+      <aside className="ch flex flex-col gap-4 self-start bg-ink-2 p-5 sm:p-6 lg:sticky lg:top-[92px]">
+        <p className="font-mono text-xs font-bold text-acc">&gt; RESUMO</p>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-xs">
+          <dt className="text-muted">PACOTE</dt>
+          <dd className="text-paper">{p.nome}</dd>
+          <dt className="text-muted">TEMPO NO AR</dt>
+          <dd className="text-paper">{DURACOES[duracao].nome}</dd>
+          <dt className="text-muted">PUBLICAÇÃO</dt>
+          <dd className="text-paper">{quando === "data" ? "Na data escolhida" : "Assim que pagar"}</dd>
+        </dl>
+        <div className="border-t border-dashed border-line-soft" />
+        <p className="font-mono text-xs text-muted">TOTAL</p>
+        <p className="font-display text-5xl leading-none text-paper">{formatarReais(total)}</p>
+        <p className="text-sm text-body">Você só paga depois da aprovação. Pix ou cartão, pelo Mercado Pago. Se não aprovarmos, nada é cobrado.</p>
+        <button
+          type="submit"
+          disabled={enviando || !palavrasOk}
+          className="chs min-h-14 w-full bg-acc px-5 font-display text-2xl uppercase text-ink hover:bg-paper disabled:opacity-70"
+        >
+          {enviando ? "Enviando…" : "Enviar para análise →"}
+        </button>
+      </aside>
+    </Form>
+  );
+}
+
+const FAQ: [string, string][] = [
+  ["Quando eu pago?", "Só depois da aprovação. Se não aprovarmos, nada é cobrado."],
+  [
+    "Como a matéria aparece?",
+    "Na editoria Artigos, com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome que você informou. Os links são marcados como patrocinados para o Google.",
+  ],
+  ["Vocês mudam o meu texto?", "Só correções de português e formatação. Mudança de sentido, só pedindo ajuste a você."],
+  [
+    "O que vocês não aceitam?",
+    "Apostas e cassino, cripto com promessa de ganho, remédios, conteúdo adulto, outros sites de notícia, golpes e pirataria. Patrocínio não compra nota, review nem lugar em listas.",
+  ],
+  ["Quanto tempo fica no ar?", "6 meses incluídos, 12 meses ou permanente. Ao vencer, sai do site e do Google."],
+  ["Posso pedir reembolso?", "Depois de publicada, não. Antes da publicação agendada, responda o e-mail."],
+  ["Vou receber número de visitas?", "Não enviamos relatório de visitas."],
+  ["Como aparece na fatura?", FRASE_FATURA],
+];
+
+function Perguntas() {
+  return (
+    <section className="flex max-w-[720px] flex-col gap-5">
+      <SectionTitle code="DÚVIDAS">Perguntas frequentes</SectionTitle>
+      <div className="flex flex-col divide-y divide-line border-y border-line">
+        {FAQ.map(([q, a]) => (
+          <details key={q} className="group">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 font-mono text-sm font-bold text-paper">
+              {q}
+              <span aria-hidden className="text-acc group-open:hidden">
+                +
+              </span>
+              <span aria-hidden className="hidden text-acc group-open:inline">
+                −
+              </span>
+            </summary>
+            <p className="pb-4 text-[15px] leading-relaxed text-body">{a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}

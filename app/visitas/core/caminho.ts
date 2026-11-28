@@ -9,7 +9,7 @@ export function normalizar(p: unknown): string | null {
   if (typeof p !== "string" || p.length === 0 || p.length > 255 || p[0] !== "/") return null;
   if (!/^[\x21-\x7e]+$/.test(p) || /[?#]/.test(p)) return null;
   const limpo = p.length > 1 ? p.replace(/\/+$/, "") || "/" : p;
-  if (/^\/(admin|api)(\/|$)/i.test(limpo)) return null;
+  if (/^\/(admin|api|pedido-patrocinado)(\/|$)/i.test(limpo)) return null;
   return limpo;
 }
 

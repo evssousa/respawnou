@@ -31,6 +31,10 @@ export default [
   route("faq", "routes/faq.tsx"),
   route("acessibilidade", "routes/accessibility.tsx"),
   route("mapa-do-site", "routes/sitemap-page.tsx"),
+  // Matérias patrocinadas (docs/patrocinado.md): termos (indexável) e link pessoal do cliente (noindex, fora do sitemap).
+  route("conteudo-patrocinado", "routes/sponsored-terms.tsx"),
+  route("pedido-patrocinado/:token", "routes/patrocinado-pedido.tsx"),
+  route("pedido-patrocinado/:token/imagem/:file", "routes/patrocinado-imagem.ts"),
 
   // Recursos para buscadores e leitores de feed.
   route("sitemap.xml", "routes/sitemap.ts"),
@@ -50,6 +54,9 @@ export default [
     route("materias", "routes/admin/posts.tsx"),
     route("materias/nova", "routes/admin/post-new.tsx"),
     route("materias/:id", "routes/admin/post-edit.tsx"),
+    route("patrocinado", "routes/admin/patrocinado.tsx"),
+    route("patrocinado/:id", "routes/admin/patrocinado-pedido.tsx"),
+    route("patrocinado/arquivo/:id/:file", "routes/admin/patrocinado-arquivo.ts"),
     route("upload", "routes/admin/upload.ts"),
     route("fila", "routes/admin/queue.tsx"),
     route("fontes", "routes/admin/feeds.tsx"),
@@ -70,6 +77,8 @@ export default [
   // Resumo das visitas para o Escritório Claude (protegido pelo CRON_TOKEN).
   route("api/escritorio/:what", "routes/api.escritorio.ts"),
   route("api/view", "routes/view.ts"),
+  // Aviso de pagamento do Mercado Pago (matérias patrocinadas).
+  route("api/patrocinado/mp", "routes/api.patrocinado-mp.ts"),
 
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

@@ -1,0 +1,271 @@
+// Núcleo dos pedidos de matéria patrocinada: criar, carregar, salvar o envio do cliente e as decisões do dono.
+// Toda mudança de estado usa "WHERE status IN (...)" e confere as linhas afetadas (evita corrida entre o aviso do
+// Mercado Pago, a varredura e o painel). Plano: docs/patrocinado.md (PT3).
+import { randomBytes } from "node:crypto";
+import { absoluteUrl } from "~/lib/site";
+import { apagarImagem, apagarPasta } from "./arquivos.server";
+import { checar } from "./checagem";
+import { MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO } from "./config";
+import { exec, iso, json, query } from "./db";
+import { criarPreferencia } from "./mercadopago.server";
+import { precoCentavos } from "./precos";
+import { apagarRascunho, montarRascunho } from "./rascunho.server";
+import type { Duracao, Evento, ImagemPedido, ItemChecagem, LinkPedido, Pacote, Pedido, Status } from "./tipos";
+
+interface Linha {
+  [k: string]: unknown;
+}
+
+const s = (v: unknown) => (v == null ? null : String(v));
+const n = (v: unknown) => (v == null ? null : Number(v));
+
+function paraPedido(r: Linha): Pedido {
+  return {
+    id: Number(r.id),
+    token: String(r.token),
+    status: r.status as Status,
+    contactName: s(r.contact_name),
+    contactEmail: String(r.contact_email),
+    adminNote: s(r.admin_note),
+    advertiser: s(r.advertiser),
+    package: (r.package as Pacote) ?? null,
+    duration: (r.duration as Duracao) ?? null,
+    publishAt: iso(s(r.publish_at)) ?? null,
+    title: s(r.title),
+    bodyText: s(r.body_text),
+    links: json<LinkPedido[]>(r.links, []),
+    images: json<ImagemPedido[]>(r.images, []),
+    rightsOk: Boolean(Number(r.rights_ok)),
+    termsAt: iso(s(r.terms_at)) ?? null,
+    submissions: Number(r.submissions ?? 0),
+    submittedAt: iso(s(r.submitted_at)) ?? null,
+    checkResult: json<ItemChecagem[]>(r.check_result, []),
+    decisionReasons: json<string[]>(r.decision_reasons, []),
+    decisionNote: s(r.decision_note),
+    decidedAt: iso(s(r.decided_at)) ?? null,
+    priceCents: n(r.price_cents),
+    mpPreferenceId: s(r.mp_preference_id),
+    mpInitPoint: s(r.mp_init_point),
+    mpPrefExpiresAt: iso(s(r.mp_pref_expires_at)) ?? null,
+    mpPaymentId: s(r.mp_payment_id),
+    mpStatus: s(r.mp_status),
+    paidCents: n(r.paid_cents),
+    feeCents: n(r.fee_cents),
+    paidAt: iso(s(r.paid_at)) ?? null,
+    postId: n(r.post_id),
+    liveUntil: iso(s(r.live_until)) ?? null,
+    linkExpiresAt: iso(s(r.link_expires_at))!,
+    closedAt: iso(s(r.closed_at)) ?? null,
+    createdAt: iso(s(r.created_at))!,
+    updatedAt: iso(s(r.updated_at))!,
+  };
+}
+
+/** Data JS → "AAAA-MM-DD HH:MM:SS" (UTC, formato do banco). */
+export const sqlData = (d: Date) => d.toISOString().slice(0, 19).replace("T", " ");
+
+export const linkDoPedido = (token: string) => absoluteUrl(`${ROTA_PEDIDO}/${token}`);
+
+export async function evento(orderId: number | null, kind: string, detail?: Record<string, unknown>) {
+  await exec("INSERT INTO sponsored_events (order_id, kind, detail) VALUES (?, ?, ?)", [orderId, kind, detail ? JSON.stringify(detail) : null]).catch((e) =>
+    console.error("[patrocinado] evento:", e),
+  );
+}
+
+export async function eventosDo(id: number): Promise<Evento[]> {
+  const rows = await query<Linha>("SELECT id, kind, detail, created_at FROM sponsored_events WHERE order_id = ? ORDER BY id DESC LIMIT 200", [id]);
+  return rows.map((r) => ({ id: Number(r.id), kind: String(r.kind), detail: json<Record<string, unknown> | null>(r.detail, null), createdAt: iso(s(r.created_at))! }));
+}
+
+export async function pedidoPorId(id: number): Promise<Pedido | null> {
+  const [r] = await query<Linha>("SELECT * FROM sponsored_orders WHERE id = ?", [id]);
+  return r ? paraPedido(r) : null;
+}
+
+export async function pedidoPorToken(token: string): Promise<Pedido | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const [r] = await query<Linha>("SELECT * FROM sponsored_orders WHERE token = ?", [token]);
+  if (!r) return null;
+  const p = paraPedido(r);
+  // Fechado há mais de 90 dias: o link deixa de existir.
+  if (p.closedAt && Date.now() - Date.parse(p.closedAt) > 90 * 86400_000) return null;
+  return p;
+}
+
+export async function listarPedidos(statuses: Status[], limite = 50): Promise<Pedido[]> {
+  if (!statuses.length) return [];
+  const rows = await query<Linha>(`SELECT * FROM sponsored_orders WHERE status IN (${statuses.map(() => "?").join(",")}) ORDER BY updated_at DESC LIMIT ?`, [
+    ...statuses,
+    limite,
+  ]);
+  return rows.map(paraPedido);
+}
+
+export async function contagens(): Promise<Record<Status, number>> {
+  const rows = await query<{ status: Status; n: number }>("SELECT status, COUNT(*) AS n FROM sponsored_orders GROUP BY status");
+  const out = {} as Record<Status, number>;
+  for (const r of rows) out[r.status] = Number(r.n);
+  return out;
+}
+
+/** Recebido no mês corrente (horário de Brasília): bruto e líquido, em centavos. */
+export async function recebidoNoMes(): Promise<{ bruto: number; liquido: number }> {
+  const [r] = await query<{ bruto: number | null; tarifa: number | null }>(
+    `SELECT SUM(paid_cents) AS bruto, SUM(COALESCE(fee_cents, 0)) AS tarifa FROM sponsored_orders
+      WHERE paid_at IS NOT NULL AND DATE_FORMAT(CONVERT_TZ(paid_at, '+00:00', '-03:00'), '%Y-%m') = DATE_FORMAT(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '-03:00'), '%Y-%m')`,
+  );
+  const bruto = Number(r?.bruto ?? 0);
+  return { bruto, liquido: bruto - Number(r?.tarifa ?? 0) };
+}
+
+export async function criarPedido(dados: { contactEmail: string; contactName?: string; adminNote?: string }) {
+  const token = randomBytes(32).toString("base64url");
+  const { insertId } = await exec(
+    `INSERT INTO sponsored_orders (token, contact_email, contact_name, admin_note, link_expires_at)
+     VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ${PRAZO_LINK_DIAS} DAY)`,
+    [token, dados.contactEmail, dados.contactName || null, dados.adminNote || null],
+  );
+  await evento(insertId, "criado");
+  return { id: insertId, url: linkDoPedido(token) };
+}
+
+export interface Envio {
+  advertiser: string;
+  contactEmail: string;
+  pacote: Pacote;
+  duracao: Duracao;
+  publishAt: Date | null;
+  titulo: string;
+  texto: string;
+  links: LinkPedido[];
+  /** Imagens já guardadas, na ordem final (a 1ª vira a capa). */
+  imagens: ImagemPedido[];
+  rightsOk: boolean;
+}
+
+/** Grava o envio do cliente (só em aguardando_envio/ajuste e com o link no prazo). */
+export async function salvarEnvio(p: Pedido, e: Envio): Promise<boolean> {
+  if (!["aguardando_envio", "ajuste"].includes(p.status) || Date.parse(p.linkExpiresAt) < Date.now()) return false;
+  const check = checar({ pacote: e.pacote, titulo: e.titulo, texto: e.texto, links: e.links, imagens: e.imagens.length });
+  const r = await exec(
+    `UPDATE sponsored_orders SET advertiser = ?, contact_email = ?, package = ?, duration = ?, publish_at = ?, title = ?, body_text = ?,
+       links = ?, images = ?, rights_ok = ?, terms_at = UTC_TIMESTAMP(), submissions = submissions + 1, submitted_at = UTC_TIMESTAMP(),
+       check_result = ?, status = 'em_analise'
+     WHERE id = ? AND status IN ('aguardando_envio','ajuste') AND link_expires_at > UTC_TIMESTAMP()`,
+    [
+      e.advertiser,
+      e.contactEmail,
+      e.pacote,
+      e.duracao,
+      e.publishAt ? sqlData(e.publishAt) : null,
+      e.titulo,
+      e.texto,
+      JSON.stringify(e.links),
+      JSON.stringify(e.imagens),
+      e.rightsOk ? 1 : 0,
+      JSON.stringify(check),
+      p.id,
+    ],
+  );
+  if (!r.affected) return false;
+  // Imagens que estavam no pedido e não foram mantidas: apaga.
+  for (const img of p.images) if (!e.imagens.some((x) => x.file === img.file)) await apagarImagem(p.id, img.file);
+  const atualizado = (await pedidoPorId(p.id))!;
+  await montarRascunho(atualizado).catch((err) => evento(p.id, "erro", { onde: "rascunho", msg: String(err?.message ?? err) }));
+  await evento(p.id, "enviado", { envio: atualizado.submissions, bloqueios: check.filter((c) => c.level === "bloqueio").length });
+  return true;
+}
+
+export type Acao = "aprovar" | "ajuste" | "recusar";
+
+/** Decisão do dono. Devolve uma mensagem de erro (ou null quando deu certo). */
+export async function decidir(id: number, acao: Acao, o: { motivos: string[]; nota: string; valorCentavos: number | null }): Promise<string | null> {
+  const p = await pedidoPorId(id);
+  if (!p) return "Pedido não encontrado.";
+  const nota = o.nota.trim().slice(0, 1000) || null;
+
+  if (acao === "aprovar") {
+    if (p.status !== "em_analise") return "Só dá para aprovar um pedido em análise.";
+    if (!p.package || !p.duration) return "O pedido não tem pacote.";
+    const preco = o.valorCentavos ?? precoCentavos(p.package, p.duration);
+    const pref = await criarPreferencia({ ...p, priceCents: preco });
+    if ("erro" in pref) return pref.erro;
+    const r = await exec(
+      `UPDATE sponsored_orders SET status = 'aguardando_pagamento', price_cents = ?, mp_preference_id = ?, mp_init_point = ?, mp_pref_expires_at = ?,
+         decision_reasons = NULL, decision_note = ?, decided_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'em_analise'`,
+      [preco, pref.id, pref.initPoint, sqlData(pref.expira), nota, id],
+    );
+    if (!r.affected) return "O pedido mudou de situação enquanto você decidia. Recarregue a página.";
+    await evento(id, "aprovado", { preco, combinado: o.valorCentavos != null });
+    return null;
+  }
+
+  const validos = (acao === "ajuste" ? MOTIVOS_AJUSTE : MOTIVOS_RECUSA).map((m) => m.code);
+  const motivos = o.motivos.filter((m) => validos.includes(m));
+  if (!motivos.length) return "Escolha pelo menos um motivo.";
+
+  if (acao === "ajuste") {
+    const r = await exec(
+      `UPDATE sponsored_orders SET status = 'ajuste', decision_reasons = ?, decision_note = ?, decided_at = UTC_TIMESTAMP(),
+         link_expires_at = UTC_TIMESTAMP() + INTERVAL ${PRAZO_LINK_DIAS} DAY WHERE id = ? AND status = 'em_analise'`,
+      [JSON.stringify(motivos), nota, id],
+    );
+    if (!r.affected) return "Só dá para pedir ajuste de um pedido em análise.";
+    await evento(id, "ajuste", { motivos });
+    return null;
+  }
+
+  const r = await exec(
+    `UPDATE sponsored_orders SET status = 'recusado', decision_reasons = ?, decision_note = ?, decided_at = UTC_TIMESTAMP(), closed_at = UTC_TIMESTAMP()
+     WHERE id = ? AND status IN ('em_analise','ajuste')`,
+    [JSON.stringify(motivos), nota, id],
+  );
+  if (!r.affected) return "Só dá para recusar um pedido em análise ou em ajuste.";
+  await evento(id, "recusado", { motivos });
+  await limpar(p);
+  return null;
+}
+
+async function limpar(p: Pedido) {
+  await apagarRascunho(p).catch(() => undefined);
+  await apagarPasta(p.id).catch(() => undefined);
+}
+
+export async function cancelar(id: number): Promise<string | null> {
+  const p = await pedidoPorId(id);
+  if (!p) return "Pedido não encontrado.";
+  const r = await exec(
+    `UPDATE sponsored_orders SET status = 'cancelado', closed_at = UTC_TIMESTAMP()
+     WHERE id = ? AND status IN ('aguardando_envio','em_analise','ajuste','aguardando_pagamento','expirado')`,
+    [id],
+  );
+  if (!r.affected) return "Pedido pago ou já encerrado não pode ser cancelado (use \"Tirar do ar\").";
+  await evento(id, "cancelado");
+  await limpar(p);
+  return null;
+}
+
+/** Expirado → volta para onde parou, com novo prazo. */
+export async function reabrir(id: number): Promise<string | null> {
+  const p = await pedidoPorId(id);
+  if (!p || p.status !== "expirado") return "Só dá para reabrir um pedido expirado.";
+  if (p.priceCents && p.decidedAt && !p.decisionReasons.length) {
+    // Estava aprovado e o pagamento venceu: nova cobrança.
+    const pref = await criarPreferencia(p);
+    if ("erro" in pref) return pref.erro;
+    await exec(
+      `UPDATE sponsored_orders SET status = 'aguardando_pagamento', mp_preference_id = ?, mp_init_point = ?, mp_pref_expires_at = ?, closed_at = NULL
+       WHERE id = ? AND status = 'expirado'`,
+      [pref.id, pref.initPoint, sqlData(pref.expira), id],
+    );
+  } else {
+    await exec(
+      `UPDATE sponsored_orders SET status = ?, link_expires_at = UTC_TIMESTAMP() + INTERVAL ${PRAZO_LINK_DIAS} DAY, closed_at = NULL WHERE id = ? AND status = 'expirado'`,
+      [p.submissions > 0 ? "ajuste" : "aguardando_envio", id],
+    );
+  }
+  await evento(id, "reaberto");
+  return null;
+}
+
+export const PRAZO_PAGAMENTO_MS = PRAZO_PAGAMENTO_DIAS * 86400_000;

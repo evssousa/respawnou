@@ -37,7 +37,7 @@ async function main() {
   });
   app.use(compression());
   // Painel e rotas do robô nunca entram no Google (além do Disallow no robots.txt).
-  app.use(["/admin", "/api"], (_req, res, next) => {
+  app.use(["/admin", "/api", "/pedido-patrocinado"], (_req, res, next) => {
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
     res.setHeader("Cache-Control", "no-store");
     next();
@@ -47,6 +47,8 @@ async function main() {
   app.use("/assets", express.static("build/client/assets", { immutable: true, maxAge: "1y" }));
   app.use(express.static("build/client", { maxAge: "1h" }));
   // Imagens das matérias (fora da pasta do app, sobrevivem aos deploys). Nome nunca é reaproveitado.
+  // Imagens dos pedidos de patrocínio: privadas até a publicação (docs/patrocinado.md, PT4).
+  app.use("/media/_pedidos", (_req, res) => res.status(404).end());
   app.use("/media", express.static(mediaDir(), { immutable: true, maxAge: "1y", index: false }));
 
   const build = await import("./build/server/index.js");

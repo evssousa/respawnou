@@ -37,6 +37,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   const intent = String(form.get("intent"));
   const back = (ok: string) => redirect(`/admin/materias/${id}?ok=${ok}`);
 
+  // Matéria patrocinada: quem publica é o pagamento (docs/patrocinado.md, PT6).
+  if (["publicar", "destaque", "video"].includes(intent)) {
+    const atual = await getPost(id);
+    if (atual?.sponsor_order_id) {
+      return data({ errors: [`Matéria patrocinada: publica sozinha quando o pagamento do pedido #${atual.sponsor_order_id} for confirmado.`] }, { status: 400 });
+    }
+  }
+
   if (intent === "publicar") {
     const current = await getPost(id);
     const missing = [!current?.body.length && "o corpo", !current?.image_url && "a capa"].filter(Boolean);
@@ -155,6 +163,14 @@ export default function AdminPostEdit({ loaderData, actionData }: Route.Componen
         )}
       </p>
 
+      {post.sponsor_order_id ? (
+        <Notice tone="warn">
+          Matéria patrocinada: publica sozinha quando o pagamento for confirmado.{" "}
+          <Link to={`/admin/patrocinado/${post.sponsor_order_id}`} className="underline">
+            Pedido #{post.sponsor_order_id} →
+          </Link>
+        </Notice>
+      ) : null}
       {msg && MESSAGES[msg] && <Notice>{MESSAGES[msg]}</Notice>}
       {actionData?.errors && <Notice tone="warn">{actionData.errors.join(" ")}</Notice>}
 
