@@ -101,7 +101,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 7 | **Vídeos: melhorias** (etapas 0–12, `video-melhorias.md`; migration 017) | 🔄 etapas 0 a 10 e 12 feitas; a etapa 11 (peso por métricas) foi CANCELADA com a retirada das estatísticas (2026-11-25); falta conferir com serviços reais (voz, Gemini, série, botão de Reels) |
 | 7 | **Vídeos: tela dividida** (vídeo enviado em cima, imagem da matéria embaixo, legenda no meio; DV1–DV11, `video-tela-dividida.md`) | ✅ código pronto e testado localmente (2026-11-26, DV1–DV10); falta o 1º vídeo real em tela dividida na VPS |
 | 7 | Vídeos, estabilidade na Hostinger (2026-11-24): roteiro em segundo plano com tentativas automáticas quando o Gemini está sobrecarregado, correção automática de roteiro reprovado, montagem em 2 passadas com imagens pelo filtro `movie` (~5 threads em vez de ~25), nova tentativa automática quando a conta fica sem processos (`pthread_create`), prévia da capa sem cache e com "Mover e alinhar", cartões liberados na hora | ✅ no ar; vigiar o limite de processos da conta |
-| 9 | **Matérias patrocinadas, etapa 1** (`patrocinado.md`, PT1–PT15; migration 018): link do cliente, painel `/admin/patrocinado`, Mercado Pago, selo, vencimento, termos | 🔄 código no ar (2026-11-28); falta o dono cadastrar as credenciais do Mercado Pago e o teste real de R$ 1 (PT14) |
+| 9 | **Matérias patrocinadas, etapa 1** (`patrocinado.md`, PT1–PT15; migration 018): link do cliente, painel `/admin/patrocinado`, Mercado Pago, selo, vencimento, termos | ✅ no ar e testado com pagamento real (2026-11-28); guia para copiar em `app/patrocinado/README.md` |
 
 ## Próximos passos
 
@@ -146,9 +146,9 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **E-mails automáticos do patrocinado: FEITO (2026-11-28).** Zoho Mail configurado no Coolify (`SMTP_*`, `MAIL_FROM`);
-  login e envio testados de dentro do app (remetente `Respawnou <contato@respawnou.com.br>`). Falta: novo pedido de teste com
-  **valor combinado 1,00** (o 1º foi cancelado) e pagar por Pix para conferir publicação, e-mails e o nome do recebedor.
+- **Patrocinado: 1º pagamento real feito e matéria publicada (2026-11-28).** Se a matéria do teste não deve ficar no ar,
+  clicar em "Tirar do ar agora" no pedido. Trocar a foto de perfil do Mercado Pago por uma logo e o nome do negócio para
+  "Rede Kest Mídia Digital". Começar a responder os e-mails de quem pede publicação com "+ Novo pedido".
 - **Matérias patrocinadas / Mercado Pago (2026-11-28, `patrocinado.md`, seção "Pendências do dono"):** a conta (CPF) já
   existe e o nome do comércio/fatura **REDE KEST** e a atividade já foram configurados pelo dono (2026-11-28). Falta:
   (1) Pix de teste de R$ 1 pago de outro banco, para ver o que aparece de recebedor (o Pix sempre mostra o titular da conta,

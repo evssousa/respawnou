@@ -89,6 +89,8 @@ Valores sempre em **centavos** no código e no banco (`4990`, `8990`, `1990`, `3
 
 # ETAPA 1 — MVP para faturar (alvo: 1 a 2 dias de código)
 
+> **PT14 feito (2026-11-28):** pagamento real de R$ 1 por Pix, matéria publicada; guia de instalação em `app/patrocinado/README.md`.
+>
 > **Andamento (2026-11-28):** PT1 a PT13 e PT15 feitos no código (`npx tsc` limpo, teste `patrocinado.teste.ts` ok,
 > `npm run build` ok). Diferenças do plano: imagens e endereços em `app/patrocinado/enderecos.ts` (servem no navegador) e
 > `referencia.ts` (prefixo `rsp-<id>`); coluna extra `sponsored_orders.closed_at` (base dos 90 dias do link e da limpeza);
