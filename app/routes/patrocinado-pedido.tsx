@@ -3,15 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 import type { Route } from "./+types/patrocinado-pedido";
+import { BodyBlock } from "~/components/BodyBlock";
 import { SectionTitle } from "~/components/ui";
 import { sameOrigin } from "~/lib/admin/auth.server";
 import { hasDatabase, query } from "~/lib/db.server";
 import { guardarImagem, urlCliente } from "~/patrocinado/arquivos.server";
 import { validarEnvio } from "~/patrocinado/checagem";
-import { DURACOES, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
+import { marcaImagem, textoParaBlocos } from "~/patrocinado/formato";
+import { DURACOES, EDITORIAS, SECAO_DESTINO, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
 import { pedidoPorToken, salvarEnvio } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
 import { conciliar } from "~/patrocinado/publicar.server";
+import { avisarCliente, avisarDono } from "~/patrocinado/avisos.server";
 import type { Duracao, ImagemPedido, LinkPedido, Pacote, Status } from "~/patrocinado/tipos";
 
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" };
@@ -49,6 +52,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       email: p.contactEmail,
       advertiser: p.advertiser ?? "",
       pacote: p.package,
+      secao: p.section,
       duracao: p.duration,
       publishAt: p.publishAt,
       titulo: p.title ?? "",
@@ -85,6 +89,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const str = (k: string) => String(f.get(k) ?? "").trim();
   const pacote = (str("pacote") in PACOTES ? str("pacote") : "pequena") as Pacote;
   const duracao = (str("duracao") in DURACOES ? str("duracao") : "6m") as Duracao;
+  const secao = EDITORIAS.some((e) => e.slug === str("secao")) ? str("secao") : SECAO_DESTINO;
   const advertiser = str("advertiser").slice(0, 80);
   const email = str("email").slice(0, 190);
   const titulo = str("titulo").replace(/\s+/g, " ");
@@ -121,12 +126,32 @@ export async function action({ request, params }: Route.ActionArgs) {
     imagens.push({ ...r, credit: creditosNovos[i] ?? "" });
   }
 
-  const ok = await salvarEnvio(p, { advertiser, contactEmail: email, pacote, duracao, publishAt, titulo, texto, links, imagens, rightsOk: true });
+  const ok = await salvarEnvio(p, { advertiser, contactEmail: email, pacote, duracao, secao, publishAt, titulo, texto, links, imagens, rightsOk: true });
   if (!ok) return data({ erros: ["Não foi possível salvar. Recarregue a página e tente de novo."] }, { status: 400, headers: NOINDEX });
+  void avisarCliente(p.id);
+  void avisarDono(p.id);
   return data({ erros: [] as string[], enviado: true }, { headers: NOINDEX });
 }
 
 // ───────────── Tela ─────────────
+
+interface Ferramenta {
+  rotulo: string;
+  titulo: string;
+  envolve?: string;
+  prefixo?: string;
+  bloco?: string;
+  exemplo?: string;
+}
+
+const FERRAMENTAS: Ferramenta[] = [
+  { rotulo: "B", titulo: "Negrito (**texto**)", envolve: "**", exemplo: "negrito" },
+  { rotulo: "I", titulo: "Itálico (*texto*)", envolve: "*", exemplo: "itálico" },
+  { rotulo: "H2", titulo: "Intertítulo (## )", prefixo: "## ", exemplo: "Intertítulo" },
+  { rotulo: "H3", titulo: "Subtítulo (### )", prefixo: "### ", exemplo: "Subtítulo" },
+  { rotulo: "• LISTA", titulo: "Lista (- item)", prefixo: "- ", exemplo: "item" },
+  { rotulo: "“ CITAÇÃO", titulo: "Citação (> )", prefixo: "> ", exemplo: "citação" },
+];
 
 const ETAPAS = ["Envio", "Análise", "Pagamento", "No ar"];
 const etapaDe = (s: Status) => ({ aguardando_envio: 0, ajuste: 0, em_analise: 1, aguardando_pagamento: 2, pago: 3, no_ar: 3 })[s as string] ?? -1;
@@ -306,6 +331,9 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const [quando, setQuando] = useState(d.publishAt ? "data" : "pagar");
   const [titulo, setTitulo] = useState(d.titulo);
   const [texto, setTexto] = useState(d.texto);
+  const [secao, setSecao] = useState(d.secao ?? SECAO_DESTINO);
+  const [previa, setPrevia] = useState(false);
+  const areaTexto = useRef<HTMLTextAreaElement>(null);
   const [links, setLinks] = useState<LinkPedido[]>(d.links.length ? d.links : [{ url: "", label: "" }]);
   const [manter, setManter] = useState<string[]>(d.imagens.map((i) => i.file));
   const [novas, setNovas] = useState<{ url: string; name: string }[]>([]);
@@ -316,6 +344,45 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const palavrasOk = palavras >= p.minPalavras && palavras <= p.maxPalavras;
   const total = precoCentavos(pacote, duracao);
   const nImagens = manter.length + novas.length;
+
+  // Imagens na ordem em que o servidor vai gravar: as mantidas e depois as novas.
+  const fontes = [...d.imagens.filter((i) => manter.includes(i.file)).map((i) => i.src), ...novas.map((n) => n.url)];
+  const blocosPrevia = previa
+    ? textoParaBlocos(texto, fontes.length, (n) => (fontes[n - 1] ? { type: "img", src: fontes[n - 1], alt: "" } : null))
+    : [];
+
+  /** Aplica a ferramenta na seleção do texto (envolve com marcas) ou insere um bloco novo na posição do cursor. */
+  function aplicar(f: Ferramenta) {
+    const el = areaTexto.current;
+    if (!el) return;
+    if (previa) setPrevia(false);
+    const ini = el.selectionStart ?? texto.length;
+    const fim = el.selectionEnd ?? ini;
+    const sel = texto.slice(ini, fim);
+    let novo: string;
+    let cursor: number;
+    if (f.envolve) {
+      const miolo = sel || f.exemplo || "texto";
+      novo = texto.slice(0, ini) + f.envolve + miolo + f.envolve + texto.slice(fim);
+      cursor = ini + f.envolve.length + miolo.length + f.envolve.length;
+    } else {
+      const miolo = f.prefixo
+        ? (sel || f.exemplo || "texto")
+            .split("\n")
+            .map((l) => f.prefixo + l.replace(/^(#{1,3}|>|-)\s+/, ""))
+            .join("\n")
+        : (f.bloco ?? "");
+      const antes = texto.slice(0, ini).replace(/\s*$/, "");
+      const depois = texto.slice(fim).replace(/^\s*/, "");
+      novo = (antes ? `${antes}\n\n` : "") + miolo + (depois ? `\n\n${depois}` : "");
+      cursor = (antes ? antes.length + 2 : 0) + miolo.length;
+    }
+    setTexto(novo);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(cursor, cursor);
+    });
+  }
 
   useEffect(() => {
     if (erros.length) caixaErros.current?.focus();
@@ -400,6 +467,15 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
 
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
           <legend className="font-mono text-xs font-bold text-acc">&gt; 03 · A MATÉRIA</legend>
+          <span className={rotulo}>Editoria (onde a matéria aparece)</span>
+          <div role="radiogroup" aria-label="Editoria" className="grid gap-2 sm:grid-cols-2">
+            {EDITORIAS.map((e) => (
+              <Opcao key={e.slug} name="secao" value={e.slug} checked={secao === e.slug} onChange={() => setSecao(e.slug)}>
+                <span className="font-mono text-xs font-bold uppercase text-paper">{e.nome}</span>
+                <span className="text-xs text-muted">{e.dica}</span>
+              </Opcao>
+            ))}
+          </div>
           <label className="flex flex-col gap-1.5">
             <span className="flex justify-between gap-3">
               <span className={rotulo}>Título</span>
@@ -407,24 +483,72 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
             </span>
             <input name="titulo" required minLength={10} maxLength={90} value={titulo} onChange={(e) => setTitulo(e.target.value)} className={inputCls} />
           </label>
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="flex flex-wrap justify-between gap-3">
-              <span className={rotulo}>Texto</span>
+              <label htmlFor="texto-materia" className={rotulo}>
+                Texto
+              </label>
               <span className={`font-mono text-xs font-bold ${palavrasOk ? "text-acc" : "text-warn"}`} aria-live="polite">
                 {palavras} / {p.maxPalavras} PALAVRAS
                 {palavras < p.minPalavras ? ` · ABAIXO DO MÍNIMO (${p.minPalavras})` : palavras > p.maxPalavras ? " · ACIMA DO LIMITE" : ""}
               </span>
             </span>
+            <div role="toolbar" aria-label="Formatação" className="flex flex-wrap gap-1">
+              {FERRAMENTAS.map((f) => (
+                <button
+                  key={f.rotulo}
+                  type="button"
+                  title={f.titulo}
+                  onClick={() => aplicar(f)}
+                  className="min-h-9 min-w-9 border border-line-soft bg-ink px-2.5 font-mono text-xs font-bold text-paper hover:border-acc hover:text-acc"
+                >
+                  {f.rotulo}
+                </button>
+              ))}
+              {Array.from({ length: Math.max(0, nImagens - 1) }, (_, i) => i + 2).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  title={`Coloca a imagem ${n} neste ponto do texto`}
+                  onClick={() => aplicar({ rotulo: "", titulo: "", bloco: marcaImagem(n) })}
+                  className="min-h-9 border border-dashed border-line-soft bg-ink px-2.5 font-mono text-xs font-bold text-paper hover:border-acc hover:text-acc"
+                >
+                  + IMAGEM {n}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={previa}
+                onClick={() => setPrevia((v) => !v)}
+                className={"ml-auto min-h-9 px-3 font-mono text-xs font-bold uppercase " + (previa ? "bg-acc text-ink" : "border border-acc text-acc hover:bg-acc hover:text-ink")}
+              >
+                {previa ? "Editar" : "Ver como fica"}
+              </button>
+            </div>
             <textarea
+              id="texto-materia"
+              ref={areaTexto}
               name="texto"
               required
-              rows={14}
+              rows={16}
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              className={`${inputCls} font-sans text-[15px] leading-relaxed`}
+              className={`${inputCls} font-sans text-[15px] leading-relaxed ${previa ? "hidden" : ""}`}
             />
-            <span className="text-xs text-muted">Parágrafos separados por uma linha em branco. Não cole HTML.</span>
-          </label>
+            {previa && (
+              <div className="article-body border border-line-soft bg-ink p-4 sm:p-6">
+                <h2>{titulo || "Título da matéria"}</h2>
+                {blocosPrevia.map((b, i) => (
+                  <BodyBlock key={i} block={b} sponsored />
+                ))}
+              </div>
+            )}
+            <span className="text-xs text-muted">
+              Parágrafos separados por uma linha em branco. **negrito**, *itálico*, ## intertítulo, ### subtítulo, - lista e &gt; citação (ou use os
+              botões). A 1ª imagem é a capa; as outras entram onde você marcar com “+ IMAGEM” (as não marcadas são distribuídas pelo texto). Os links
+              entram pelo campo “Links”. Não cole HTML.
+            </span>
+          </div>
         </fieldset>
 
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
@@ -592,7 +716,7 @@ const FAQ: [string, string][] = [
   ["Quando eu pago?", "Só depois da aprovação. Se não aprovarmos, nada é cobrado."],
   [
     "Como a matéria aparece?",
-    "Na editoria Artigos, com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome que você informou. Os links são marcados como patrocinados para o Google.",
+    "Na editoria que você escolher (Notícias, Artigos, Guias ou Promoções), com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome que você informou. Os links são marcados como patrocinados para o Google.",
   ],
   ["Vocês mudam o meu texto?", "Só correções de português e formatação. Mudança de sentido, só pedindo ajuste a você."],
   [

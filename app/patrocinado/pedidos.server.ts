@@ -7,7 +7,7 @@ import { apagarImagem, apagarPasta } from "./arquivos.server";
 import { checar } from "./checagem";
 import { MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO } from "./config";
 import { exec, iso, json, query } from "./db";
-import { criarPreferencia } from "./mercadopago.server";
+import { cancelarOrder, criarPreferencia } from "./mercadopago.server";
 import { precoCentavos } from "./precos";
 import { apagarRascunho, montarRascunho } from "./rascunho.server";
 import type { Duracao, Evento, ImagemPedido, ItemChecagem, LinkPedido, Pacote, Pedido, Status } from "./tipos";
@@ -30,6 +30,7 @@ function paraPedido(r: Linha): Pedido {
     advertiser: s(r.advertiser),
     package: (r.package as Pacote) ?? null,
     duration: (r.duration as Duracao) ?? null,
+    section: s(r.section),
     publishAt: iso(s(r.publish_at)) ?? null,
     title: s(r.title),
     bodyText: s(r.body_text),
@@ -134,6 +135,7 @@ export interface Envio {
   contactEmail: string;
   pacote: Pacote;
   duracao: Duracao;
+  secao: string;
   publishAt: Date | null;
   titulo: string;
   texto: string;
@@ -148,7 +150,7 @@ export async function salvarEnvio(p: Pedido, e: Envio): Promise<boolean> {
   if (!["aguardando_envio", "ajuste"].includes(p.status) || Date.parse(p.linkExpiresAt) < Date.now()) return false;
   const check = checar({ pacote: e.pacote, titulo: e.titulo, texto: e.texto, links: e.links, imagens: e.imagens.length });
   const r = await exec(
-    `UPDATE sponsored_orders SET advertiser = ?, contact_email = ?, package = ?, duration = ?, publish_at = ?, title = ?, body_text = ?,
+    `UPDATE sponsored_orders SET advertiser = ?, contact_email = ?, package = ?, duration = ?, section = ?, publish_at = ?, title = ?, body_text = ?,
        links = ?, images = ?, rights_ok = ?, terms_at = UTC_TIMESTAMP(), submissions = submissions + 1, submitted_at = UTC_TIMESTAMP(),
        check_result = ?, status = 'em_analise'
      WHERE id = ? AND status IN ('aguardando_envio','ajuste') AND link_expires_at > UTC_TIMESTAMP()`,
@@ -157,6 +159,7 @@ export async function salvarEnvio(p: Pedido, e: Envio): Promise<boolean> {
       e.contactEmail,
       e.pacote,
       e.duracao,
+      e.secao,
       e.publishAt ? sqlData(e.publishAt) : null,
       e.titulo,
       e.texto,
@@ -240,7 +243,9 @@ export async function cancelar(id: number): Promise<string | null> {
     [id],
   );
   if (!r.affected) return "Pedido pago ou já encerrado não pode ser cancelado (use \"Tirar do ar\").";
-  await evento(id, "cancelado");
+  // A cobrança aberta no Mercado Pago também é cancelada (senão o cliente ainda conseguiria pagar).
+  const mpCancelado = p.mpPreferenceId ? await cancelarOrder(p.mpPreferenceId) : null;
+  await evento(id, "cancelado", { cobranca_cancelada: mpCancelado });
   await limpar(p);
   return null;
 }
@@ -250,7 +255,8 @@ export async function reabrir(id: number): Promise<string | null> {
   const p = await pedidoPorId(id);
   if (!p || p.status !== "expirado") return "Só dá para reabrir um pedido expirado.";
   if (p.priceCents && p.decidedAt && !p.decisionReasons.length) {
-    // Estava aprovado e o pagamento venceu: nova cobrança.
+    // Estava aprovado e o pagamento venceu: nova cobrança (a antiga é cancelada).
+    if (p.mpPreferenceId) await cancelarOrder(p.mpPreferenceId);
     const pref = await criarPreferencia(p);
     if ("erro" in pref) return pref.erro;
     await exec(

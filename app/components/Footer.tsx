@@ -35,7 +35,7 @@ export function Footer() {
         />
       </div>
       <p className="mx-auto mt-10 max-w-[1280px] border-t border-line px-4 py-6 font-mono text-[11px] text-muted sm:px-6">
-        © {new Date().getFullYear()} {SITE.name.toUpperCase()} // CENTRAL DE COMANDO · MARCAS CITADAS PERTENCEM AOS SEUS DONOS
+        © {new Date().getFullYear()} {SITE.name.toUpperCase()} // CENTRAL DE COMANDO · MARCAS CITADAS PERTENCEM AOS SEUS DONOS · {SITE.name.toUpperCase()} FAZ PARTE DA REDE KEST
       </p>
     </footer>
   );

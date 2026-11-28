@@ -16,6 +16,7 @@ Datas em UTC.
 | `db/migrations/007_consenso.sql` | Tabelas `critic_reviews` (nota de cada análise, lida do JSON-LD) e `critic_consensus` (um consenso por jogo, ligado ao post); feeds só de análises da IGN e da Game Informer | automática no deploy de 2026-11-11 |
 | `db/migrations/008_igdb.sql` | `games` preenchida pelo IGDB: `igdb_id` (único), `igdb_url`, `hypes`, `release_label` (data imprecisa), `cover_url`, `screenshots`, `trailer`, `summary_en`, `synced_at` | automática no deploy de 2026-11-12 |
 | `db/migrations/018_patrocinado.sql` | Matérias patrocinadas (`patrocinado.md`): `posts.sponsor_order_id`, `sponsor_name`, `sponsored_until` (vencimento: a condição de "publicada" exige NULL ou futuro); tabelas `sponsored_orders` (pedido: token do link, status, conteúdo enviado, checagem, decisão, Mercado Pago, pagamento, vencimento) e `sponsored_events` (histórico e avisos do Mercado Pago) | automática no deploy de 2026-11-28 |
+| `db/migrations/019_patrocinado_editoria.sql` | `sponsored_orders.section`: editoria escolhida pelo cliente (noticias, artigos, guias, promocoes) | automática no deploy de 2026-11-28 |
 | `db/migrations/010_fichas.sql` | `games` ganha dados de ficha: `releases` (datas por plataforma), `critic_score`/`critic_count`, `modes`, `franchise`, `similar_igdb`, `steam_appid`, `pc_min`/`pc_rec` (requisitos da Steam), `price_brl`, `languages`, `steam_synced_at` e `index_from` (quando a ficha passou a ser indexável; nunca volta a NULL sozinho; índice `ix_games_index`) | automática no deploy |
 
 Como aplicar:

@@ -56,7 +56,7 @@ const sections: DocSection[] = [
     title: "Como a matéria aparece",
     body: (
       <ul>
-        <li>Na editoria Artigos, com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome do anunciante.</li>
+        <li>Na editoria escolhida pelo anunciante (Notícias, Artigos, Guias ou Promoções; nunca em Reviews), com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome do anunciante.</li>
         <li>Todos os links pagos são marcados como patrocinados para o Google (rel="sponsored").</li>
         <li>Fazemos pequenas correções de português e formatação sem aviso. Mudança de sentido, só pedindo ajuste a você.</li>
         <li>A matéria patrocinada não entra no destaque da home, nas “mais lidas”, no RSS nem nas redes sociais do site.</li>

@@ -681,6 +681,17 @@ Patrocinado), `docs/arquitetura.md` (variáveis `MERCADO_PAGO_*`), `docs/README.
 
 # ETAPA 2 — automático (e-mails, IA, prorrogação, pacote de 3, preços, Receita)
 
+> **Feito em 2026-11-28 (pedidos do dono depois do 1º teste):** e-mails automáticos (PT16/PT17: `app/lib/mail.server.ts`,
+> `app/patrocinado/avisos.server.ts`; link ao criar o pedido, recebido, ajuste, aprovado, recusado, pago/no ar com recibo,
+> encerrado, expirado; aviso ao dono a cada envio; sem `SMTP_*` só registra no histórico); **formatação do cliente**
+> (`formato.ts`: **negrito**, *itálico*, ## H2, ### H3, lista, citação, barra de botões e "Ver como fica"; negrito/itálico
+> passaram a valer em todas as matérias via `BodyBlock`); **imagens no meio do texto** (`[imagem N]`, botões "+ IMAGEM N";
+> limites: pequena até 2 imagens, maior até 6); **editoria escolhida pelo cliente** (Notícias, Artigos, Guias, Promoções;
+> migration 019 `sponsored_orders.section`); **selo discreto** na matéria (linha pequena "PUBLICIDADE · conteúdo pago por");
+> **rodapé "faz parte da Rede Kest"** (PT23); **cancelar pedido cancela a order no Mercado Pago** (e reabrir cancela a
+> antiga); pagamento que chega em pedido cancelado/recusado gera alerta e e-mail "ESTORNAR" ao dono; "Será cobrado: R$ X"
+> no Aprovar.
+
 ### PT15b. Migrar de Preferences para a API de Orders — FEITO em 2026-11-28 (antes da 1ª cobrança, a pedido do dono)
 Como ficou: `mercadopago.server.ts` cria `POST /v1/orders` (`type: "online"`, `processing_mode: "manual"`, valores em texto,
 `expiration_time: "P7D"`, `config.statement_descriptor`, `config.online.success_url/failure_url/pending_url`,

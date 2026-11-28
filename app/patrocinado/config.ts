@@ -5,7 +5,15 @@ export const PREFIXO = "rsp"; // external_reference no Mercado Pago: rsp-<id> (c
 export const MARCA_FATURA = "RESPAWNOU"; // statement_descriptor: até 13 caracteres, maiúsculas, sem acento/espaço
 export const REDE = "REDE KEST"; // nome de reserva da conta do Mercado Pago (os 4 sites)
 export const SITE_NOME = "Respawnou";
-export const SECAO_DESTINO = "artigos"; // nunca "reviews"
+export const SECAO_DESTINO = "artigos"; // padrão quando o cliente não escolhe; nunca "reviews"
+
+/** Editorias que o cliente pode escolher (reviews nunca: patrocínio não compra nota). */
+export const EDITORIAS: { slug: string; nome: string; dica: string }[] = [
+  { slug: "noticias", nome: "Notícias", dica: "Anúncio, lançamento, novidade de um jogo, evento ou produto." },
+  { slug: "artigos", nome: "Artigos", dica: "Texto mais longo: apresentação, história, opinião, bastidores." },
+  { slug: "guias", nome: "Guias", dica: "Passo a passo, dicas e tutoriais para quem joga." },
+  { slug: "promocoes", nome: "Promoções", dica: "Oferta, desconto, cupom ou jogo grátis." },
+];
 export const TAG = "Publicidade";
 export const AUTOR = "Publicidade";
 export const TEMA_SITE = "games ou de algo ligado a quem joga";
@@ -26,8 +34,8 @@ export const PACOTES: Record<
   Pacote,
   { nome: string; centavos: number; minPalavras: number; maxPalavras: number; minImagens: number; maxImagens: number; maxLinks: number }
 > = {
-  pequena: { nome: "Matéria pequena", centavos: 4990, minPalavras: 150, maxPalavras: 400, minImagens: 1, maxImagens: 1, maxLinks: 1 },
-  maior: { nome: "Matéria maior", centavos: 8990, minPalavras: 300, maxPalavras: 1000, minImagens: 1, maxImagens: 4, maxLinks: 3 },
+  pequena: { nome: "Matéria pequena", centavos: 4990, minPalavras: 150, maxPalavras: 400, minImagens: 1, maxImagens: 2, maxLinks: 1 },
+  maior: { nome: "Matéria maior", centavos: 8990, minPalavras: 300, maxPalavras: 1000, minImagens: 1, maxImagens: 6, maxLinks: 3 },
 };
 
 export const DURACOES: Record<Duracao, { nome: string; extraCentavos: number; meses: number | null }> = {

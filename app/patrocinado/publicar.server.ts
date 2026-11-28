@@ -3,8 +3,12 @@
 // vencida; a varredura só arquiva e fecha o pedido (docs/patrocinado.md, PT9 e PT10).
 import { apagarPasta, publicarImagem, urlAdmin } from "./arquivos.server";
 import { DURACOES } from "./config";
+import { formatarReais } from "./precos";
 import { exec, query } from "./db";
 import { consultarOrder, idDaReferencia, mpConfigurado, type Order } from "./mercadopago.server";
+import { sendMail } from "~/lib/mail.server";
+import { absoluteUrl } from "~/lib/site";
+import { avisarCliente } from "./avisos.server";
 import { evento, pedidoPorId, sqlData } from "./pedidos.server";
 import type { Pedido } from "./tipos";
 
@@ -51,6 +55,18 @@ async function aplicarOrder(o: Order): Promise<string> {
   if (paga(o)) {
     if (o.currency && o.currency !== "BRL") return erro(id, "moeda diferente de BRL");
     if (!p.priceCents || valor < p.priceCents - 1) return erro(id, `valor diferente (pago ${valor}, esperado ${p.priceCents})`);
+    if (["cancelado", "recusado", "encerrado"].includes(p.status) && p.mpPaymentId !== o.id) {
+      // Pagou algo que não vai ao ar: o dono precisa estornar pelo app do Mercado Pago.
+      await erro(id, `pagamento recebido com o pedido ${p.status}: estornar pelo app do Mercado Pago (order ${o.id})`);
+      await sendMail({
+        subject: `[Patrocinado] ESTORNAR: pagamento no pedido #${id} (${p.status})`,
+        text: `Chegou um pagamento de ${formatarReais(valor)} no pedido #${id}, que está ${p.status}. A matéria não será publicada.
+Estorne pelo app do Mercado Pago (order ${o.id}).
+
+${absoluteUrl(`/admin/patrocinado/${id}`)}`,
+      });
+      return "pago em pedido fechado: estornar";
+    }
     return marcarPago(p, o, valor);
   }
   return `registrado (${o.status}/${o.status_detail ?? ""})`;
@@ -106,6 +122,7 @@ export async function marcarPago(p: Pedido, o: Order, valor: number): Promise<st
     [agora ? "no_ar" : "pago", p.id],
   );
   await evento(p.id, agora ? "publicado" : "agendado", { em: momento.toISOString() });
+  await avisarCliente(p.id);
   return agora ? "publicado" : "agendado";
 }
 
@@ -116,6 +133,7 @@ export async function retirar(id: number, motivo: "vencido" | "estorno" | "manua
   if (p.postId) await exec("UPDATE posts SET status = 'archived' WHERE id = ? AND sponsor_order_id = ?", [p.postId, id]);
   await exec("UPDATE sponsored_orders SET status = 'encerrado', closed_at = UTC_TIMESTAMP() WHERE id = ? AND status IN ('pago','no_ar')", [id]);
   await evento(id, motivo);
+  if (motivo !== "manual") await avisarCliente(id);
 }
 
 /** Confere a order do pedido direto na API (volta do checkout, botão do painel e varredura: cobre aviso perdido). */
@@ -134,10 +152,16 @@ export async function varrer() {
   rodando = true;
   try {
     // 1. Link de envio vencido.
-    const r1 = await exec(
-      "UPDATE sponsored_orders SET status = 'expirado', closed_at = UTC_TIMESTAMP() WHERE status IN ('aguardando_envio','ajuste') AND link_expires_at < UTC_TIMESTAMP()",
+    const vencidosLink = await query<{ id: number }>(
+      "SELECT id FROM sponsored_orders WHERE status IN ('aguardando_envio','ajuste') AND link_expires_at < UTC_TIMESTAMP() LIMIT 50",
     );
-    if (r1.affected) console.log(`[patrocinado] ${r1.affected} link(s) expirado(s)`);
+    for (const o of vencidosLink) {
+      const r = await exec("UPDATE sponsored_orders SET status = 'expirado', closed_at = UTC_TIMESTAMP() WHERE id = ? AND status IN ('aguardando_envio','ajuste')", [o.id]);
+      if (r.affected) {
+        await evento(o.id, "expirado", { onde: "link" });
+        await avisarCliente(o.id);
+      }
+    }
 
     // 2 e 3. Esperando pagamento: confere na API (aviso perdido) e expira a cobrança vencida.
     const esperando = await query<{ id: number; vencida: number }>(
@@ -148,7 +172,10 @@ export async function varrer() {
       const res = await conciliar(o.id).catch((e) => String(e?.message ?? e));
       if (Number(o.vencida) && !/publicado|agendado|já processado/.test(res)) {
         const r = await exec("UPDATE sponsored_orders SET status = 'expirado', closed_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'aguardando_pagamento'", [o.id]);
-        if (r.affected) await evento(o.id, "expirado", { onde: "pagamento" });
+        if (r.affected) {
+          await evento(o.id, "expirado", { onde: "pagamento" });
+          await avisarCliente(o.id);
+        }
       }
     }
 
@@ -158,7 +185,10 @@ export async function varrer() {
     );
     for (const o of agendadas) {
       const r = await exec("UPDATE sponsored_orders SET status = 'no_ar' WHERE id = ? AND status = 'pago'", [o.id]);
-      if (r.affected) await evento(o.id, "publicado", { onde: "agendada" });
+      if (r.affected) {
+        await evento(o.id, "publicado", { onde: "agendada" });
+        await avisarCliente(o.id);
+      }
     }
 
     // 5. Vencidas (a página já saiu do ar pela condição SQL; aqui arquiva e fecha).

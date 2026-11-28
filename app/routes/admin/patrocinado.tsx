@@ -6,6 +6,8 @@ import { adminMeta, Button, Card, Field, inputCls, Notice, PageTitle, Pill, Stat
 import { cx } from "~/components/ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { DURACOES, PACOTES } from "~/patrocinado/config";
+import { mailConfigured } from "~/lib/mail.server";
+import { avisarCliente } from "~/patrocinado/avisos.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { contagens, criarPedido, listarPedidos, recebidoNoMes } from "~/patrocinado/pedidos.server";
 import { formatarReais, precoCentavos } from "~/patrocinado/precos";
@@ -32,6 +34,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     cont,
     mes,
     mp: mpConfigurado(),
+    mail: mailConfigured(),
     pedidos: pedidos.map((p) => ({
       id: p.id,
       status: p.status,
@@ -56,7 +59,9 @@ export async function action({ request }: Route.ActionArgs) {
   const nota = String(f.get("nota") ?? "").trim().slice(0, 1000);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return data({ erro: "Informe o e-mail de quem pediu.", criado: null }, { status: 400 });
   const r = await criarPedido({ contactEmail: email, contactName: nome, adminNote: nota });
-  return { erro: null, criado: { id: r.id, url: r.url, texto: textoInicial(nome || null, r.url) } };
+  const enviar = f.get("enviar") === "1" && mailConfigured();
+  if (enviar) await avisarCliente(r.id);
+  return { erro: null, criado: { id: r.id, url: r.url, texto: textoInicial(nome || null, r.url), enviado: enviar } };
 }
 
 export default function AdminPatrocinado({ loaderData: d, actionData }: Route.ComponentProps) {
@@ -81,11 +86,23 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
         </Notice>
       )}
 
+      {!d.mail && (
+        <Notice tone="warn">
+          E-mails automáticos desligados: cadastre SMTP_HOST, SMTP_PORT, SMTP_USER e SMTP_PASSWORD no Coolify (caixa contato@). Até lá, use o
+          botão "Copiar texto" de cada pedido.
+        </Notice>
+      )}
+
       {novo && (
         <Card title="Novo pedido">
           {actionData?.criado ? (
             <div className="flex flex-col gap-4">
-              <Notice>Link do pedido #{actionData.criado.id} criado. Cole o texto abaixo na resposta do e-mail.</Notice>
+              <Notice>
+                Link do pedido #{actionData.criado.id} criado.{" "}
+                {actionData.criado.enviado
+                  ? "O link já foi enviado por e-mail ao cliente (confira o histórico do pedido). Se quiser, responda também o e-mail original com o texto abaixo."
+                  : "Cole o texto abaixo na resposta do e-mail."}
+              </Notice>
               <Field label="Link pessoal (vale 7 dias)">
                 <Copiar valor={actionData.criado.url} rotulo="Copiar link" />
               </Field>
@@ -114,6 +131,10 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
                   <textarea name="nota" rows={2} className={inputCls} />
                 </Field>
               </div>
+              <label className="flex items-center gap-2 text-sm text-body sm:col-span-2">
+                <input type="checkbox" name="enviar" value="1" defaultChecked={d.mail} disabled={!d.mail} className="accent-[var(--color-acc)]" />
+                Enviar o link por e-mail ao cliente agora{!d.mail && " (precisa das variáveis SMTP_* no Coolify)"}
+              </label>
               <Button tone="primary" className="self-start">
                 Criar link
               </Button>

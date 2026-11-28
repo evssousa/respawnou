@@ -8,7 +8,9 @@ import { cx } from "~/components/ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { query } from "~/lib/db.server";
 import { urlAdmin } from "~/patrocinado/enderecos";
-import { DURACOES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES } from "~/patrocinado/config";
+import { DURACOES, EDITORIAS, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES } from "~/patrocinado/config";
+import { mailConfigured } from "~/lib/mail.server";
+import { avisarCliente } from "~/patrocinado/avisos.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { cancelar, decidir, eventosDo, linkDoPedido, pedidoPorId, reabrir, type Acao } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, lerReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
@@ -29,13 +31,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const link = linkDoPedido(p.token);
   const urlMateria = post ? `/${post.section}/${post.slug}` : null;
   const msg = new URL(request.url).searchParams.get("ok");
-  return { p, eventos, link, urlMateria, postStatus: post?.status ?? null, texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), msg };
+  return { p, eventos, link, urlMateria, postStatus: post?.status ?? null, texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg };
 }
 
 const OK: Record<string, string> = {
-  aprovar: "Aprovado. O link de pagamento já aparece para o cliente; copie o texto pronto e responda o e-mail.",
-  ajuste: "Ajuste pedido. Copie o texto pronto e responda o e-mail.",
-  recusar: "Pedido recusado. Copie o texto pronto e responda o e-mail.",
+  aprovar: "Aprovado. O link de pagamento já aparece para o cliente. O e-mail automático sai quando o SMTP estiver configurado (veja o histórico); senão, copie o texto pronto.",
+  ajuste: "Ajuste pedido. O e-mail automático sai quando o SMTP estiver configurado (veja o histórico); senão, copie o texto pronto.",
+  recusar: "Pedido recusado. O e-mail automático sai quando o SMTP estiver configurado (veja o histórico); senão, copie o texto pronto.",
   cancelar: "Pedido cancelado.",
   reabrir: "Pedido reaberto com novo prazo.",
   retirar: "Matéria tirada do ar e pedido encerrado.",
@@ -63,6 +65,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   } else erro = "Ação desconhecida.";
 
   if (erro) return data({ erro, info: null }, { status: 400 });
+  // E-mail automático ao cliente (aprovado, ajuste, recusado, reaberto). Sem SMTP, fica o "Texto pronto".
+  if (["aprovar", "ajuste", "recusar", "reabrir"].includes(intent)) await avisarCliente(id);
   return volta(intent);
 }
 
@@ -216,6 +220,7 @@ function Situacao({ d }: { d: D }) {
   const nav = useNavigation();
   const ocupado = nav.state !== "idle";
   const [aberto, setAberto] = useState<"aprovar" | "ajuste" | "recusar" | null>(null);
+  const [valor, setValor] = useState("");
   const tabela = p.package && p.duration ? precoCentavos(p.package, p.duration) : null;
   const bloqueio = p.checkResult.some((c) => c.level === "bloqueio");
   const frase: Record<string, string> = {
@@ -246,6 +251,8 @@ function Situacao({ d }: { d: D }) {
           </dd>
           <dt className="text-muted">PACOTE</dt>
           <dd className="text-paper">{p.package ? PACOTES[p.package].nome : "—"}</dd>
+          <dt className="text-muted">EDITORIA</dt>
+          <dd className="text-paper">{EDITORIAS.find((e) => e.slug === p.section)?.nome ?? "—"}</dd>
           <dt className="text-muted">TEMPO NO AR</dt>
           <dd className="text-paper">{p.duration ? DURACOES[p.duration].nome : "—"}</dd>
           <dt className="text-muted">PUBLICAÇÃO</dt>
@@ -312,8 +319,14 @@ function Situacao({ d }: { d: D }) {
                     {k === "aprovar" ? (
                       <>
                         <Field label="Valor combinado (R$, opcional)" hint={`Vazio = tabela (${tabela ? formatarReais(tabela) : "—"}). Use 1,00 para o teste.`}>
-                          <input name="valor" inputMode="decimal" className={inputCls} />
+                          <input name="valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={inputCls} />
                         </Field>
+                        <p className="font-mono text-xs text-paper">
+                          SERÁ COBRADO:{" "}
+                          <strong className="text-acc">
+                            {valor.trim() ? (lerReais(valor) ? formatarReais(lerReais(valor)!) : "valor inválido") : tabela ? formatarReais(tabela) : "—"}
+                          </strong>
+                        </p>
                         {!d.mp && <p className="text-xs text-warn">Mercado Pago não configurado (MERCADO_PAGO_ACCESS_TOKEN).</p>}
                         <Button tone="primary" disabled={ocupado}>
                           Aprovar e gerar pagamento
@@ -380,7 +393,7 @@ function Situacao({ d }: { d: D }) {
         </Card>
       )}
 
-      <Card title="Texto pronto">
+      <Card title={d.mail ? "Texto pronto (o e-mail já sai sozinho)" : "Texto pronto (e-mail automático desligado: copie e responda)"}>
         <Copiar valor={d.texto} multilinha rotulo="Copiar texto" />
       </Card>
 

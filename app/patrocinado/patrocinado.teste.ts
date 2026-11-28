@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { checar, termosRecusados, validarEnvio } from "./checagem";
 import { idDaReferencia } from "./referencia";
+import { textoParaBlocos } from "./formato";
 import { contarPalavras, formatarReais, lerReais, precoCentavos } from "./precos";
 
 const palavras = (n: number) => Array.from({ length: n }, (_, i) => `palavra${i}`).join(" ");
@@ -29,5 +30,18 @@ assert.equal(lerReais(""), null);
 assert.equal(idDaReferencia("rsp-12"), 12);
 assert.equal(idDaReferencia("anp-5"), null);
 assert.equal(idDaReferencia("rsp-12-p1"), null);
+
+// Formatação e imagens no texto.
+assert.equal(contarPalavras("## Título bom\n\n**negrito** e *itálico*\n\n[imagem 2]\n\n- um item"), 7);
+const img = (n: number) => ({ type: "img" as const, src: `/i${n}.webp`, alt: "" });
+const blocos = textoParaBlocos("# Grande\n\nUm parágrafo.\n\n[imagem 3]\n\nOutro [link](https://x.com).\n\n- a\n- b\n\n> dito", 3, img);
+assert.deepEqual(
+  blocos.map((b) => b.type),
+  ["h2", "p", "img", "p", "img", "ul", "quote"],
+);
+assert.equal((blocos[2] as { src: string }).src, "/i3.webp"); // marcada no lugar
+assert.equal((blocos[3] as { text: string }).text, "Outro link."); // link colado vira texto
+assert.equal((blocos[4] as { src: string }).src, "/i2.webp"); // não marcada entra depois do 2º parágrafo
+assert.equal(textoParaBlocos("A\n\n[imagem 9]", 2, img).filter((b) => b.type === "img").length, 1); // marca inválida some, a 2 entra
 
 console.log("patrocinado: ok");

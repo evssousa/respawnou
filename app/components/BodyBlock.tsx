@@ -7,11 +7,26 @@ const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 
 /** Texto com links no formato [texto](url): interno vira <Link>, externo abre em outra aba.
  *  sponsored: matéria patrocinada, todo link externo leva rel="sponsored" (regra do Google). */
+const ESTILO = /\*\*([^*\n]+?)\*\*|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])/g;
+
+/** **negrito** e *itálico* dentro de um trecho sem links. */
+function estilo(text: string, key: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(ESTILO)) {
+    out.push(text.slice(last, m.index));
+    out.push(m[1] != null ? <strong key={`${key}-${m.index}`}>{m[1]}</strong> : <em key={`${key}-${m.index}`}>{m[2]}</em>);
+    last = m.index + m[0].length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
 function RichText({ text, sponsored }: { text: string; sponsored?: boolean }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(LINK)) {
-    parts.push(text.slice(last, m.index));
+    parts.push(...estilo(text.slice(last, m.index), `t${last}`));
     const [, label, href] = m;
     if (href.startsWith("/")) parts.push(<Link key={m.index} to={href}>{label}</Link>);
     else if (/^https:\/\//.test(href))
@@ -23,7 +38,7 @@ function RichText({ text, sponsored }: { text: string; sponsored?: boolean }) {
     else parts.push(label);
     last = m.index + m[0].length;
   }
-  parts.push(text.slice(last));
+  parts.push(...estilo(text.slice(last), `t${last}`));
   return <>{parts}</>;
 }
 

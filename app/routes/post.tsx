@@ -111,13 +111,12 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
       )}
       <article className="flex flex-col gap-8">
         {post.sponsor && (
-          <div className="ch flex flex-wrap items-center gap-x-4 gap-y-1 border border-acc bg-ink-2 px-4 py-3 font-mono text-xs">
-            <span className="font-bold text-acc">&gt; PUBLICIDADE</span>
-            <span className="text-paper">Conteúdo pago por {post.sponsor.name}</span>
-            <Link to="/conteudo-patrocinado" className="ml-auto inline-flex min-h-11 items-center text-muted hover:text-acc">
-              COMO FUNCIONA →
+          <p className="-mb-4 font-mono text-[11px] text-muted">
+            <span className="font-bold text-body">PUBLICIDADE</span> · conteúdo pago por {post.sponsor.name} ·{" "}
+            <Link to="/conteudo-patrocinado" className="-my-3 inline-block py-3 underline underline-offset-4 hover:text-acc">
+              como funciona
             </Link>
-          </div>
+          </p>
         )}
         <nav aria-label="Você está em" className="font-mono text-xs font-semibold text-muted">
           &gt;{" "}

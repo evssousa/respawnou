@@ -89,6 +89,13 @@ export interface Order {
   };
 }
 
+/** Cancela a order que ainda não foi paga (pedido cancelado ou cobrança refeita). Falha não trava nada. */
+export async function cancelarOrder(id: string): Promise<boolean> {
+  if (!mpConfigurado() || !id) return false;
+  const r = await mp<Order>(`/v1/orders/${encodeURIComponent(id)}/cancel`, { method: "POST", headers: { "X-Idempotency-Key": `cancel-${id}` } });
+  return r.ok;
+}
+
 export const consultarOrder = (id: string) => mp<Order>(`/v1/orders/${encodeURIComponent(id)}`);
 
 /**

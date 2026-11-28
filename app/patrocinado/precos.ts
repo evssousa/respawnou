@@ -17,8 +17,10 @@ export function lerReais(v: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** Palavras do texto, sem contar os marcadores [imagem N] nem os símbolos de formatação. */
 export function contarPalavras(texto: string) {
-  return (texto.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? []).length;
+  const limpo = texto.replace(/^\s*\[imagem \d+\]\s*$/gim, " ");
+  return (limpo.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? []).length;
 }
 
 /** Data/hora em Brasília, curta: "05/12 às 14:00". */

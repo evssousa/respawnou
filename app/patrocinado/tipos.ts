@@ -48,6 +48,7 @@ export interface Pedido {
   advertiser: string | null;
   package: Pacote | null;
   duration: Duracao | null;
+  section: string | null;
   publishAt: string | null; // ISO
   title: string | null;
   bodyText: string | null;
