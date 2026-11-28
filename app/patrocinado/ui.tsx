@@ -28,3 +28,38 @@ export function Copiar({ valor, multilinha, rotulo = "Copiar" }: { valor: string
     </div>
   );
 }
+
+/**
+ * Prévia de um e-mail formatado + botão que copia como texto com formatação (para colar no Zoho/Gmail mantendo
+ * negrito, links e a assinatura com logo). Sem suporte do navegador, cai para o texto simples.
+ */
+export function CopiarFormatado({ html, textoSimples, rotulo = "Copiar formatado" }: { html: string; textoSimples: string; rotulo?: string }) {
+  const [estado, setEstado] = useState<"" | "ok" | "simples" | "erro">("");
+  const copiar = async () => {
+    try {
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([html], { type: "text/html" }),
+            "text/plain": new Blob([textoSimples], { type: "text/plain" }),
+          }),
+        ]);
+        setEstado("ok");
+      } else {
+        await navigator.clipboard.writeText(textoSimples);
+        setEstado("simples");
+      }
+    } catch {
+      setEstado("erro");
+    }
+    setTimeout(() => setEstado(""), 2500);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="max-h-[420px] overflow-auto border border-line-soft bg-white p-4" dangerouslySetInnerHTML={{ __html: html }} />
+      <Button type="button" tone="primary" onClick={copiar} className="self-start">
+        {estado === "ok" ? "Copiado com formatação ✓" : estado === "simples" ? "Copiado (só texto)" : estado === "erro" ? "Não deu: selecione a prévia e copie" : rotulo}
+      </Button>
+    </div>
+  );
+}

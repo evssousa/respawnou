@@ -12,14 +12,14 @@ import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { contagens, criarPedido, listarPedidos, recebidoNoMes } from "~/patrocinado/pedidos.server";
 import { aPartirDe, formatarReais, lerReais, precoCentavos, TABELA_PADRAO, type TabelaPrecos } from "~/patrocinado/precos";
 import { carregarPrecos, salvarPrecos } from "~/patrocinado/precos.server";
-import { modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
+import { assinaturaHtml, modeloHtml, modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
 import { limparCacheKit } from "~/midia-kit/dados.server";
 import { definirKitAtivo, kitAtivo, lerManual, salvarManual } from "~/midia-kit/manual.server";
 import { estadoManual, todayInBrazil, type ManualKit } from "~/midia-kit/regras";
 import { SITE } from "~/lib/site";
 import { textoInicial } from "~/patrocinado/textos";
 import type { Status } from "~/patrocinado/tipos";
-import { Copiar } from "~/patrocinado/ui";
+import { Copiar, CopiarFormatado } from "~/patrocinado/ui";
 
 export const meta = () => adminMeta("Patrocinado");
 
@@ -43,7 +43,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     mail: mailConfigured(),
     precos,
     padrao: TABELA_PADRAO,
-    modelos: modelosDeResposta(SITE.url, aPartirDe(precos)),
+    modelos: modelosDeResposta(SITE.url, aPartirDe(precos)).map((m) => ({ ...m, html: modeloHtml(m.texto, SITE.url, SITE.email) })),
+    assinatura: assinaturaHtml(SITE.url, SITE.email),
     kit: await lerManual(),
     kitAtivo: await kitAtivo(),
     hoje: todayInBrazil(),
@@ -208,7 +209,7 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
         />
       </div>
 
-      <Modelos modelos={d.modelos} />
+      <Modelos modelos={d.modelos} assinatura={d.assinatura} />
 
       <KitCard kit={d.kit} ativo={d.kitAtivo} hoje={d.hoje} msg={actionData && "kitOk" in actionData ? actionData.kitOk : undefined} />
 
@@ -312,11 +313,11 @@ function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaP
   );
 }
 
-function Modelos({ modelos }: { modelos: Modelo[] }) {
+function Modelos({ modelos, assinatura }: { modelos: (Modelo & { html: string })[]; assinatura: string }) {
   return (
     <Card title="Modelos de resposta (e-mails que chegam)">
       <p className="mb-3 text-sm text-body">
-        Escolha o caso, copie, troque o [nome] e responda. Para quem vai seguir para o pagamento, depois use “+ Novo pedido”: o link pessoal sai
+        Escolha o caso, clique em “Copiar formatado”, cole na resposta do Zoho e troque o [nome]. Já vai com links e a assinatura com a logo. Para quem vai seguir para o pagamento, depois use “+ Novo pedido”: o link pessoal sai
         sozinho por e-mail.
       </p>
       <div className="flex flex-col divide-y divide-line border-y border-line">
@@ -333,13 +334,29 @@ function Modelos({ modelos }: { modelos: Modelo[] }) {
               <Field label="Assunto">
                 <Copiar valor={m.assunto} rotulo="Copiar assunto" />
               </Field>
-              <Field label="Texto">
-                <Copiar valor={m.texto} multilinha rotulo="Copiar texto" />
+              <Field label="Resposta (como fica no e-mail)">
+                <CopiarFormatado html={m.html} textoSimples={m.texto} />
               </Field>
+              <details className="text-xs text-muted">
+                <summary className="cursor-pointer">Texto simples (sem formatação)</summary>
+                <div className="mt-2">
+                  <Copiar valor={m.texto} multilinha rotulo="Copiar texto simples" />
+                </div>
+              </details>
             </div>
           </details>
         ))}
       </div>
+      <details className="mt-4">
+        <summary className="cursor-pointer font-mono text-xs font-bold uppercase text-acc">Assinatura para o Zoho (cadastrar uma vez)</summary>
+        <div className="mt-3 flex flex-col gap-2 text-sm text-body">
+          <p>
+            Copie e cole em Zoho Mail → Configurações → Assinatura (escolha a do endereço contato@respawnou.com.br). Assim todo e-mail que você
+            responder sai com a assinatura. Se usar a assinatura do Zoho, ao colar um modelo apague a assinatura que vem junto.
+          </p>
+          <CopiarFormatado html={assinatura} textoSimples={"Equipe Respawnou\nrespawnou.com.br · contato@respawnou.com.br"} rotulo="Copiar assinatura" />
+        </div>
+      </details>
     </Card>
   );
 }

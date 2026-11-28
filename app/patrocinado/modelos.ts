@@ -94,3 +94,33 @@ ${assinatura}`,
     },
   ];
 }
+
+// ───────────── Versão formatada (colar no Zoho) ─────────────
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const linkar = (s: string) =>
+  esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:)])/g, '<a href="$1" style="color:#3d5200;font-weight:bold;text-decoration:underline">$1</a>');
+
+/** Assinatura com a logo (também para cadastrar uma vez nas configurações do Zoho). */
+export function assinaturaHtml(siteUrl: string, email: string) {
+  const dominio = siteUrl.replace("https://", "");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif">
+<tr>
+<td style="padding:0 14px 0 0;vertical-align:middle"><a href="${siteUrl}"><img src="${siteUrl}/logo-512.png" width="48" height="48" alt="${SITE_NOME}" style="display:block;border:0;border-radius:6px"></a></td>
+<td style="padding:2px 0 2px 14px;border-left:3px solid #c8ff2e;vertical-align:middle">
+<div style="font-size:15px;font-weight:bold;color:#060807">Equipe ${SITE_NOME}</div>
+<div style="font-size:13px;color:#3f4a3c">Portal de games em português · <a href="${siteUrl}" style="color:#3d5200;text-decoration:none">${dominio}</a></div>
+<div style="font-size:13px;color:#3f4a3c"><a href="mailto:${email}" style="color:#3f4a3c;text-decoration:none">${email}</a> · <a href="${siteUrl}/anuncie" style="color:#3d5200;text-decoration:none">Anuncie</a></div>
+<div style="font-size:11px;color:#8a9787;margin-top:2px">${SITE_NOME} faz parte da Rede Kest</div>
+</td>
+</tr>
+</table>`;
+}
+
+/** Texto do modelo → HTML para colar no e-mail: parágrafos, links clicáveis e a assinatura com logo no lugar da assinatura em texto. */
+export function modeloHtml(texto: string, siteUrl: string, email: string) {
+  const partes = texto.split(/\n\s*\n/);
+  const corpo = partes[partes.length - 1].startsWith("Abraço,") ? partes.slice(0, -1) : partes;
+  const ps = corpo.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1d2420">${linkar(p).replace(/\n/g, "<br>")}</p>`).join("\n");
+  return `<div style="font-family:Arial,Helvetica,sans-serif">${ps}\n<p style="margin:0;font-size:15px;color:#1d2420">Abraço,</p>\n${assinaturaHtml(siteUrl, email)}</div>`;
+}
