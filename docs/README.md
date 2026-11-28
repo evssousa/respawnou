@@ -150,7 +150,7 @@ Em ordem (atualizado em 2026-11-22):
    copiando o `mail.server.ts` do animeprofile, Gemini, prorrogação, pacote de 3, preços no painel, Receita, rodapé Rede Kest),
    etapa 3 e cópia para animeprofile → vibecoin → criasite.
 
-8. **Patrocinado v2: PLANEJADO (2026-11-28)** em [patrocinado-v2.md](patrocinado-v2.md). Executar P2-1 a P2-20 na ordem
+8. **Patrocinado v2: PLANEJADO (2026-11-28), marcado para domingo 29/11 depois das 15h** (decisão do dono; de preferência em `/model opus` pelas telas novas; seguir as recomendações das 11 perguntas) em [patrocinado-v2.md](patrocinado-v2.md). Executar P2-1 a P2-20 na ordem
    (migration 022 → preços/extras → Vitrine → link do cliente → home/lateral → `/anuncie/pedir` → painel → textos → teste
    real com valor combinado R$ 1,00). Revoga "não existe página pública de envio" e "patrocinada não entra no destaque da home".
 
