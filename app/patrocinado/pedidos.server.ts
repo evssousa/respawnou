@@ -9,6 +9,7 @@ import { MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, PRAZO_PAGAMENTO_DIAS, 
 import { exec, iso, json, query } from "./db";
 import { cancelarOrder, criarPreferencia } from "./mercadopago.server";
 import { precoCentavos } from "./precos";
+import { carregarPrecos } from "./precos.server";
 import { apagarRascunho, montarRascunho } from "./rascunho.server";
 import type { Duracao, Evento, ImagemPedido, ItemChecagem, LinkPedido, Pacote, Pedido, Status } from "./tipos";
 
@@ -212,7 +213,7 @@ export async function decidir(id: number, acao: Acao, o: { motivos: string[]; no
   if (acao === "aprovar") {
     if (p.status !== "em_analise") return "Só dá para aprovar um pedido em análise.";
     if (!p.package || !p.duration) return "O pedido não tem pacote.";
-    const preco = o.valorCentavos ?? precoCentavos(p.package, p.duration);
+    const preco = o.valorCentavos ?? precoCentavos(p.package, p.duration, await carregarPrecos());
     const pref = await criarPreferencia({ ...p, priceCents: preco });
     if ("erro" in pref) return pref.erro;
     const r = await exec(

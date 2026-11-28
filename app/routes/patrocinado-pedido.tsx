@@ -13,6 +13,7 @@ import { idDaImagem, idsNoTexto, marcaImagem, textoParaBlocos, tirarMarca } from
 import { DURACOES, EDITORIAS, SECAO_DESTINO, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
 import { adicionarImagem, pedidoPorToken, removerImagem, salvarEnvio } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
+import { carregarPrecos } from "~/patrocinado/precos.server";
 import { conciliar } from "~/patrocinado/publicar.server";
 import { avisarCliente, avisarDono } from "~/patrocinado/avisos.server";
 import type { Duracao, ImagemPedido, LinkPedido, Pacote, Status } from "~/patrocinado/tipos";
@@ -69,6 +70,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       liveUntil: p.liveUntil,
       closedAt: p.closedAt,
       urlMateria,
+      precos: await carregarPrecos(),
     },
     { headers: NOINDEX },
   );
@@ -237,7 +239,7 @@ function Resumo({ d }: { d: D }) {
       <dt className="text-muted">PUBLICAÇÃO</dt>
       <dd className="text-paper">{d.publishAt ? quandoBR(d.publishAt) : "Assim que pagar"}</dd>
       <dt className="text-muted">TOTAL</dt>
-      <dd className="text-paper">{formatarReais(d.preco ?? precoCentavos(d.pacote, d.duracao))}</dd>
+      <dd className="text-paper">{formatarReais(d.preco ?? precoCentavos(d.pacote, d.duracao, d.precos))}</dd>
     </dl>
   );
 }
@@ -351,7 +353,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const p = PACOTES[pacote];
   const palavras = contarPalavras(texto);
   const palavrasOk = palavras >= p.minPalavras && palavras <= p.maxPalavras;
-  const total = precoCentavos(pacote, duracao);
+  const total = precoCentavos(pacote, duracao, d.precos);
   // Imagens do pedido (já enviadas, vêm do loader), com a capa escolhida em primeiro: a mesma ordem do servidor.
   const capaAtual = d.imagens.some((i) => i.file === capa) ? capa : (d.imagens[0]?.file ?? null);
   const imagens = [...d.imagens].sort((a, b) => Number(b.file === capaAtual) - Number(a.file === capaAtual));
@@ -472,7 +474,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
             {(Object.keys(PACOTES) as Pacote[]).map((k) => (
               <Opcao key={k} name="pacote" value={k} checked={pacote === k} onChange={() => setPacote(k)}>
                 <span className="font-mono text-xs font-bold uppercase text-paper">{PACOTES[k].nome}</span>
-                <span className="font-display text-4xl leading-none text-paper">{formatarReais(PACOTES[k].centavos)}</span>
+                <span className="font-display text-4xl leading-none text-paper">{formatarReais(d.precos.pacotes[k])}</span>
                 <ul className="font-mono text-[11px] text-muted">
                   <li>
                     {PACOTES[k].minPalavras} A {PACOTES[k].maxPalavras.toLocaleString("pt-BR")} PALAVRAS
@@ -489,7 +491,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
               <Opcao key={k} name="duracao" value={k} checked={duracao === k} onChange={() => setDuracao(k)}>
                 <span className="font-mono text-[11px] font-bold uppercase text-paper">{DURACOES[k].nome}</span>
                 <span className="font-display text-xl leading-none text-paper">
-                  {DURACOES[k].extraCentavos ? `+ ${formatarReais(DURACOES[k].extraCentavos)}` : "INCLUÍDO"}
+                  {d.precos.duracoes[k] ? `+ ${formatarReais(d.precos.duracoes[k])}` : "INCLUÍDO"}
                 </span>
               </Opcao>
             ))}

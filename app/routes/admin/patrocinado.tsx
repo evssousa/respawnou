@@ -10,7 +10,10 @@ import { mailConfigured } from "~/lib/mail.server";
 import { avisarCliente } from "~/patrocinado/avisos.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { contagens, criarPedido, listarPedidos, recebidoNoMes } from "~/patrocinado/pedidos.server";
-import { formatarReais, precoCentavos } from "~/patrocinado/precos";
+import { aPartirDe, formatarReais, lerReais, precoCentavos, TABELA_PADRAO, type TabelaPrecos } from "~/patrocinado/precos";
+import { carregarPrecos, salvarPrecos } from "~/patrocinado/precos.server";
+import { modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
+import { SITE } from "~/lib/site";
 import { textoInicial } from "~/patrocinado/textos";
 import type { Status } from "~/patrocinado/tipos";
 import { Copiar } from "~/patrocinado/ui";
@@ -28,20 +31,23 @@ const ABAS: [string, string, Status[]][] = [
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
   const aba = ABAS.find(([k]) => k === new URL(request.url).searchParams.get("aba")) ?? ABAS[0];
-  const [pedidos, cont, mes] = await Promise.all([listarPedidos(aba[2]), contagens(), recebidoNoMes()]);
+  const [pedidos, cont, mes, precos] = await Promise.all([listarPedidos(aba[2]), contagens(), recebidoNoMes(), carregarPrecos()]);
   return {
     aba: aba[0],
     cont,
     mes,
     mp: mpConfigurado(),
     mail: mailConfigured(),
+    precos,
+    padrao: TABELA_PADRAO,
+    modelos: modelosDeResposta(SITE.url, aPartirDe(precos)),
     pedidos: pedidos.map((p) => ({
       id: p.id,
       status: p.status,
       quem: p.advertiser || p.contactName || p.contactEmail,
       pacote: p.package,
       duracao: p.duration,
-      valor: p.priceCents ?? (p.package && p.duration ? precoCentavos(p.package, p.duration) : null),
+      valor: p.priceCents ?? (p.package && p.duration ? precoCentavos(p.package, p.duration, precos) : null),
       enviado: p.submittedAt,
       criado: p.createdAt,
       bloqueios: p.checkResult.filter((c) => c.level === "bloqueio").length,
@@ -54,6 +60,25 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   await requireAdmin(request);
   const f = await request.formData();
+  if (f.get("intent") === "precos" || f.get("intent") === "precos_padrao") {
+    if (f.get("intent") === "precos_padrao") {
+      await salvarPrecos(null);
+      return { erro: null, criado: null, precosOk: "Preços voltaram ao padrão." };
+    }
+    const ler = (k: string, min: number) => {
+      const v = String(f.get(k) ?? "").trim();
+      const c = v === "0" || v === "0,00" ? 0 : lerReais(v);
+      return c != null && c >= min ? c : null;
+    };
+    const t: TabelaPrecos = {
+      pacotes: { pequena: ler("p_pequena", 100) ?? -1, maior: ler("p_maior", 100) ?? -1 },
+      duracoes: { "6m": ler("d_6m", 0) ?? -1, "12m": ler("d_12m", 0) ?? -1, perm: ler("d_perm", 0) ?? -1 },
+    };
+    if ([...Object.values(t.pacotes), ...Object.values(t.duracoes)].some((x) => x < 0))
+      return data({ erro: "Preço inválido: use o formato 49,90 (pacotes a partir de 1,00; tempo no ar pode ser 0).", criado: null }, { status: 400 });
+    await salvarPrecos(t);
+    return { erro: null, criado: null, precosOk: "Preços salvos. Valem para os próximos pedidos aprovados (os já aprovados mantêm o valor)." };
+  }
   const email = String(f.get("email") ?? "").trim();
   const nome = String(f.get("nome") ?? "").trim().slice(0, 120);
   const nota = String(f.get("nota") ?? "").trim().slice(0, 1000);
@@ -61,7 +86,7 @@ export async function action({ request }: Route.ActionArgs) {
   const r = await criarPedido({ contactEmail: email, contactName: nome, adminNote: nota });
   const enviar = f.get("enviar") === "1" && mailConfigured();
   if (enviar) await avisarCliente(r.id);
-  return { erro: null, criado: { id: r.id, url: r.url, texto: textoInicial(nome || null, r.url), enviado: enviar } };
+  return { erro: null, criado: { id: r.id, url: r.url, texto: textoInicial(nome || null, r.url, aPartirDe(await carregarPrecos())), enviado: enviar } };
 }
 
 export default function AdminPatrocinado({ loaderData: d, actionData }: Route.ComponentProps) {
@@ -158,6 +183,10 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
         />
       </div>
 
+      <Modelos modelos={d.modelos} />
+
+      <Precos precos={d.precos} padrao={d.padrao} msg={actionData && "precosOk" in actionData ? actionData.precosOk : undefined} />
+
       <nav className="flex flex-wrap gap-1">
         {ABAS.map(([k, label, ss]) => (
           <Link
@@ -196,5 +225,90 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
         {d.pedidos.length === 0 && <li className="p-6 text-center text-muted">Nada aqui.</li>}
       </ul>
     </>
+  );
+}
+
+const reais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+
+function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaPrecos; msg?: string }) {
+  const [aberto, setAberto] = useState(Boolean(msg));
+  const campos: [string, string, number, number][] = [
+    ["p_pequena", `${PACOTES.pequena.nome} (inclui 6 meses)`, precos.pacotes.pequena, padrao.pacotes.pequena],
+    ["p_maior", `${PACOTES.maior.nome} (inclui 6 meses)`, precos.pacotes.maior, padrao.pacotes.maior],
+    ["d_6m", `Acréscimo: ${DURACOES["6m"].nome}`, precos.duracoes["6m"], padrao.duracoes["6m"]],
+    ["d_12m", `Acréscimo: ${DURACOES["12m"].nome}`, precos.duracoes["12m"], padrao.duracoes["12m"]],
+    ["d_perm", `Acréscimo: ${DURACOES.perm.nome}`, precos.duracoes.perm, padrao.duracoes.perm],
+  ];
+  return (
+    <Card title="Preços">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-body">
+        <span>
+          {campos
+            .slice(0, 2)
+            .map(([, n, v]) => `${n.split(" (")[0]}: ${formatarReais(v)}`)
+            .join(" · ")}{" "}
+          · 12 meses + {formatarReais(precos.duracoes["12m"])} · permanente + {formatarReais(precos.duracoes.perm)}
+        </span>
+        <Button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+          {aberto ? "Fechar" : "Mudar preços"}
+        </Button>
+      </div>
+      {msg && (
+        <div className="mt-3">
+          <Notice>{msg}</Notice>
+        </div>
+      )}
+      {aberto && (
+        <Form method="post" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <input type="hidden" name="intent" value="precos" />
+          {campos.map(([k, nome, v, pd]) => (
+            <Field key={k} label={nome} hint={`padrão ${formatarReais(pd)}`}>
+              <input name={k} defaultValue={reais(v)} inputMode="decimal" required className={inputCls} />
+            </Field>
+          ))}
+          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-5">
+            <Button tone="primary">Salvar preços</Button>
+            <Button name="intent" value="precos_padrao" formNoValidate>
+              Voltar ao padrão
+            </Button>
+          </div>
+          <p className="text-xs text-muted sm:col-span-2 lg:col-span-5">
+            Valem na hora para o link do cliente, os termos, os e-mails e as próximas aprovações. Pedido já aprovado mantém o valor aprovado.
+          </p>
+        </Form>
+      )}
+    </Card>
+  );
+}
+
+function Modelos({ modelos }: { modelos: Modelo[] }) {
+  return (
+    <Card title="Modelos de resposta (e-mails que chegam)">
+      <p className="mb-3 text-sm text-body">
+        Escolha o caso, copie, troque o [nome] e responda. Para quem vai seguir para o pagamento, depois use “+ Novo pedido”: o link pessoal sai
+        sozinho por e-mail.
+      </p>
+      <div className="flex flex-col divide-y divide-line border-y border-line">
+        {modelos.map((m) => (
+          <details key={m.id} className="group py-1">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2">
+              <span className="flex flex-col">
+                <span className="font-semibold text-paper">{m.titulo}</span>
+                <span className="text-xs text-muted">{m.quando}</span>
+              </span>
+              <span aria-hidden className="font-mono text-acc group-open:rotate-45">+</span>
+            </summary>
+            <div className="flex flex-col gap-3 pb-3">
+              <Field label="Assunto">
+                <Copiar valor={m.assunto} rotulo="Copiar assunto" />
+              </Field>
+              <Field label="Texto">
+                <Copiar valor={m.texto} multilinha rotulo="Copiar texto" />
+              </Field>
+            </div>
+          </details>
+        ))}
+      </div>
+    </Card>
   );
 }

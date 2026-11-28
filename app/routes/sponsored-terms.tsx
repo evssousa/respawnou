@@ -3,7 +3,9 @@ import { StaticPage, TextLink, type DocSection } from "~/components/StaticPage";
 import { seo } from "~/lib/seo";
 import { mailto, SITE } from "~/lib/site";
 import { DURACOES, FRASE_FATURA, PACOTES } from "~/patrocinado/config";
-import { formatarReais } from "~/patrocinado/precos";
+import type { Route } from "./+types/sponsored-terms";
+import { formatarReais, type TabelaPrecos } from "~/patrocinado/precos";
+import { carregarPrecos } from "~/patrocinado/precos.server";
 
 export const meta = () =>
   seo({
@@ -12,7 +14,9 @@ export const meta = () =>
     path: "/conteudo-patrocinado",
   });
 
-const sections: DocSection[] = [
+export const loader = async () => ({ precos: await carregarPrecos() });
+
+const secoes = (precos: TabelaPrecos): DocSection[] => [
   {
     id: "como-funciona",
     title: "Como funciona",
@@ -34,17 +38,17 @@ const sections: DocSection[] = [
     body: (
       <>
         <ul>
-          {Object.values(PACOTES).map((p) => (
+          {(Object.keys(PACOTES) as (keyof typeof PACOTES)[]).map((k) => [k, PACOTES[k]] as const).map(([k, p]) => (
             <li key={p.nome}>
-              <strong>{p.nome}</strong>: {formatarReais(p.centavos)}. De {p.minPalavras} a {p.maxPalavras} palavras,{" "}
+              <strong>{p.nome}</strong>: {formatarReais(precos.pacotes[k])}. De {p.minPalavras} a {p.maxPalavras} palavras,{" "}
               {p.maxImagens === 1 ? "1 imagem" : `1 a ${p.maxImagens} imagens`} e até {p.maxLinks} {p.maxLinks === 1 ? "link" : "links"}.
             </li>
           ))}
         </ul>
         <p>
           Tempo no ar:{" "}
-          {Object.values(DURACOES)
-            .map((d) => `${d.nome.toLowerCase()} ${d.extraCentavos ? `(+ ${formatarReais(d.extraCentavos)})` : "(incluído)"}`)
+          {(Object.keys(DURACOES) as (keyof typeof DURACOES)[])
+            .map((k) => `${DURACOES[k].nome.toLowerCase()} ${precos.duracoes[k] ? `(+ ${formatarReais(precos.duracoes[k])})` : "(incluído)"}`)
             .join(", ")}
           .
         </p>
@@ -123,14 +127,14 @@ const sections: DocSection[] = [
   },
 ];
 
-export default function SponsoredTerms() {
+export default function SponsoredTerms({ loaderData }: Route.ComponentProps) {
   return (
     <StaticPage
       path="/conteudo-patrocinado"
       title="Conteúdo"
       accent="patrocinado"
       lead="Matérias enviadas por parceiros, revisadas pela redação e marcadas como publicidade. Regras, preços e prazos."
-      sections={sections}
+      sections={secoes(loaderData.precos)}
     />
   );
 }

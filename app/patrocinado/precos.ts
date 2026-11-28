@@ -1,8 +1,23 @@
-// Preços (etapa 1: constantes do config.ts; etapa 2: configuráveis no painel). Sempre em centavos.
+// Preços, sempre em centavos. O padrão está no config.ts; o dono muda pelo painel (/admin/patrocinado → Preços), gravado
+// em settings.sponsored_prices e lido por precos.server.ts. As telas recebem a tabela do loader.
 import { DURACOES, PACOTES } from "./config";
 import type { Duracao, Pacote } from "./tipos";
 
-export const precoCentavos = (pacote: Pacote, duracao: Duracao) => PACOTES[pacote].centavos + DURACOES[duracao].extraCentavos;
+export interface TabelaPrecos {
+  pacotes: Record<Pacote, number>;
+  /** Acréscimo de cada tempo no ar (6 meses costuma ser 0 = incluído). */
+  duracoes: Record<Duracao, number>;
+}
+
+export const TABELA_PADRAO: TabelaPrecos = {
+  pacotes: { pequena: PACOTES.pequena.centavos, maior: PACOTES.maior.centavos },
+  duracoes: { "6m": DURACOES["6m"].extraCentavos, "12m": DURACOES["12m"].extraCentavos, perm: DURACOES.perm.extraCentavos },
+};
+
+export const precoCentavos = (pacote: Pacote, duracao: Duracao, t: TabelaPrecos = TABELA_PADRAO) => t.pacotes[pacote] + t.duracoes[duracao];
+
+/** Menor preço possível ("a partir de"). */
+export const aPartirDe = (t: TabelaPrecos = TABELA_PADRAO) => Math.min(...Object.values(t.pacotes)) + Math.min(...Object.values(t.duracoes));
 
 export const formatarReais = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
 

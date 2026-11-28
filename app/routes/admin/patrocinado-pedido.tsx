@@ -14,7 +14,8 @@ import { avisarCliente } from "~/patrocinado/avisos.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { cancelar, decidir, eventosDo, linkDoPedido, pedidoPorId, reabrir, type Acao } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, lerReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
-import { conciliar, retirar } from "~/patrocinado/publicar.server";
+import { anteciparFim, conciliar, retirar, varrer } from "~/patrocinado/publicar.server";
+import { carregarPrecos } from "~/patrocinado/precos.server";
 import { textoDaSituacao } from "~/patrocinado/textos";
 import { Copiar } from "~/patrocinado/ui";
 
@@ -31,7 +32,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const link = linkDoPedido(p.token);
   const urlMateria = post ? `/${post.section}/${post.slug}` : null;
   const msg = new URL(request.url).searchParams.get("ok");
-  return { p, eventos, link, urlMateria, postStatus: post?.status ?? null, texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg };
+  return { p, eventos, link, urlMateria, postStatus: post?.status ?? null, texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
 }
 
 const OK: Record<string, string> = {
@@ -41,6 +42,8 @@ const OK: Record<string, string> = {
   cancelar: "Pedido cancelado.",
   reabrir: "Pedido reaberto com novo prazo.",
   retirar: "Matéria tirada do ar e pedido encerrado.",
+  antecipar: "Fim antecipado: a matéria já saiu do site e do sitemap. A varredura (a cada 30 min, ou o botão abaixo) encerra o pedido e manda o e-mail ao cliente.",
+  varrer: "Varredura feita: prazos, pagamentos, agendadas e vencidas conferidos.",
 };
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -59,6 +62,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   } else if (intent === "cancelar") erro = await cancelar(id);
   else if (intent === "reabrir") erro = await reabrir(id);
   else if (intent === "retirar") await retirar(id, "manual");
+  else if (intent === "antecipar") erro = await anteciparFim(id);
+  else if (intent === "varrer") {
+    await varrer();
+    return volta("varrer");
+  }
   else if (intent === "conferir") {
     const res = await conciliar(id).catch((e) => `erro: ${(e as Error).message}`);
     return data({ erro: null, info: `Conferência: ${res}.` });
@@ -221,7 +229,7 @@ function Situacao({ d }: { d: D }) {
   const ocupado = nav.state !== "idle";
   const [aberto, setAberto] = useState<"aprovar" | "ajuste" | "recusar" | null>(null);
   const [valor, setValor] = useState("");
-  const tabela = p.package && p.duration ? precoCentavos(p.package, p.duration) : null;
+  const tabela = p.package && p.duration ? precoCentavos(p.package, p.duration, d.precos) : null;
   const bloqueio = p.checkResult.some((c) => c.level === "bloqueio");
   const frase: Record<string, string> = {
     aguardando_envio: `Esperando o cliente enviar (link vale até ${quandoBR(p.linkExpiresAt)}).`,
@@ -383,6 +391,10 @@ function Situacao({ d }: { d: D }) {
             <p className="text-body">
               Publicada em {quandoBR(p.publishAt ?? p.paidAt)} · {p.liveUntil ? `sai do ar em ${diaBR(p.liveUntil)}` : "permanente"}
             </p>
+            <Form method="post" onSubmit={(e) => !confirm("Antecipar o fim para agora? A matéria sai do ar como num vencimento normal e o cliente recebe o e-mail de encerramento.") && e.preventDefault()}>
+              <input type="hidden" name="intent" value="antecipar" />
+              <Button disabled={ocupado}>Antecipar o fim (vencer agora)</Button>
+            </Form>
             <Form method="post" onSubmit={(e) => !confirm("Tirar a matéria do ar agora? Não há reembolso automático.") && e.preventDefault()}>
               <input type="hidden" name="intent" value="retirar" />
               <Button tone="danger" disabled={ocupado}>
@@ -392,6 +404,13 @@ function Situacao({ d }: { d: D }) {
           </div>
         </Card>
       )}
+
+      <Form method="post">
+        <input type="hidden" name="intent" value="varrer" />
+        <Button disabled={ocupado} className="w-full">
+          Rodar a varredura agora
+        </Button>
+      </Form>
 
       <Card title={d.mail ? "Texto pronto (o e-mail já sai sozinho)" : "Texto pronto (e-mail automático desligado: copie e responda)"}>
         <Copiar valor={d.texto} multilinha rotulo="Copiar texto" />

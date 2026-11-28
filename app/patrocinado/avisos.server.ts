@@ -7,7 +7,8 @@ import { DURACOES, EDITORIAS, MARCA_FATURA, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACO
 import { query } from "./db";
 import { html, texto, type Email } from "./email-modelo";
 import { evento, linkDoPedido, pedidoPorId } from "./pedidos.server";
-import { diaBR, formatarReais, precoCentavos, quandoBR } from "./precos";
+import { aPartirDe, diaBR, formatarReais, precoCentavos, quandoBR } from "./precos";
+import { carregarPrecos } from "./precos.server";
 import type { Pedido } from "./tipos";
 
 async function urlDaMateria(p: Pedido) {
@@ -39,6 +40,7 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
   const saudacao = nome ? `Olá, ${nome}!` : "Olá!";
   const titulo = p.title ? `“${p.title}”` : "sua matéria";
   const nota = p.decisionNote?.trim();
+  const tabela = await carregarPrecos();
 
   switch (p.status) {
     case "aguardando_envio":
@@ -55,7 +57,7 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
         botao: { rotulo: "Montar minha matéria", url: link },
         detalhes: [
           ["Pedido", `#${p.id}`],
-          ["A partir de", formatarReais(PACOTES.pequena.centavos)],
+          ["A partir de", formatarReais(aPartirDe(tabela))],
           ["Link válido até", quandoBR(p.linkExpiresAt, true)],
         ],
         rodape: [`Este link é pessoal e vale por ${PRAZO_LINK_DIAS} dias. Não compartilhe.`],
@@ -71,7 +73,7 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
           "Se estiver tudo certo, você recebe o link de pagamento. Se precisarmos de algum ajuste, explicamos o que mudar e você corrige pelo mesmo link.",
         ],
         botao: { rotulo: "Acompanhar o pedido", url: link },
-        detalhes: detalhesDo(p, p.package && p.duration ? [["Valor", formatarReais(precoCentavos(p.package, p.duration))]] : []),
+        detalhes: detalhesDo(p, p.package && p.duration ? [["Valor", formatarReais(precoCentavos(p.package, p.duration, tabela))]] : []),
       };
     case "ajuste":
       return {

@@ -1,6 +1,6 @@
 // Textos prontos para o dono colar na resposta do e-mail (etapa 1; na etapa 2 viram e-mails automáticos).
 import { MARCA_FATURA, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, REDE, SITE_NOME } from "./config";
-import { diaBR, formatarReais, quandoBR } from "./precos";
+import { aPartirDe, diaBR, formatarReais, quandoBR } from "./precos";
 import type { Pedido } from "./tipos";
 
 const ola = (nome?: string | null) => (nome ? `Olá, ${nome.split(" ")[0]}!` : "Olá!");
@@ -12,9 +12,9 @@ const motivos = (codes: string[], lista = [...MOTIVOS_AJUSTE, ...MOTIVOS_RECUSA]
     .map((t) => t!.replace(/\.$/, ""))
     .join("; ");
 
-export function textoInicial(nome: string | null, link: string) {
+export function textoInicial(nome: string | null, link: string, aPartirDeCentavos = aPartirDe()) {
   return [
-    `${ola(nome)} Obrigado pelo contato. O ${SITE_NOME} publica conteúdo de parceiros como publicidade: a matéria sai marcada como "Publicidade" e os links como patrocinados, a partir de R$ 49,90.`,
+    `${ola(nome)} Obrigado pelo contato. O ${SITE_NOME} publica conteúdo de parceiros como publicidade: a matéria sai marcada como "Publicidade" e os links como patrocinados, a partir de ${formatarReais(aPartirDeCentavos)}.`,
     `Envie o texto, as imagens e os links por este link pessoal (vale ${PRAZO_LINK_DIAS} dias): ${link}. Lá estão os pacotes, o tempo no ar, as regras e as perguntas frequentes.`,
     "Você só paga depois que aprovarmos o texto, por Pix ou cartão. Se não aprovarmos, nada é cobrado.",
   ].join("\n\n");

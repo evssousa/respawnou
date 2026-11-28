@@ -1,13 +1,18 @@
 import { StaticPage, TextLink, type DocSection } from "~/components/StaticPage";
 import { seo } from "~/lib/seo";
 import { mailto, PLATFORMS, SITE } from "~/lib/site";
+import type { Route } from "./+types/advertise";
+import { aPartirDe, formatarReais } from "~/patrocinado/precos";
+import { carregarPrecos } from "~/patrocinado/precos.server";
+
+export const loader = async () => ({ aPartirDe: aPartirDe(await carregarPrecos()) });
 
 export const meta = () =>
   seo({ title: "Anuncie", description: `Formatos de publicidade e parcerias no ${SITE.name}, portal de games em português.`, path: "/anuncie" });
 
-const FORMATS = [
+const formats = (aPartir: number) => [
   { code: "FORMATO 01", title: "Display", text: "Banners nas páginas de notícias, listagens e home, em posições que não atrapalham a leitura." },
-  { code: "FORMATO 02", title: "Patrocinado", text: "Matéria enviada por você, revisada pela redação e marcada como publicidade, a partir de R$ 49,90." },
+  { code: "FORMATO 02", title: "Patrocinado", text: `Matéria enviada por você, revisada pela redação e marcada como publicidade, a partir de ${formatarReais(aPartir)}.` },
   { code: "FORMATO 03", title: "Módulo da home", text: "Patrocínio de um módulo, como o calendário de lançamentos ou o de promoções." },
   { code: "FORMATO 04", title: "Lançamento", text: "Pacote de divulgação para a semana de estreia de um jogo, com trailer e destaque." },
 ];
@@ -54,7 +59,7 @@ const sections: DocSection[] = [
   },
 ];
 
-export default function Advertise() {
+export default function Advertise({ loaderData }: Route.ComponentProps) {
   return (
     <StaticPage
       path="/anuncie"
@@ -70,7 +75,7 @@ export default function Advertise() {
       }
     >
       <ul className="grid gap-3 sm:grid-cols-2" aria-label="Formatos">
-        {FORMATS.map((f) => (
+        {formats(loaderData.aPartirDe).map((f) => (
           <li key={f.code} className="ch flex flex-col gap-3 bg-ink-2 p-5">
             <span className="font-mono text-[11px] font-bold text-muted">{f.code}</span>
             <span className="font-display text-[26px] uppercase leading-none text-paper">{f.title}</span>

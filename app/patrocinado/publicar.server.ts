@@ -136,6 +136,19 @@ export async function retirar(id: number, motivo: "vencido" | "estorno" | "manua
   if (motivo !== "manual") await avisarCliente(id);
 }
 
+/**
+ * Antecipa o fim da publicação para agora (teste do vencimento ou fim combinado). Não arquiva nada à mão: a matéria
+ * some na hora pela condição de "publicada" e a varredura fecha o pedido e avisa o cliente, como num vencimento normal.
+ */
+export async function anteciparFim(id: number): Promise<string | null> {
+  const p = await pedidoPorId(id);
+  if (!p || !p.postId || !["pago", "no_ar"].includes(p.status)) return "Só dá para antecipar o fim de um pedido pago ou no ar.";
+  await exec("UPDATE posts SET sponsored_until = UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE id = ? AND sponsor_order_id = ?", [p.postId, id]);
+  await exec("UPDATE sponsored_orders SET live_until = UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE id = ?", [id]);
+  await evento(id, "fim_antecipado");
+  return null;
+}
+
 /** Confere a order do pedido direto na API (volta do checkout, botão do painel e varredura: cobre aviso perdido). */
 export async function conciliar(id: number): Promise<string> {
   if (!mpConfigurado()) return "Mercado Pago não configurado.";
