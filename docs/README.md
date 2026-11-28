@@ -22,6 +22,7 @@ e o que vem a seguir.
 | [crescimento-rapido.md](crescimento-rapido.md) | Estratégia de crescimento rápido (seguidores, visitas, receita, rotina, equipe) e modelo para criar sites novos; vale para todos os sites |
 | [patrocinado-decisoes.md](patrocinado-decisoes.md) | Matérias patrocinadas: decisões do dono (2026-11-27), entrada do plano dos 4 sites (respawnou piloto) |
 | [patrocinado.md](patrocinado.md) | **Plano (2026-11-28), etapa 1 feita no código** das matérias patrocinadas: etapa 1 MVP para faturar (PT1–PT15: link do cliente, fila no /admin, Mercado Pago Checkout Pro, selo, vencimento), etapa 2 (e-mails, Gemini, prorrogação, pacote de 3, preços, Receita), etapa 3 (extras, mídia kit), como copiar para os outros sites, pendências do dono no Mercado Pago |
+| [patrocinado-v2.md](patrocinado-v2.md) | **Plano (2026-11-28):** patrocinado v2: pedido pelo próprio site em `/anuncie/pedir` (nome + e-mail → link pessoal, antispam sem chave externa), editoria **Vitrine** com pacote "Vitrine do jogo" (ficha, botão da loja, trailer), **extras pagos** com agenda (destaque principal e Log da home, card na lateral das matérias, botão de ação), migration 022, passos P2-1–P2-20 |
 | [anuncie-midia-kit.md](anuncie-midia-kit.md) | **Plano (2026-11-28):** `/anuncie` vira a página única (formatos, preços do painel, termos do patrocinado; `/conteudo-patrocinado` → 301) e o **Mídia kit** em `/midia-kit` (números reais das visitas, editorias, preços, regras, Rede Kest, PDF A4 pela impressão do navegador), passos AK1–AK14, módulo copiável `app/midia-kit/` |
 | [deploy-hostinger.md](deploy-hostinger.md) | Domínio, site Node.js, SSL, e-mail, variáveis (Hostinger Cloud Startup, de onde o site está saindo) |
 | [deploy-vps.md](deploy-vps.md) | **Onde o site roda hoje:** VPS com Coolify (app, banco, mídia, tarefas, rótulos do proxy, comandos) |
@@ -104,6 +105,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 7 | Vídeos, estabilidade na Hostinger (2026-11-24): roteiro em segundo plano com tentativas automáticas quando o Gemini está sobrecarregado, correção automática de roteiro reprovado, montagem em 2 passadas com imagens pelo filtro `movie` (~5 threads em vez de ~25), nova tentativa automática quando a conta fica sem processos (`pthread_create`), prévia da capa sem cache e com "Mover e alinhar", cartões liberados na hora | ✅ no ar; vigiar o limite de processos da conta |
 | 9 | **Matérias patrocinadas, etapa 1** (`patrocinado.md`, PT1–PT15; migration 018): link do cliente, painel `/admin/patrocinado`, Mercado Pago, selo, vencimento, termos | ✅ no ar e testado com pagamento real (2026-11-28); guia para copiar em `app/patrocinado/README.md` |
 | 9 | **Anuncie unificada + Mídia kit com PDF** (`anuncie-midia-kit.md`, AK1–AK14) | ⏳ planejado (2026-11-28); depende dos preços no painel (`settings.sponsored_prices`, em andamento) |
+| 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ⏳ planejado (2026-11-28); 11 perguntas com recomendação |
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
@@ -148,7 +150,15 @@ Em ordem (atualizado em 2026-11-22):
    copiando o `mail.server.ts` do animeprofile, Gemini, prorrogação, pacote de 3, preços no painel, Receita, rodapé Rede Kest),
    etapa 3 e cópia para animeprofile → vibecoin → criasite.
 
+8. **Patrocinado v2: PLANEJADO (2026-11-28)** em [patrocinado-v2.md](patrocinado-v2.md). Executar P2-1 a P2-20 na ordem
+   (migration 022 → preços/extras → Vitrine → link do cliente → home/lateral → `/anuncie/pedir` → painel → textos → teste
+   real com valor combinado R$ 1,00). Revoga "não existe página pública de envio" e "patrocinada não entra no destaque da home".
+
 ## Pendências suas
+
+- **Patrocinado v2 (2026-11-28, `patrocinado-v2.md`):** responder, se quiser, as 11 perguntas do fim do plano (nome
+  "Vitrine", preço da Vitrine R$ 59,90, preços dos extras, destaque principal pago com intervalo de 24 h, AdSense sem o
+  anúncio do meio na patrocinada, pedidos pelo site ligados no deploy). Sem resposta, a execução segue as recomendações.
 
 - **Anuncie + Mídia kit (2026-11-28, `anuncie-midia-kit.md`):** responder, se quiser, as 8 perguntas do fim do plano (cada
   uma tem recomendação). Depois da execução: preencher no `/admin/patrocinado` (card "Mídia kit") os seguidores do

@@ -22,3 +22,24 @@ export async function salvarManual(m: ManualKit) {
   await db().query("INSERT INTO settings (name, value) VALUES ('media_kit', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [JSON.stringify(m)]);
   cache = null;
 }
+
+// Liga/desliga do mídia kit (settings.media_kit_ativo). Desligado: o público é mandado para /anuncie e o card some
+// do /anuncie; o admin logado continua vendo a página (com aviso). Padrão: desligado.
+let ativoCache: { em: number; v: boolean } | null = null;
+
+export async function kitAtivo(): Promise<boolean> {
+  if (!hasDatabase()) return false;
+  if (ativoCache && Date.now() - ativoCache.em < 60_000) return ativoCache.v;
+  try {
+    const [r] = await query<{ value: unknown }>("SELECT value FROM settings WHERE name = 'media_kit_ativo'");
+    ativoCache = { em: Date.now(), v: json<boolean>(r?.value, false) === true };
+  } catch {
+    ativoCache = { em: Date.now(), v: false };
+  }
+  return ativoCache.v;
+}
+
+export async function definirKitAtivo(v: boolean) {
+  await db().query("INSERT INTO settings (name, value) VALUES ('media_kit_ativo', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [JSON.stringify(v)]);
+  ativoCache = null;
+}

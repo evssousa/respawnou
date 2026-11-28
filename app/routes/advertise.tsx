@@ -11,10 +11,11 @@ import { mailtoKit, mesAnoBR, todayInBrazil } from "~/midia-kit/regras";
 import { EDITORIAS, FRASE_FATURA, RESPOSTA_DIAS_UTEIS } from "~/patrocinado/config";
 import { aPartirDe, formatarReais } from "~/patrocinado/precos";
 import { carregarPrecos } from "~/patrocinado/precos.server";
+import { kitAtivo } from "~/midia-kit/manual.server";
 
 export const loader = async () => {
   const precos = await carregarPrecos();
-  return { precos, aPartir: aPartirDe(precos), hoje: todayInBrazil() };
+  return { precos, aPartir: aPartirDe(precos), hoje: todayInBrazil(), kit: await kitAtivo() };
 };
 
 export const meta = ({ loaderData }: Route.MetaArgs) =>
@@ -119,7 +120,7 @@ function Download() {
 }
 
 export default function Advertise({ loaderData }: Route.ComponentProps) {
-  const { precos, hoje } = loaderData;
+  const { precos, hoje, kit } = loaderData;
   return (
     <StaticPage
       path="/anuncie"
@@ -128,7 +129,7 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
       lead="Matéria patrocinada com preço fechado, parcerias com estúdios e lojas e as regras que valem para todo conteúdo pago. Tudo marcado como publicidade."
       toc={[
         { id: "patrocinado", title: "Matéria patrocinada" },
-        { id: "midia-kit", title: "Mídia kit" },
+        ...(kit ? [{ id: "midia-kit", title: "Mídia kit" }] : []),
         { id: "parcerias", title: "Parcerias" },
         { id: "banners", title: "Banners" },
       ]}
@@ -165,6 +166,7 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
+      {kit && (
       <section id="midia-kit" aria-labelledby="midia-kit-t">
         <span id="publico" />
         <div className="ch scan grid gap-5 border border-line bg-ink-2 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6">
@@ -191,6 +193,7 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </section>
+      )}
 
       <section id="parcerias" aria-labelledby="parcerias-t" className="flex flex-col gap-4">
         <Kicker>FORMATO 02 · SOB CONSULTA</Kicker>

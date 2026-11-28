@@ -14,7 +14,11 @@ divulgam algo seu. Em vez de publicar de graça, cobrar, para ajudar a pagar os 
 - Ligar ao mídia kit em "Anuncie" (piloto do mídia kit: `criasite/docs/midia-kit.md`, Partes G e H).
 
 ## Fluxo
-1. O pedido continua chegando **por e-mail**. Não existe página pública de envio.
+> **Revisto pelo dono em 2026-11-28** (`patrocinado-v2.md`, `decisoes.md`): o cliente também pode pedir o link pelo site
+> (`/anuncie/pedir`, só nome e e-mail; o conteúdo continua entrando só pelo link pessoal e a aprovação segue manual), e a
+> patrocinada pode aparecer no destaque da home como extra pago, por tempo curto e com o selo.
+
+1. O pedido continua chegando **por e-mail**. Não existe página pública de envio. *(revisto em 2026-11-28, ver acima)*
 2. O dono responde com um **texto pronto** (3 linhas) e um **link pessoal**, que expira (7 dias), fica fora do menu e do sitemap e tem `noindex`.
 3. No link, a pessoa escreve ou cola o texto, envia imagens e links, escolhe o pacote e o tempo no ar e lê as perguntas frequentes.
 4. **Pré-checagem com IA** (Gemini, como no robô): lista de recusa, tamanho, quantidade de links, texto copiado. O resultado vai para o dono, não para o cliente.

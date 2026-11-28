@@ -14,7 +14,7 @@ import { aPartirDe, formatarReais, lerReais, precoCentavos, TABELA_PADRAO, type 
 import { carregarPrecos, salvarPrecos } from "~/patrocinado/precos.server";
 import { modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
 import { limparCacheKit } from "~/midia-kit/dados.server";
-import { lerManual, salvarManual } from "~/midia-kit/manual.server";
+import { definirKitAtivo, kitAtivo, lerManual, salvarManual } from "~/midia-kit/manual.server";
 import { estadoManual, todayInBrazil, type ManualKit } from "~/midia-kit/regras";
 import { SITE } from "~/lib/site";
 import { textoInicial } from "~/patrocinado/textos";
@@ -45,6 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     padrao: TABELA_PADRAO,
     modelos: modelosDeResposta(SITE.url, aPartirDe(precos)),
     kit: await lerManual(),
+    kitAtivo: await kitAtivo(),
     hoje: todayInBrazil(),
     pedidos: pedidos.map((p) => ({
       id: p.id,
@@ -65,6 +66,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   await requireAdmin(request);
   const f = await request.formData();
+  if (f.get("intent") === "kit-ativo") {
+    const ligar = f.get("ligar") === "1";
+    await definirKitAtivo(ligar);
+    return { erro: null, criado: null, kitOk: ligar ? "Mídia kit ATIVADO: público e /anuncie já mostram." : "Mídia kit desativado: só você vê a página." };
+  }
   if (f.get("intent") === "midia-kit") {
     const hoje = todayInBrazil();
     const item = (k: string) => {
@@ -204,7 +210,7 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
 
       <Modelos modelos={d.modelos} />
 
-      <KitCard kit={d.kit} hoje={d.hoje} msg={actionData && "kitOk" in actionData ? actionData.kitOk : undefined} />
+      <KitCard kit={d.kit} ativo={d.kitAtivo} hoje={d.hoje} msg={actionData && "kitOk" in actionData ? actionData.kitOk : undefined} />
 
       <Precos precos={d.precos} padrao={d.padrao} msg={actionData && "precosOk" in actionData ? actionData.precosOk : undefined} />
 
@@ -338,13 +344,23 @@ function Modelos({ modelos }: { modelos: Modelo[] }) {
   );
 }
 
-function KitCard({ kit, hoje, msg }: { kit: ManualKit; hoje: string; msg?: string }) {
+function KitCard({ kit, ativo, hoje, msg }: { kit: ManualKit; ativo: boolean; hoje: string; msg?: string }) {
   const linhas: [keyof ManualKit, string][] = [
     ["instagram", "Seguidores no Instagram"],
     ["indexadas", "Páginas no Google (Search Console → Páginas → Indexadas)"],
   ];
   return (
-    <Card title="Mídia kit (números que você informa)">
+    <Card title="Mídia kit">
+      <Form method="post" className="mb-4 flex flex-wrap items-center gap-3">
+        <input type="hidden" name="intent" value="kit-ativo" />
+        <input type="hidden" name="ligar" value={ativo ? "0" : "1"} />
+        <Pill status={ativo ? "published" : "draft"} />
+        <span className="text-sm text-body">
+          {ativo ? "Ativo: aparece no /anuncie e qualquer pessoa abre /midia-kit." : "Desativado: o público é mandado para o /anuncie; só você vê a página."}
+        </span>
+        <Button tone={ativo ? "danger" : "primary"}>{ativo ? "Desativar" : "Ativar mídia kit"}</Button>
+      </Form>
+      <p className="mb-3 font-mono text-xs font-bold uppercase text-body">Números que você informa</p>
       {msg && (
         <div className="mb-3">
           <Notice>{msg}</Notice>

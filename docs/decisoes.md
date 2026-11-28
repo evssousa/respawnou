@@ -2,6 +2,22 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-28 — Patrocinado v2: pedido pelo site, Vitrine e extras pagos (`patrocinado-v2.md`)
+
+- **Dono (revisão de decisões antigas):** o cliente pode **começar o pedido pelo site** (revoga "não existe página
+  pública de envio", de `patrocinado-decisoes.md`), porque criar cada pedido à mão dava trabalho; o caminho por e-mail
+  continua. A patrocinada **pode aparecer no destaque da home** como extra pago (revoga "patrocinada não entra no destaque
+  da home"), porque o destaque dá credibilidade ao anunciante. Extras baratos, configuráveis no painel, na mesma cobrança
+  ou comprados depois, com período curto que vence sozinho.
+- **Plano (recomendações, valem até o dono dizer outra coisa):** `/anuncie/pedir` (nome + e-mail; abrir o link pessoal
+  confirma o e-mail; não aberto em 48 h = cancelado em silêncio); antispam sem chave externa (isca, carimbo assinado,
+  limites por IP/e-mail/dia, chave no painel; Turnstile só se precisar); aviso ao dono quando o cliente abre o link.
+  Editoria nova **Vitrine** (100% publicidade, por último no menu) com pacote "Vitrine do jogo" (ficha, botão da loja,
+  trailer). Extras agora: destaque principal (1 vaga, intervalo de 24 h entre dois), Log (3ª posição, 1 vaga), lateral
+  das matérias (até 4, sorteio, nunca em Reviews) e botão de ação; reserva na próxima vaga livre no pagamento; no máximo 2
+  patrocinadas na home e nada editorial some. Vídeo do YouTube incluído em todos os pacotes. Instagram e Reel como extras
+  só depois do IG0 e do 1º vídeo real. Matéria patrocinada sem o anúncio do meio do texto (mantém lateral e fim).
+
 ## 2026-11-28 — Anuncie e Conteúdo patrocinado numa página só; mídia kit agora (`anuncie-midia-kit.md`)
 
 - **Dono:** "Anuncie" e "Conteúdo patrocinado" são a mesma coisa; mídia kit **agora** (revoga a decisão de 2026-11-15
