@@ -7,7 +7,7 @@ import { Logo } from "~/components/Header";
 import { PLATFORMS, SECTIONS, SITE } from "~/lib/site";
 import { EDITORIAS, MARCA_FATURA, REDE, RESPOSTA_DIAS_UTEIS } from "~/patrocinado/config";
 import type { TabelaPrecos } from "~/patrocinado/precos";
-import { ARQUIVO, ASSUNTO, KIT, ROTA_KIT } from "../config";
+import { ARQUIVO, ASSUNTO, KIT, PARCERIAS_ATIVAS, ROTA_KIT } from "../config";
 import { ESTE_SITE, REDE_KEST } from "../rede";
 import { addDays, formatDateBR, mailtoKit, mesAnoBR, MIN_DIAS, numeroBR, type DadosKit } from "../regras";
 
@@ -211,6 +211,8 @@ export function MidiaKit({ dados, precos, pdf }: { dados: DadosKit; precos: Tabe
           <Cabeca n="04">Formatos e preços</Cabeca>
           <PacotesPatrocinado precos={precos} variante="kit" />
           <p className="text-[15px] text-body">Você só paga depois da aprovação. Pix ou cartão, pelo Mercado Pago. Se não aprovarmos, nada é cobrado.</p>
+          {PARCERIAS_ATIVAS && (
+            <>
           <h3 className="font-mono text-xs font-bold text-acc">&gt; PARCERIAS · SOB CONSULTA</h3>
           <ul className="flex flex-col gap-1.5 text-[15px] text-body">
             {KIT.parcerias.map((p) => (
@@ -219,6 +221,8 @@ export function MidiaKit({ dados, precos, pdf }: { dados: DadosKit; precos: Tabe
               </li>
             ))}
           </ul>
+            </>
+          )}
           <p className="text-xs text-muted">{KIT.bannerNota}</p>
         </section>
 

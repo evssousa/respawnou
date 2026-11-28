@@ -1,5 +1,7 @@
 // Mídia kit: textos do site [SITE]. Nenhuma frase pode prometer audiência: números só nos tiles (validarTextos).
 export const ROTA_KIT = "/midia-kit";
+/** Parcerias (semana de lançamento, módulo da home) desligadas até o dono definir o formato (2026-11-28; ver patrocinado-v2). */
+export const PARCERIAS_ATIVAS = false;
 export const ASSUNTO = "Publicidade";
 export const ARQUIVO = "Respawnou - Midia kit";
 
@@ -52,7 +54,7 @@ export const KIT = {
     "",
     "Marca ou produto:",
     "Site:",
-    "Formato (matéria pequena, matéria maior ou parceria):",
+    "Formato (matéria pequena ou matéria maior):",
     "Assunto da matéria:",
     "Quando gostaria de publicar:",
   ],

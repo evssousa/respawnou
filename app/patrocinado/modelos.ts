@@ -88,8 +88,6 @@ ${assinatura}`,
 
 Hoje o formato aberto para contratação direta é a matéria patrocinada (a partir de ${formatarReais(aPartirDe)}, com selo "Publicidade", links patrocinados e ${RESPOSTA_DIAS_UTEIS} dias úteis para a revisão). Formatos, regras e números estão em ${siteUrl}/anuncie.
 
-Para patrocínio de seção ou parcerias maiores, me conte o produto, o período e o objetivo que eu monto uma proposta.
-
 ${assinatura}`,
     },
   ];

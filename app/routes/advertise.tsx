@@ -6,7 +6,7 @@ import { PacotesPatrocinado } from "~/components/PacotesPatrocinado";
 import { StaticPage, TextLink, type DocSection } from "~/components/StaticPage";
 import { seo } from "~/lib/seo";
 import { SITE } from "~/lib/site";
-import { ASSUNTO, KIT } from "~/midia-kit/config";
+import { ASSUNTO, KIT, PARCERIAS_ATIVAS } from "~/midia-kit/config";
 import { mailtoKit, mesAnoBR, todayInBrazil } from "~/midia-kit/regras";
 import { EDITORIAS, FRASE_FATURA, RESPOSTA_DIAS_UTEIS } from "~/patrocinado/config";
 import { aPartirDe, formatarReais } from "~/patrocinado/precos";
@@ -21,7 +21,7 @@ export const loader = async () => {
 export const meta = ({ loaderData }: Route.MetaArgs) =>
   seo({
     title: "Anuncie: matéria patrocinada, preços e regras",
-    description: `Anuncie no ${SITE.name}: matéria patrocinada a partir de ${formatarReais(loaderData?.aPartir ?? 4990)}, parcerias com estúdios e lojas, regras do conteúdo pago e mídia kit em PDF.`,
+    description: `Anuncie no ${SITE.name}: matéria patrocinada a partir de ${formatarReais(loaderData?.aPartir ?? 4990)}, com preço fechado, regras do conteúdo pago e como contratar.`,
     path: "/anuncie",
   });
 
@@ -126,11 +126,11 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
       path="/anuncie"
       title="Anuncie no"
       accent={SITE.name}
-      lead="Matéria patrocinada com preço fechado, parcerias com estúdios e lojas e as regras que valem para todo conteúdo pago. Tudo marcado como publicidade."
+      lead={PARCERIAS_ATIVAS ? "Matéria patrocinada com preço fechado, parcerias com estúdios e lojas e as regras que valem para todo conteúdo pago. Tudo marcado como publicidade." : "Matéria patrocinada com preço fechado e as regras que valem para todo conteúdo pago. Tudo marcado como publicidade."}
       toc={[
         { id: "patrocinado", title: "Matéria patrocinada" },
         ...(kit ? [{ id: "midia-kit", title: "Mídia kit" }] : []),
-        { id: "parcerias", title: "Parcerias" },
+        ...(PARCERIAS_ATIVAS ? [{ id: "parcerias", title: "Parcerias" }] : []),
         { id: "banners", title: "Banners" },
       ]}
       sections={sections}
@@ -195,6 +195,7 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
       </section>
       )}
 
+      {PARCERIAS_ATIVAS && (
       <section id="parcerias" aria-labelledby="parcerias-t" className="flex flex-col gap-4">
         <Kicker>FORMATO 02 · SOB CONSULTA</Kicker>
         <h2 id="parcerias-t" className="font-display text-3xl uppercase leading-[0.95] text-paper sm:text-4xl">
@@ -214,6 +215,7 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
           <TextLink to={mailtoKit(SITE.email, "Parceria", KIT.corpoEmail)}>Propor uma parceria por e-mail</TextLink>
         </p>
       </section>
+      )}
 
       <aside id="banners" className="ch border border-dashed border-line-soft p-5">
         <p className="font-mono text-[11px] font-bold text-muted">BANNERS · GOOGLE ADSENSE</p>

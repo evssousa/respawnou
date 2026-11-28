@@ -1,5 +1,8 @@
 # Matérias patrocinadas v2: autoatendimento, Vitrine de jogos e extras pagos
 
+> **2026-11-28 (dono):** o bloco "FORMATO 02 · SOB CONSULTA · Parcerias" foi **desligado** no `/anuncie` e no mídia kit
+> (`PARCERIAS_ATIVAS = false` em `app/midia-kit/config.ts`) até definir como fica junto com os extras deste plano. Decidir na execução.
+
 Plano de 2026-11-28, escrito pelo `planejador` a partir dos pedidos do dono do mesmo dia. Executor: Sonnet, na ordem dos
 passos **P2-1 a P2-20**. Continua o [patrocinado.md](patrocinado.md) (etapas 1 e 2 no ar, com pagamento real) e substitui
 a "Etapa 3 / PT24" de lá. Piloto no Respawnou; tudo no módulo copiável `app/patrocinado/` para animeprofile → vibecoin → criasite.
