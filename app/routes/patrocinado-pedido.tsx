@@ -1,7 +1,7 @@
 // Link pessoal do cliente de matéria patrocinada (docs/patrocinado.md, PT5). Fora do menu e do sitemap, noindex,
 // Disallow no robots.txt, sem contagem de visitas, sem GA e sem anúncios.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { data, Form, Link, useFetcher, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useFetcher, useNavigation } from "react-router";
 import type { Route } from "./+types/patrocinado-pedido";
 import { BodyBlock } from "~/components/BodyBlock";
 import { SectionTitle } from "~/components/ui";
@@ -14,7 +14,8 @@ import { DURACOES, EDITORIAS, SECAO_DESTINO, FRASE_FATURA, MAX_ENVIO_BYTES, MOTI
 import { adicionarImagem, pedidoPorToken, removerImagem, salvarEnvio } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
 import { carregarPrecos } from "~/patrocinado/precos.server";
-import { conciliar } from "~/patrocinado/publicar.server";
+import { conciliar, conciliarProrrogacoes } from "~/patrocinado/publicar.server";
+import { iniciarProrrogacao, podeProrrogar } from "~/patrocinado/prorrogacao.server";
 import { avisarCliente, avisarDono } from "~/patrocinado/avisos.server";
 import type { Duracao, ImagemPedido, LinkPedido, Pacote, Status } from "~/patrocinado/tipos";
 
@@ -38,6 +39,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Volta do Mercado Pago (o link de retorno chega com parâmetros): confere a order na hora para já mostrar "confirmado".
   if (p.status === "aguardando_pagamento" && new URL(request.url).search.length > 1) {
     await conciliar(p.id).catch((e) => console.error("[patrocinado] volta do checkout:", e));
+    p = (await pedidoPorToken(params.token)) ?? p;
+  }
+  // Volta do checkout de uma prorrogação.
+  if ((p.status === "no_ar" || p.status === "encerrado") && new URL(request.url).search.length > 1) {
+    await conciliarProrrogacoes(p.id);
     p = (await pedidoPorToken(params.token)) ?? p;
   }
   let urlMateria: string | null = null;
@@ -71,6 +77,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       closedAt: p.closedAt,
       urlMateria,
       precos: await carregarPrecos(),
+      podeProrrogar: await podeProrrogar(p),
     },
     { headers: NOINDEX },
   );
@@ -84,6 +91,19 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_ENVIO_BYTES)
     return data({ erros: ["O envio passou de 20 MB. Diminua as imagens e tente de novo."] }, { status: 413, headers: NOINDEX });
   const p = await carregar(params.token);
+
+  // Prorrogação (matéria no ar perto de vencer, ou vencida há pouco): cria a cobrança e manda para o checkout.
+  if (request.headers.get("Content-Type")?.includes("application/x-www-form-urlencoded")) {
+    const f0 = await request.clone().formData();
+    if (f0.get("intent") === "prorrogar") {
+      const opcao = String(f0.get("opcao")) as Duracao;
+      if (!(opcao in DURACOES)) return data({ erros: ["Opção de prorrogação inválida."] }, { status: 400, headers: NOINDEX });
+      const r = await iniciarProrrogacao(p, opcao, await carregarPrecos());
+      if ("erro" in r) return data({ erros: [r.erro] }, { status: 400, headers: NOINDEX });
+      return redirect(r.url);
+    }
+  }
+
   if (!["aguardando_envio", "ajuste"].includes(p.status) || Date.parse(p.linkExpiresAt) < Date.now())
     return data({ erros: ["Este pedido não aceita mais envios. Recarregue a página."] }, { status: 400, headers: NOINDEX });
 
@@ -292,10 +312,16 @@ function Situacao({ d }: { d: D }) {
             </p>
           )}
           <p>{d.liveUntil ? `Fica no ar até ${diaBR(d.liveUntil)}.` : "Permanente."}</p>
+          {d.podeProrrogar && <Prorrogar d={d} />}
         </Faixa>
       );
     case "encerrado":
-      return <Faixa tom="warn" titulo="ENCERRADO">Esta publicação terminou em {diaBR(d.closedAt)}.</Faixa>;
+      return (
+        <Faixa tom="warn" titulo="ENCERRADO">
+          <p>Esta publicação terminou em {diaBR(d.closedAt)}.</p>
+          {d.podeProrrogar && <Prorrogar d={d} />}
+        </Faixa>
+      );
     case "recusado":
       return (
         <Faixa tom="warn" titulo="NÃO APROVADO">
@@ -315,6 +341,43 @@ function Situacao({ d }: { d: D }) {
     default:
       return <Faixa tom="warn" titulo="CANCELADO">Este pedido foi cancelado.</Faixa>;
   }
+}
+
+/** Opções de prorrogação (cada uma leva ao checkout do Mercado Pago). */
+function Prorrogar({ d }: { d: D }) {
+  const nav = useNavigation();
+  const ocupado = nav.state !== "idle";
+  const opcoes: [Duracao, string][] = [
+    ["6m", "+6 MESES"],
+    ["12m", "+12 MESES"],
+    ["perm", "PERMANENTE"],
+  ];
+  return (
+    <div className="mt-2 flex flex-col gap-3 border-t border-line pt-4">
+      <p className="font-mono text-xs font-bold text-acc">&gt; {d.status === "encerrado" ? "VOLTAR AO AR" : "PRORROGAR"}</p>
+      <p className="text-sm text-body">
+        {d.status === "encerrado"
+          ? "A matéria volta ao ar no mesmo endereço assim que o pagamento for confirmado."
+          : "O tempo novo é somado ao prazo atual. Pix ou cartão, pelo Mercado Pago."}
+      </p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {opcoes.map(([k, rotulo]) => (
+          <Form key={k} method="post">
+            <input type="hidden" name="intent" value="prorrogar" />
+            <input type="hidden" name="opcao" value={k} />
+            <button
+              disabled={ocupado}
+              className="chs flex min-h-16 w-full flex-col items-start justify-center gap-1 border border-line-soft bg-ink px-4 py-2 text-left hover:border-acc disabled:opacity-60"
+            >
+              <span className="font-mono text-[11px] font-bold text-paper">{rotulo}</span>
+              <span className="font-display text-2xl leading-none text-paper">{formatarReais(d.precos.prorrogacao[k])}</span>
+            </button>
+          </Form>
+        ))}
+      </div>
+      <p className="text-xs text-muted">{FRASE_FATURA}</p>
+    </div>
+  );
 }
 
 function Opcao({ name, value, checked, onChange, children }: { name: string; value: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {

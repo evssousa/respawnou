@@ -7,11 +7,14 @@ export interface TabelaPrecos {
   pacotes: Record<Pacote, number>;
   /** Acréscimo de cada tempo no ar (6 meses costuma ser 0 = incluído). */
   duracoes: Record<Duracao, number>;
+  /** Prorrogação de matéria no ar: +6 meses, +12 meses ou tornar permanente. */
+  prorrogacao: Record<Duracao, number>;
 }
 
 export const TABELA_PADRAO: TabelaPrecos = {
   pacotes: { pequena: PACOTES.pequena.centavos, maior: PACOTES.maior.centavos },
   duracoes: { "6m": DURACOES["6m"].extraCentavos, "12m": DURACOES["12m"].extraCentavos, perm: DURACOES.perm.extraCentavos },
+  prorrogacao: { "6m": 1990, "12m": 3490, perm: 3990 },
 };
 
 export const precoCentavos = (pacote: Pacote, duracao: Duracao, t: TabelaPrecos = TABELA_PADRAO) => t.pacotes[pacote] + t.duracoes[duracao];

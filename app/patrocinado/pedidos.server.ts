@@ -113,8 +113,8 @@ export async function contagens(): Promise<Record<Status, number>> {
 /** Recebido no mês corrente (horário de Brasília): bruto e líquido, em centavos. */
 export async function recebidoNoMes(): Promise<{ bruto: number; liquido: number }> {
   const [r] = await query<{ bruto: number | null; tarifa: number | null }>(
-    `SELECT SUM(paid_cents) AS bruto, SUM(COALESCE(fee_cents, 0)) AS tarifa FROM sponsored_orders
-      WHERE paid_at IS NOT NULL AND DATE_FORMAT(CONVERT_TZ(paid_at, '+00:00', '-03:00'), '%Y-%m') = DATE_FORMAT(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '-03:00'), '%Y-%m')`,
+    `SELECT SUM(paid_cents) AS bruto, 0 AS tarifa FROM sponsored_payments
+      WHERE status = 'pago' AND DATE_FORMAT(CONVERT_TZ(paid_at, '+00:00', '-03:00'), '%Y-%m') = DATE_FORMAT(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '-03:00'), '%Y-%m')`,
   );
   const bruto = Number(r?.bruto ?? 0);
   return { bruto, liquido: bruto - Number(r?.tarifa ?? 0) };

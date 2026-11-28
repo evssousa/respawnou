@@ -73,8 +73,9 @@ export async function action({ request }: Route.ActionArgs) {
     const t: TabelaPrecos = {
       pacotes: { pequena: ler("p_pequena", 100) ?? -1, maior: ler("p_maior", 100) ?? -1 },
       duracoes: { "6m": ler("d_6m", 0) ?? -1, "12m": ler("d_12m", 0) ?? -1, perm: ler("d_perm", 0) ?? -1 },
+      prorrogacao: { "6m": ler("r_6m", 100) ?? -1, "12m": ler("r_12m", 100) ?? -1, perm: ler("r_perm", 100) ?? -1 },
     };
-    if ([...Object.values(t.pacotes), ...Object.values(t.duracoes)].some((x) => x < 0))
+    if ([...Object.values(t.pacotes), ...Object.values(t.duracoes), ...Object.values(t.prorrogacao)].some((x) => x < 0))
       return data({ erro: "Preço inválido: use o formato 49,90 (pacotes a partir de 1,00; tempo no ar pode ser 0).", criado: null }, { status: 400 });
     await salvarPrecos(t);
     return { erro: null, criado: null, precosOk: "Preços salvos. Valem para os próximos pedidos aprovados (os já aprovados mantêm o valor)." };
@@ -238,6 +239,9 @@ function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaP
     ["d_6m", `Acréscimo: ${DURACOES["6m"].nome}`, precos.duracoes["6m"], padrao.duracoes["6m"]],
     ["d_12m", `Acréscimo: ${DURACOES["12m"].nome}`, precos.duracoes["12m"], padrao.duracoes["12m"]],
     ["d_perm", `Acréscimo: ${DURACOES.perm.nome}`, precos.duracoes.perm, padrao.duracoes.perm],
+    ["r_6m", "Prorrogar +6 meses", precos.prorrogacao["6m"], padrao.prorrogacao["6m"]],
+    ["r_12m", "Prorrogar +12 meses", precos.prorrogacao["12m"], padrao.prorrogacao["12m"]],
+    ["r_perm", "Prorrogar: tornar permanente", precos.prorrogacao.perm, padrao.prorrogacao.perm],
   ];
   return (
     <Card title="Preços">
@@ -247,7 +251,8 @@ function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaP
             .slice(0, 2)
             .map(([, n, v]) => `${n.split(" (")[0]}: ${formatarReais(v)}`)
             .join(" · ")}{" "}
-          · 12 meses + {formatarReais(precos.duracoes["12m"])} · permanente + {formatarReais(precos.duracoes.perm)}
+          · 12 meses + {formatarReais(precos.duracoes["12m"])} · permanente + {formatarReais(precos.duracoes.perm)} · prorrogar a partir de{" "}
+          {formatarReais(Math.min(...Object.values(precos.prorrogacao)))}
         </span>
         <Button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
           {aberto ? "Fechar" : "Mudar preços"}
@@ -259,20 +264,20 @@ function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaP
         </div>
       )}
       {aberto && (
-        <Form method="post" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Form method="post" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <input type="hidden" name="intent" value="precos" />
           {campos.map(([k, nome, v, pd]) => (
             <Field key={k} label={nome} hint={`padrão ${formatarReais(pd)}`}>
               <input name={k} defaultValue={reais(v)} inputMode="decimal" required className={inputCls} />
             </Field>
           ))}
-          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-5">
+          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
             <Button tone="primary">Salvar preços</Button>
             <Button name="intent" value="precos_padrao" formNoValidate>
               Voltar ao padrão
             </Button>
           </div>
-          <p className="text-xs text-muted sm:col-span-2 lg:col-span-5">
+          <p className="text-xs text-muted sm:col-span-2 lg:col-span-4">
             Valem na hora para o link do cliente, os termos, os e-mails e as próximas aprovações. Pedido já aprovado mantém o valor aprovado.
           </p>
         </Form>

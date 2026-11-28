@@ -22,6 +22,7 @@ e o que vem a seguir.
 | [crescimento-rapido.md](crescimento-rapido.md) | Estratégia de crescimento rápido (seguidores, visitas, receita, rotina, equipe) e modelo para criar sites novos; vale para todos os sites |
 | [patrocinado-decisoes.md](patrocinado-decisoes.md) | Matérias patrocinadas: decisões do dono (2026-11-27), entrada do plano dos 4 sites (respawnou piloto) |
 | [patrocinado.md](patrocinado.md) | **Plano (2026-11-28), etapa 1 feita no código** das matérias patrocinadas: etapa 1 MVP para faturar (PT1–PT15: link do cliente, fila no /admin, Mercado Pago Checkout Pro, selo, vencimento), etapa 2 (e-mails, Gemini, prorrogação, pacote de 3, preços, Receita), etapa 3 (extras, mídia kit), como copiar para os outros sites, pendências do dono no Mercado Pago |
+| [anuncie-midia-kit.md](anuncie-midia-kit.md) | **Plano (2026-11-28):** `/anuncie` vira a página única (formatos, preços do painel, termos do patrocinado; `/conteudo-patrocinado` → 301) e o **Mídia kit** em `/midia-kit` (números reais das visitas, editorias, preços, regras, Rede Kest, PDF A4 pela impressão do navegador), passos AK1–AK14, módulo copiável `app/midia-kit/` |
 | [deploy-hostinger.md](deploy-hostinger.md) | Domínio, site Node.js, SSL, e-mail, variáveis (Hostinger Cloud Startup, de onde o site está saindo) |
 | [deploy-vps.md](deploy-vps.md) | **Onde o site roda hoje:** VPS com Coolify (app, banco, mídia, tarefas, rótulos do proxy, comandos) |
 | [migracao-vps.md](migracao-vps.md) | Migração para a VPS (Coolify), 2026-11-26: específico do site, ensaio, virada, volta e andamento |
@@ -102,6 +103,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 7 | **Vídeos: tela dividida** (vídeo enviado em cima, imagem da matéria embaixo, legenda no meio; DV1–DV11, `video-tela-dividida.md`) | ✅ código pronto e testado localmente (2026-11-26, DV1–DV10); falta o 1º vídeo real em tela dividida na VPS |
 | 7 | Vídeos, estabilidade na Hostinger (2026-11-24): roteiro em segundo plano com tentativas automáticas quando o Gemini está sobrecarregado, correção automática de roteiro reprovado, montagem em 2 passadas com imagens pelo filtro `movie` (~5 threads em vez de ~25), nova tentativa automática quando a conta fica sem processos (`pthread_create`), prévia da capa sem cache e com "Mover e alinhar", cartões liberados na hora | ✅ no ar; vigiar o limite de processos da conta |
 | 9 | **Matérias patrocinadas, etapa 1** (`patrocinado.md`, PT1–PT15; migration 018): link do cliente, painel `/admin/patrocinado`, Mercado Pago, selo, vencimento, termos | ✅ no ar e testado com pagamento real (2026-11-28); guia para copiar em `app/patrocinado/README.md` |
+| 9 | **Anuncie unificada + Mídia kit com PDF** (`anuncie-midia-kit.md`, AK1–AK14) | ⏳ planejado (2026-11-28); depende dos preços no painel (`settings.sponsored_prices`, em andamento) |
 
 ## Próximos passos
 
@@ -128,10 +130,10 @@ Em ordem (atualizado em 2026-11-22):
 3. Pedir o AdSense quando: ≥ 35 a 40 matérias (em 2026-11-19 eram cerca de 55 no sitemap: ~40 notícias, 7 guias, 3 artigos, 3 promoções; o critério de quantidade já está cumprido, falta variedade de peças escritas por você e a idade do site), ≥ 15 a 20 páginas indexadas no Search Console, site com 2 a 3 semanas de vida (domínio de 10/11) e algumas peças de outro tipo (consenso de reviews, artigos ou listas escritas por você pelo painel). Previsão: entre 24/11 e 1/12. Checklist em `adsense.md`.
 4. Ao ser aprovado: excluir `/arcade/*` dos anúncios automáticos no painel do AdSense (`arcade.md`) e abrir o console do navegador para checar avisos de hidratação (`adsense.md`).
 5. Painel de visitas no ar (2026-11-19); busca por relevância, capa do Arquivo especial e grade de módulos ajustada (2026-11-20). Depois de 2 semanas de dados, trocar o critério de "mais lidas" da home/laterais para visitas dos últimos 7 dias (`visit_pages`). Depois: Arcade com novos jogos (ideias em `arcade.md`), ranking com apelido (precisa de banco) e capturas novas do painel no README.
-6. **Mídia kit** dentro de "Anuncie" (`app/routes/advertise.tsx`): público e números reais, formatos e pacotes (incluir o
-   Arcade e parcerias com estúdios/lançamentos), regras de conteúdo patrocinado, versão para baixar/imprimir e contato.
-   Outra fonte de renda, vale para todos os sites. **Decisão (2026-11-15): só depois do AdSense ligado no respawnou.** Falta planejar (`planejador`, tem parte visual); o piloto é o criasite.
-   Cuidado: não misturar com as regras do AdSense (`adsense.md`).
+6. **Anuncie unificada + Mídia kit: PLANEJADO (2026-11-28)** em [anuncie-midia-kit.md](anuncie-midia-kit.md). A decisão
+   "só depois do AdSense" foi revogada pelo dono em 2026-11-28; o piloto passou a ser o respawnou. Executar AK1–AK14 depois
+   que os preços no painel (`settings.sponsored_prices`) estiverem no código (AK1 é bloqueante). Cuidado: não misturar com
+   as regras do AdSense (`adsense.md`).
 
 7. **Matérias patrocinadas: ETAPA 1 FEITA NO CÓDIGO (2026-11-28), URGENTE (faturar já).** Plano em [patrocinado.md](patrocinado.md).
    No ar: painel `/admin/patrocinado` (criar link + texto pronto, fila, aprovar/ajuste/recusar), link do cliente
@@ -146,6 +148,9 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
+- **Anuncie + Mídia kit (2026-11-28, `anuncie-midia-kit.md`):** responder, se quiser, as 8 perguntas do fim do plano (cada
+  uma tem recomendação). Depois da execução: preencher no `/admin/patrocinado` (card "Mídia kit") os seguidores do
+  Instagram e as páginas indexadas do Search Console, com a data, e repetir todo mês.
 - **Patrocinado: 1º pagamento real feito e matéria publicada (2026-11-28).** Se a matéria do teste não deve ficar no ar,
   clicar em "Tirar do ar agora" no pedido. Trocar a foto de perfil do Mercado Pago por uma logo e o nome do negócio para
   "Rede Kest Mídia Digital". Começar a responder os e-mails de quem pede publicação com "+ Novo pedido".

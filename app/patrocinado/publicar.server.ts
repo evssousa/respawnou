@@ -5,10 +5,12 @@ import { apagarPasta, publicarImagem, urlAdmin } from "./arquivos.server";
 import { DURACOES } from "./config";
 import { formatarReais } from "./precos";
 import { exec, query } from "./db";
-import { consultarOrder, idDaReferencia, mpConfigurado, type Order } from "./mercadopago.server";
+import { cancelarOrder, consultarOrder, mpConfigurado, type Order } from "./mercadopago.server";
+import { lerReferencia } from "./referencia";
+import { aplicarProrrogacao, cancelarPendente, marcarAvisado, paraAvisarVencimento, pendentesParaConferir, registrarInicial } from "./prorrogacao.server";
 import { sendMail } from "~/lib/mail.server";
 import { absoluteUrl } from "~/lib/site";
-import { avisarCliente } from "./avisos.server";
+import { avisarCliente, avisarProrrogacao, avisarVencimento } from "./avisos.server";
 import { evento, pedidoPorId, sqlData } from "./pedidos.server";
 import type { Pedido } from "./tipos";
 
@@ -32,8 +34,9 @@ export async function processarOrder(orderId: string): Promise<string> {
 const paga = (o: Order) => o.status === "processed" && ["accredited", "partially_refunded"].includes(o.status_detail ?? "accredited");
 
 async function aplicarOrder(o: Order): Promise<string> {
-  const id = idDaReferencia(o.external_reference);
-  if (id == null) return "não é deste site"; // outro site da mesma conta: ignora
+  const ref = lerReferencia(o.external_reference);
+  if (ref == null) return "não é deste site"; // outro site da mesma conta: ignora
+  const id = ref.pedido;
   const p = await pedidoPorId(id);
   if (!p) {
     await evento(null, "erro", { onde: "pagamento", msg: "pedido não encontrado", ref: o.external_reference, orderId: o.id });
@@ -42,6 +45,14 @@ async function aplicarOrder(o: Order): Promise<string> {
   const valor = centavos(o.total_paid_amount ?? o.total_amount);
   const metodo = o.transactions?.payments?.[0]?.payment_method?.type ?? o.transactions?.payments?.[0]?.payment_method?.id;
   await evento(id, "mp_aviso", { orderId: o.id, status: o.status, detalhe: o.status_detail, valor, metodo });
+  if (ref.pagamento != null) {
+    // Prorrogação: só o pagamento aprovado importa (estorno de prorrogação fica no histórico para o dono resolver).
+    if (!paga(o)) return `prorrogação: ${o.status}/${o.status_detail ?? ""}`;
+    if (o.currency && o.currency !== "BRL") return erro(id, "moeda diferente de BRL");
+    const r = await aplicarProrrogacao(p, ref.pagamento, o.id, valor);
+    if (r === "prorrogado") await avisarProrrogacao(id);
+    return r;
+  }
   await exec("UPDATE sponsored_orders SET mp_status = ? WHERE id = ?", [`${o.status}/${o.status_detail ?? ""}`.slice(0, 30), id]);
 
   const estorno = o.status === "refunded" || (o.transactions?.chargebacks?.length ?? 0) > 0;
@@ -90,6 +101,7 @@ export async function marcarPago(p: Pedido, o: Order, valor: number): Promise<st
   });
   if (!claim.affected) return "já processado";
   await evento(p.id, "pago", { orderId: o.id, valor });
+  await registrarInicial(p, o.id, valor);
 
   if (!p.postId) {
     await evento(p.id, "erro", { onde: "publicar", msg: "pedido pago sem rascunho: publicar à mão" });
@@ -157,6 +169,16 @@ export async function conciliar(id: number): Promise<string> {
   return processarOrder(p.mpPreferenceId);
 }
 
+/** Volta do checkout de uma prorrogação: confere as cobranças em aberto do pedido. */
+export async function conciliarProrrogacoes(id: number): Promise<void> {
+  if (!mpConfigurado()) return;
+  const rows = await query<{ mp_order_id: string }>(
+    "SELECT mp_order_id FROM sponsored_payments WHERE order_id = ? AND kind = 'prorrogacao' AND status = 'pendente' AND mp_order_id IS NOT NULL",
+    [id],
+  );
+  for (const r of rows) await processarOrder(r.mp_order_id).catch((e) => console.error("[patrocinado] prorrogação:", e));
+}
+
 let rodando = false;
 
 /** Varredura: prazos, conciliação, agendadas que entraram no ar, vencidas e limpeza. */
@@ -190,6 +212,21 @@ export async function varrer() {
           await avisarCliente(o.id);
         }
       }
+    }
+
+    // 3b. Prorrogações em aberto: confere na API e encerra as cobranças vencidas.
+    for (const x of await pendentesParaConferir()) {
+      const res = await processarOrder(x.mpOrderId).catch((e) => String(e?.message ?? e));
+      if (x.vencida && res !== "prorrogado") {
+        await cancelarOrder(x.mpOrderId);
+        await cancelarPendente(x.id);
+      }
+    }
+
+    // 3c. Vence em até 15 dias: e-mail oferecendo prorrogar (uma vez por período).
+    for (const id of await paraAvisarVencimento()) {
+      const r = await marcarAvisado(id);
+      if (r.affected) await avisarVencimento(id);
     }
 
     // 4. Agendadas que chegaram na hora.

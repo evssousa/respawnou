@@ -57,6 +57,7 @@ export default [
     route("patrocinado", "routes/admin/patrocinado.tsx"),
     route("patrocinado/:id", "routes/admin/patrocinado-pedido.tsx"),
     route("patrocinado/arquivo/:id/:file", "routes/admin/patrocinado-arquivo.ts"),
+    route("receita", "routes/admin/receita.tsx"),
     route("upload", "routes/admin/upload.ts"),
     route("fila", "routes/admin/queue.tsx"),
     route("fontes", "routes/admin/feeds.tsx"),

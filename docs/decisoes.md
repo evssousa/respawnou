@@ -2,6 +2,18 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-28 — Anuncie e Conteúdo patrocinado numa página só; mídia kit agora (`anuncie-midia-kit.md`)
+
+- **Dono:** "Anuncie" e "Conteúdo patrocinado" são a mesma coisa; mídia kit **agora** (revoga a decisão de 2026-11-15
+  "só depois do AdSense"); preços das duas páginas vêm do painel (`settings.sponsored_prices`), não do código.
+- **Plano (recomendações, valem até o dono dizer outra coisa):** fica `/anuncie` e `/conteudo-patrocinado` vira 301 sem
+  `#` (os `id` dos termos são mantidos, então `#pagamento` etc. continuam funcionando); `ROTA_TERMOS = /anuncie#como-funciona`.
+  Mídia kit em `/midia-kit`, `noindex, follow` e fora do sitemap (repete o `/anuncie` e os números mudam). PDF pela
+  impressão do navegador (CSS de impressão + `window.print()`), sem Chromium na VPS nem serviço pago. Números de visita
+  automáticos com período real (até 30 dias fechados; a coleta começou em 19/11), seguidores do Instagram e páginas no
+  Google manuais no painel (somem depois de 90 dias). Sem venda de banner direto (os banners são do AdSense). O kit
+  segue as regras do patrocinado (preço público, cliente envia o texto, sem relatório), não as do plano antigo do criasite.
+
 ## 2026-11-28 — Nome do negócio no Mercado Pago: "Rede Kest Mídia Digital"
 
 O checkout mostra a foto e o nome do cadastro da conta (não dá para mudar pela API). Decisão do dono: nome do negócio

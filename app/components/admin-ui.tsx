@@ -12,6 +12,7 @@ const NAV = [
   { to: "/admin/videos", label: "Vídeos" },
   { to: "/admin/materias", label: "Matérias" },
   { to: "/admin/patrocinado", label: "Patrocinado" },
+  { to: "/admin/receita", label: "Receita" },
   { to: "/admin/fila", label: "Fila" },
   { to: "/admin/fontes", label: "Fontes" },
   { to: "/admin/robo", label: "Robô" },

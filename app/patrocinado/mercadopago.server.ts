@@ -5,7 +5,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { absoluteUrl } from "~/lib/site";
 import { DURACOES, MARCA_FATURA, PACOTES, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO, SITE_NOME } from "./config";
-import { idDaReferencia, referencia } from "./referencia";
+import { idDaReferencia, referencia, referenciaProrrogacao } from "./referencia";
 import type { Pedido } from "./tipos";
 
 const API = "https://api.mercadopago.com";
@@ -35,29 +35,35 @@ async function mp<T>(path: string, init: RequestInit = {}): Promise<{ ok: true; 
 }
 
 /** Cria a order do Checkout Pro. Guardamos o id da order em mp_preference_id e o checkout_url em mp_init_point. */
-export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoint: string; expira: Date } | { erro: string }> {
+interface NovaOrder {
+  ref: string;
+  titulo: string;
+  descricao: string;
+  centavos: number;
+  email: string;
+  volta: string;
+}
+
+async function criarOrder(o: NovaOrder): Promise<{ id: string; initPoint: string; expira: Date } | { erro: string }> {
   if (!mpConfigurado()) return { erro: "Mercado Pago não configurado (falta a variável MERCADO_PAGO_ACCESS_TOKEN no Coolify)." };
-  if (!p.priceCents || !p.package || !p.duration) return { erro: "Pedido sem valor ou pacote." };
   const expira = new Date(Date.now() + PRAZO_PAGAMENTO_DIAS * 86400_000);
-  const link = absoluteUrl(`${ROTA_PEDIDO}/${p.token}`);
-  const ref = referencia(p.id);
-  const valor = reais(p.priceCents);
+  const valor = reais(o.centavos);
   const r = await mp<{ id: string; checkout_url?: string }>("/v1/orders", {
     method: "POST",
-    headers: { "X-Idempotency-Key": `${ref}-${Date.now()}` },
+    headers: { "X-Idempotency-Key": `${o.ref}-${Date.now()}` },
     body: JSON.stringify({
       type: "online",
       processing_mode: "manual",
       total_amount: valor,
-      external_reference: ref,
+      external_reference: o.ref,
       expiration_time: `P${PRAZO_PAGAMENTO_DIAS}D`,
       description: `Publicidade ${SITE_NOME}`,
-      payer: { email: p.contactEmail },
+      payer: { email: o.email },
       items: [
         {
-          external_code: ref,
-          title: `${SITE_NOME} · ${PACOTES[p.package].nome} patrocinada (${DURACOES[p.duration].nome} no ar)`,
-          description: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`.slice(0, 250),
+          external_code: o.ref,
+          title: o.titulo,
+          description: o.descricao.slice(0, 250),
           // Logo do site no resumo do checkout (a foto e o nome do topo vêm do cadastro da conta no Mercado Pago).
           picture_url: absoluteUrl("/logo-512.png"),
           category_id: "services",
@@ -67,7 +73,7 @@ export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoi
       ],
       config: {
         statement_descriptor: MARCA_FATURA,
-        online: { success_url: link, failure_url: link, pending_url: link, auto_return: "approved" },
+        online: { success_url: o.volta, failure_url: o.volta, pending_url: o.volta, auto_return: "approved" },
         payment_method: { max_installments: 1 },
       },
     }),
@@ -75,6 +81,31 @@ export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoi
   if (!r.ok) return { erro: r.erro };
   if (!r.data.checkout_url) return { erro: "O Mercado Pago não devolveu o link de pagamento (checkout_url)." };
   return { id: r.data.id, initPoint: r.data.checkout_url, expira };
+}
+
+/** Cobrança inicial do pedido aprovado. Guardamos o id da order em mp_preference_id e o checkout_url em mp_init_point. */
+export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoint: string; expira: Date } | { erro: string }> {
+  if (!p.priceCents || !p.package || !p.duration) return { erro: "Pedido sem valor ou pacote." };
+  return criarOrder({
+    ref: referencia(p.id),
+    titulo: `${SITE_NOME} · ${PACOTES[p.package].nome} patrocinada (${DURACOES[p.duration].nome} no ar)`,
+    descricao: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`,
+    centavos: p.priceCents,
+    email: p.contactEmail,
+    volta: absoluteUrl(`${ROTA_PEDIDO}/${p.token}`),
+  });
+}
+
+/** Cobrança de prorrogação (pagamento já criado em sponsored_payments). */
+export async function criarCobrancaProrrogacao(p: Pedido, pagamento: number, opcao: "6m" | "12m" | "perm", centavos: number) {
+  return criarOrder({
+    ref: referenciaProrrogacao(p.id, pagamento),
+    titulo: `${SITE_NOME} · Prorrogação da matéria patrocinada (${opcao === "perm" ? "permanente" : `+${DURACOES[opcao].nome}`})`,
+    descricao: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`,
+    centavos,
+    email: p.contactEmail,
+    volta: absoluteUrl(`${ROTA_PEDIDO}/${p.token}`),
+  });
 }
 
 export interface Order {

@@ -13,6 +13,7 @@ export function normalizar(v: Partial<TabelaPrecos> | null | undefined): TabelaP
   const t: TabelaPrecos = structuredClone(TABELA_PADRAO);
   for (const k of Object.keys(t.pacotes) as (keyof TabelaPrecos["pacotes"])[]) if (ok(v?.pacotes?.[k], 100)) t.pacotes[k] = v!.pacotes![k];
   for (const k of Object.keys(t.duracoes) as (keyof TabelaPrecos["duracoes"])[]) if (ok(v?.duracoes?.[k], 0)) t.duracoes[k] = v!.duracoes![k];
+  for (const k of Object.keys(t.prorrogacao) as (keyof TabelaPrecos["prorrogacao"])[]) if (ok(v?.prorrogacao?.[k], 100)) t.prorrogacao[k] = v!.prorrogacao![k];
   return t;
 }
 

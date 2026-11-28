@@ -4,7 +4,7 @@
 import { mailConfigured, sendMail } from "~/lib/mail.server";
 import { absoluteUrl } from "~/lib/site";
 import { DURACOES, EDITORIAS, MARCA_FATURA, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, PRAZO_LINK_DIAS, REDE, RESPOSTA_DIAS_UTEIS, SITE_NOME } from "./config";
-import { query } from "./db";
+import { iso, query } from "./db";
 import { html, texto, type Email } from "./email-modelo";
 import { evento, linkDoPedido, pedidoPorId } from "./pedidos.server";
 import { aPartirDe, diaBR, formatarReais, precoCentavos, quandoBR } from "./precos";
@@ -185,6 +185,87 @@ export async function avisarCliente(id: number): Promise<void> {
     await evento(id, "email", { status: p.status, enviado: ok });
   } catch (err) {
     console.error("[patrocinado] e-mail:", err);
+  }
+}
+
+async function enviarAoCliente(p: Pedido, e: Email, tipo: string) {
+  if (!mailConfigured()) {
+    await evento(p.id, "email", { tipo, enviado: false, motivo: "SMTP não configurado" });
+    return;
+  }
+  const ok = await sendMail({ to: p.contactEmail, subject: e.assunto, text: texto(e), html: html(e) });
+  await evento(p.id, "email", { tipo, enviado: ok });
+}
+
+/** "Sua matéria sai do ar em 15 dias": oferece a prorrogação pelo link. */
+export async function avisarVencimento(id: number): Promise<void> {
+  try {
+    const p = await pedidoPorId(id);
+    if (!p?.liveUntil) return;
+    const t = await carregarPrecos();
+    const url = await urlDaMateria(p);
+    await enviarAoCliente(
+      p,
+      {
+        assunto: `Sua matéria sai do ar em ${diaBR(p.liveUntil)} (pedido #${p.id})`,
+        resumo: "Quer manter no ar? Dá para prorrogar pelo mesmo link.",
+        titulo: "Sua matéria está perto de sair do ar",
+        saudacao: primeiroNome(p) ? `Olá, ${primeiroNome(p)}!` : "Olá!",
+        paragrafos: [
+          `${p.title ? `“${p.title}”` : "Sua matéria"} fica no ar até **${diaBR(p.liveUntil)}**. Depois disso ela sai do ${SITE_NOME} e do Google.`,
+          "Se quiser mantê-la no ar, é só prorrogar pelo mesmo link, com Pix ou cartão. O endereço da matéria continua o mesmo.",
+        ],
+        lista: [
+          `+6 meses: ${formatarReais(t.prorrogacao["6m"])}`,
+          `+12 meses: ${formatarReais(t.prorrogacao["12m"])}`,
+          `Tornar permanente: ${formatarReais(t.prorrogacao.perm)}`,
+        ],
+        botao: { rotulo: "Prorrogar a matéria", url: linkDoPedido(p.token) },
+        detalhes: detalhesDo(p, [["No ar até", diaBR(p.liveUntil)], ...(url ? ([["Endereço", url]] as [string, string][]) : [])]),
+        rodape: ["Se não quiser prorrogar, não precisa fazer nada."],
+      },
+      "vence_em_breve",
+    );
+  } catch (err) {
+    console.error("[patrocinado] e-mail de vencimento:", err);
+  }
+}
+
+/** Prorrogação paga: confirma o novo prazo (vale como recibo). */
+export async function avisarProrrogacao(id: number): Promise<void> {
+  try {
+    const p = await pedidoPorId(id);
+    if (!p) return;
+    const [pg] = await query<{ paid_cents: number; paid_at: string; opcao: string }>(
+      "SELECT paid_cents, paid_at, opcao FROM sponsored_payments WHERE order_id = ? AND kind = 'prorrogacao' AND status = 'pago' ORDER BY paid_at DESC LIMIT 1",
+      [id],
+    );
+    const url = await urlDaMateria(p);
+    await enviarAoCliente(
+      p,
+      {
+        assunto: `Prorrogação confirmada (pedido #${p.id})`,
+        resumo: p.liveUntil ? `Sua matéria fica no ar até ${diaBR(p.liveUntil)}.` : "Sua matéria agora é permanente.",
+        titulo: "Prorrogação confirmada",
+        saudacao: primeiroNome(p) ? `Olá, ${primeiroNome(p)}!` : "Olá!",
+        paragrafos: [
+          `Recebemos o pagamento da prorrogação. ${p.title ? `“${p.title}”` : "Sua matéria"} ${p.liveUntil ? `fica no ar até **${diaBR(p.liveUntil)}**` : "agora fica no ar **sem prazo para sair**"}, no mesmo endereço.`,
+        ],
+        botao: url ? { rotulo: "Ver a matéria", url } : { rotulo: "Acompanhar o pedido", url: linkDoPedido(p.token) },
+        detalhes: [
+          ["Pedido", `#${p.id}`],
+          ...(p.title ? ([["Matéria", p.title]] as [string, string][]) : []),
+          ["Prorrogação", pg?.opcao === "perm" ? "Tornar permanente" : `+${DURACOES[(pg?.opcao ?? "6m") as "6m"].nome}`],
+          ["Valor pago", formatarReais(Number(pg?.paid_cents ?? 0))],
+          ["Pago em", quandoBR(iso(pg?.paid_at), true)],
+          ["No ar até", p.liveUntil ? diaBR(p.liveUntil) : "Permanente"],
+        ],
+        rodape: ["Este e-mail serve como recibo simples, sem valor fiscal.", fatura],
+      },
+      "prorrogado",
+    );
+  } catch (err) {
+    console.error("[patrocinado] e-mail de prorrogação:", err);
   }
 }
 
