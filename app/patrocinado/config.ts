@@ -34,8 +34,8 @@ export const PACOTES: Record<
   Pacote,
   { nome: string; centavos: number; minPalavras: number; maxPalavras: number; minImagens: number; maxImagens: number; maxLinks: number }
 > = {
-  pequena: { nome: "Matéria pequena", centavos: 4990, minPalavras: 150, maxPalavras: 400, minImagens: 1, maxImagens: 2, maxLinks: 1 },
-  maior: { nome: "Matéria maior", centavos: 8990, minPalavras: 300, maxPalavras: 1000, minImagens: 1, maxImagens: 6, maxLinks: 3 },
+  pequena: { nome: "Matéria pequena", centavos: 4990, minPalavras: 150, maxPalavras: 600, minImagens: 1, maxImagens: 2, maxLinks: 1 },
+  maior: { nome: "Matéria maior", centavos: 8990, minPalavras: 300, maxPalavras: 3000, minImagens: 1, maxImagens: 6, maxLinks: 3 },
 };
 
 export const DURACOES: Record<Duracao, { nome: string; extraCentavos: number; meses: number | null }> = {

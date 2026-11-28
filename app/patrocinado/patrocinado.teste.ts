@@ -10,8 +10,8 @@ const base = { pacote: "pequena" as const, titulo: "Um título bom o bastante", 
 const bloqueios = (c: Parameters<typeof checar>[0]) => checar(c).filter((x) => x.level === "bloqueio").map((x) => x.code);
 
 assert.equal(contarPalavras("olá, mundo! é-um teste"), 4);
-assert.deepEqual(bloqueios({ ...base, texto: palavras(400) }), []);
-assert.deepEqual(bloqueios({ ...base, texto: palavras(401) }), ["palavras"]);
+assert.deepEqual(bloqueios({ ...base, texto: palavras(600) }), []);
+assert.deepEqual(bloqueios({ ...base, texto: palavras(601) }), ["palavras"]);
 assert.ok(bloqueios({ ...base, texto: palavras(200), links: [{ url: "https://a.com", label: "a" }, { url: "https://b.com", label: "b" }] }).includes("links"));
 assert.ok(bloqueios({ ...base, texto: `${palavras(200)} cassino` }).includes("lista"));
 assert.ok(bloqueios({ ...base, texto: palavras(200), links: [{ url: "http://a.com", label: "a" }] }).includes("https"));

@@ -87,6 +87,8 @@ Valores sempre em **centavos** no código e no banco (`4990`, `8990`, `1990`, `3
 
 ---
 
+> **Limites de palavras (dono, 2026-11-28):** pequena 150 a **600**, maior 300 a **3.000** (eram 400 e 1.000).
+
 # ETAPA 1 — MVP para faturar (alvo: 1 a 2 dias de código)
 
 > **PT14 feito (2026-11-28):** pagamento real de R$ 1 por Pix, matéria publicada; guia de instalação em `app/patrocinado/README.md`.
