@@ -681,6 +681,13 @@ Patrocinado), `docs/arquitetura.md` (variáveis `MERCADO_PAGO_*`), `docs/README.
 
 # ETAPA 2 — automático (e-mails, IA, prorrogação, pacote de 3, preços, Receita)
 
+### PT15b. Migrar de Preferences para a API de Orders (prioridade da etapa 2)
+O Mercado Pago marcou a API de Preferences como legada: ela continua funcionando, mas recursos novos só saem na API de
+Orders, e o painel avisa que ela "será descontinuada" (2026-11-28, sem data oficial). A etapa 1 usa Preferences para faturar
+já (mesmo token de acesso). Migrar `mercadopago.server.ts` para `POST /v1/orders` (Checkout Pro devolve `checkout_url`),
+conferência por `GET /v1/orders/{id}` e aviso do tipo `order` no `api.patrocinado-mp.ts`, mantendo o prefixo `rsp-<id>` em
+`external_reference`, o `statement_descriptor` e a regra de sempre consultar na API. Ler a documentação oficial antes.
+
 ### PT16. E-mail de saída (`app/lib/mail.server.ts`)
 Copiar `animeprofile/app/server/mail.server.ts`, acrescentando o parâmetro `to` (hoje ele só manda para a caixa do site)
 e `html` opcional (texto simples basta). `npm i nodemailer` + `@types/nodemailer`. Variáveis (Coolify, só execução):
