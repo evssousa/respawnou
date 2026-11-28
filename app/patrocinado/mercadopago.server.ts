@@ -56,7 +56,10 @@ export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoi
       items: [
         {
           external_code: ref,
-          title: `Publicidade ${SITE_NOME}: ${PACOTES[p.package].nome} (${DURACOES[p.duration].nome})`,
+          title: `${SITE_NOME} · ${PACOTES[p.package].nome} patrocinada (${DURACOES[p.duration].nome} no ar)`,
+          description: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`.slice(0, 250),
+          // Logo do site no resumo do checkout (a foto e o nome do topo vêm do cadastro da conta no Mercado Pago).
+          picture_url: absoluteUrl("/logo-512.png"),
           category_id: "services",
           quantity: 1,
           unit_price: valor,
