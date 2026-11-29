@@ -24,6 +24,7 @@ e o que vem a seguir.
 | [patrocinado.md](patrocinado.md) | **Plano (2026-11-28), etapa 1 feita no código** das matérias patrocinadas: etapa 1 MVP para faturar (PT1–PT15: link do cliente, fila no /admin, Mercado Pago Checkout Pro, selo, vencimento), etapa 2 (e-mails, Gemini, prorrogação, pacote de 3, preços, Receita), etapa 3 (extras, mídia kit), como copiar para os outros sites, pendências do dono no Mercado Pago |
 | [patrocinado-v2.md](patrocinado-v2.md) | **Plano (2026-11-28):** patrocinado v2: pedido pelo próprio site em `/anuncie/pedir` (nome + e-mail → link pessoal, antispam sem chave externa), editoria **Vitrine** com pacote "Vitrine do jogo" (ficha, botão da loja, trailer), **extras pagos** com agenda (destaque principal e Log da home, card na lateral das matérias, botão de ação), migration 022, passos P2-1–P2-20 |
 | [anuncie-midia-kit.md](anuncie-midia-kit.md) | **Plano (2026-11-28):** `/anuncie` vira a página única (formatos, preços do painel, termos do patrocinado; `/conteudo-patrocinado` → 301) e o **Mídia kit** em `/midia-kit` (números reais das visitas, editorias, preços, regras, Rede Kest, PDF A4 pela impressão do navegador), passos AK1–AK14, módulo copiável `app/midia-kit/` |
+| [editor-visual.md](editor-visual.md) | **Plano (2026-11-29):** editor visual (WYSIWYG) do corpo das matérias no `/admin` com TipTap v3 (lazy, só no painel), mesmo formato `Block[]` no banco (sem migration), imagens/vídeo/links/"Leia também" visíveis e editáveis, modo texto de reserva; fase 1 ED0–ED12 (painel), fase 2 EDC1–EDC6 (link do cliente do patrocinado, depois do v2); módulo copiável `app/editor/` |
 | [deploy-hostinger.md](deploy-hostinger.md) | Domínio, site Node.js, SSL, e-mail, variáveis (Hostinger Cloud Startup, de onde o site está saindo) |
 | [deploy-vps.md](deploy-vps.md) | **Onde o site roda hoje:** VPS com Coolify (app, banco, mídia, tarefas, rótulos do proxy, comandos) |
 | [migracao-vps.md](migracao-vps.md) | Migração para a VPS (Coolify), 2026-11-26: específico do site, ensaio, virada, volta e andamento |
@@ -107,6 +108,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Anuncie unificada + Mídia kit com PDF** (`anuncie-midia-kit.md`, AK1–AK14) | ⏳ planejado (2026-11-28); depende dos preços no painel (`settings.sponsored_prices`, em andamento) |
 | 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ⏳ planejado (2026-11-28); 11 perguntas com recomendação |
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
+| 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ⏳ planejado (2026-11-29); executar depois do patrocinado v2; 8 perguntas com recomendação |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
@@ -154,7 +156,18 @@ Em ordem (atualizado em 2026-11-22):
    (migration 022 → preços/extras → Vitrine → link do cliente → home/lateral → `/anuncie/pedir` → painel → textos → teste
    real com valor combinado R$ 1,00). Revoga "não existe página pública de envio" e "patrocinada não entra no destaque da home".
 
+9. **Editor visual do corpo: PLANEJADO (2026-11-29)** em [editor-visual.md](editor-visual.md). Executar **depois** do
+   patrocinado v2 (não em paralelo): ED0–ED12 na ordem (TipTap v3 → regexes compartilhadas → conversor + testes → ida e
+   volta em todas as matérias reais na VPS, meta 0 diferenças → esquema → tela no `post-edit.tsx` → imagens → vídeo →
+   links/busca/"Leia também" → colar → modo texto → peso e entrega). Se sobrar tempo antes das 15h, só ED1–ED4 (sem tela).
+   Fase 2 (link do cliente, EDC1–EDC6) só depois do v2 testado. ED6–ED7 rendem mais em `/model opus`.
+
 ## Pendências suas
+
+- **Editor visual (2026-11-29, `editor-visual.md`):** responder, se quiser, as 8 perguntas do fim do plano (modo texto
+  de reserva, recalcular "min de leitura", links no texto do cliente na fase 2, crédito/alt só como aviso, imagens
+  coladas de sites ignoradas, apagar do texto não apaga o arquivo, rascunho local depois, executar depois do v2). Sem
+  resposta, segue as recomendações. Depois da execução: testar colando um texto do Google Docs e do Word.
 
 - **Patrocinado v2 (2026-11-28, `patrocinado-v2.md`):** responder, se quiser, as 11 perguntas do fim do plano (nome
   "Vitrine", preço da Vitrine R$ 59,90, preços dos extras, destaque principal pago com intervalo de 24 h, AdSense sem o

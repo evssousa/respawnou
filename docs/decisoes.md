@@ -2,6 +2,19 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-29 — Editor visual do corpo das matérias com TipTap v3 (`editor-visual.md`)
+
+- **Dono:** o corpo em Markdown no painel dificulta a manutenção (não dá para ver formatação e imagens, nem apagar ou
+  mover clicando).
+- **Plano (recomendações, valem até o dono dizer outra coisa):** **TipTap v3 (ProseMirror, MIT)** em vez de Lexical,
+  BlockNote, Editor.js ou editor próprio, porque o esquema rígido descarta ao colar tudo que o `Block` não guarda e as
+  exclusões de marca proíbem o que o site não mostra (negrito em link, negrito + itálico, formatação em intertítulo);
+  carregado só no painel (lazy, nunca no SSR nem para o leitor). **Formato no banco não muda** (`Block[]`, sem
+  migration, `BodyBlock` igual); conversão em TS puro com teste de ida e volta em todas as matérias reais antes de ligar.
+  Modo texto mantido como reserva. Imagens coladas de sites são ignoradas (só arquivos sobem); apagar imagem do texto não
+  apaga o arquivo. Execução **depois** do patrocinado v2; reuso no link do cliente (fase 2) só depois do v2 testado,
+  guardando o mesmo texto com `[imagem:id]`.
+
 ## 2026-11-28 — Patrocinado v2: pedido pelo site, Vitrine e extras pagos (`patrocinado-v2.md`)
 
 - **Dono (revisão de decisões antigas):** o cliente pode **começar o pedido pelo site** (revoga "não existe página
