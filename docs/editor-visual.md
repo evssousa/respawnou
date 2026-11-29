@@ -1,5 +1,15 @@
 # Editor visual (WYSIWYG) do corpo das matérias
 
+> **Fase 1 FEITA (2026-11-29, antes do v2, a pedido do dono).** TipTap 3.35.1 (versões exatas), módulo `app/editor/`
+> (`Corpo.tsx` = campo com VISUAL | TEXTO, carrega `EditorVisual.tsx` com lazy; `converter.ts`, `blocos.ts`, `extensoes.ts`,
+> `nos.tsx`, `colar.ts`, `upload.ts`, `icones.tsx`, `editor.css`), rota `/admin/busca-materias`, `post-edit.tsx` manda
+> `bodyJson` (validado com `validarBlocos`) e recalcula o tempo de leitura. Chunk do editor 133,8 KB gzip (só ele tem o
+> ProseMirror); home e matéria sem mudança. Testes: `npm run test:editor` (puros + **TipTap real em jsdom**, colar e
+> mover); as 97 matérias reais passam pelo editor sem diferença. Diferenças do plano: os componentes Barra/PainelLink/
+> BarraStatus ficaram dentro de `EditorVisual.tsx` e Esqueleto/Limite dentro de `Corpo.tsx`; tab normal na barra + setas
+> (sem tabindex itinerante completo); avisos da barra de status não são clicáveis; 4 fixtures (a patrocinada de teste não
+> existe mais no banco). Falta: conferir na tela com o dono (375 e 1440 px) e colar do Docs/Word de verdade.
+
 Status: ⏳ planejado em 2026-11-29 (planejador Opus). Executor: Sonnet. Fase 1 (painel) = ED0–ED12. Fase 2 (link do
 cliente do patrocinado) = EDC1–EDC6, **só depois do patrocinado v2 no ar**.
 
@@ -634,5 +644,8 @@ O ganho para o cliente é grande (ver as imagens e links no lugar), mas o fluxo 
    `/model opus` só para ED6–ED7 (a parte visual) e Sonnet no resto.
 
 ## Resultado do ED4
+
+2026-11-29: `total: 97 · iguais: 97 · diferentes: 0` (conversor puro) e as mesmas 97 pelo TipTap real em jsdom (`editor-dom.teste.ts`).
+
 
 (preencher na execução: total, iguais, diferentes, casos aceitos)

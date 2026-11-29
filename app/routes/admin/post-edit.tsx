@@ -1,10 +1,13 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/post-edit";
 import { criarJobDoFormato } from "~/video/fila.server";
 import { adminMeta, Button, Card, Field, inputCls, Notice, PageTitle, Pill, when } from "~/components/admin-ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
-import { blocksToText, textToBlocks } from "~/lib/admin/body-text";
+import { textToBlocks } from "~/lib/admin/body-text";
+import { validarBlocos } from "~/editor/blocos";
+import { Corpo } from "~/editor/Corpo";
+import { palavrasDosBlocos } from "~/editor/converter";
 import { deletePost, getPost, setPostStatus, toggleFeatured, updateDraftAddress, updatePost } from "~/lib/admin/data.server";
 import { publish, rodarFilaSocial } from "~/lib/robot/robot.server";
 import { enfileirar } from "~/social/server/fila.server";
@@ -17,7 +20,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const post = await getPost(Number(params.id));
   if (!post) throw data("Matéria não encontrada", { status: 404 });
   const msg = new URL(request.url).searchParams.get("ok");
-  return { post, bodyText: blocksToText(post.body), msg };
+  return { post, msg };
 }
 
 const MESSAGES: Record<string, string> = {
@@ -80,7 +83,18 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   // Salvar
   const title = String(form.get("title") ?? "").trim();
-  const body = textToBlocks(String(form.get("body") ?? ""));
+  // Editor visual manda o corpo pronto em bodyJson (validado aqui); o campo antigo "body" (texto) segue aceito.
+  let body = textToBlocks(String(form.get("body") ?? ""));
+  if (form.get("bodyJson") != null) {
+    let v: ReturnType<typeof validarBlocos> = null;
+    try {
+      v = validarBlocos(JSON.parse(String(form.get("bodyJson"))));
+    } catch {
+      v = null;
+    }
+    if (!v) return data({ errors: ["Corpo inválido; recarregue a página."] }, { status: 400 });
+    body = v;
+  }
   const errors: string[] = [];
   if (title.length < 10) errors.push("Título curto demais.");
   if (!body.length) errors.push("O corpo está vazio.");
@@ -97,6 +111,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     imageAlt: String(form.get("imageAlt") ?? "").trim(),
     imageCredit: String(form.get("imageCredit") ?? "").trim(),
     body,
+    readMinutes: Math.max(2, Math.round(palavrasDosBlocos(body) / 200)),
   });
   if (form.get("section")) await updateDraftAddress(id, String(form.get("section")), title);
   return back("salvo");
@@ -108,26 +123,15 @@ function Counter({ value, min, max }: { value: string; min: number; max: number 
 }
 
 export default function AdminPostEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { post, bodyText, msg } = loaderData;
+  const { post, msg } = loaderData;
   const busy = useNavigation().state !== "idle";
   const [title, setTitle] = useState(post.title);
   const [metaDesc, setMetaDesc] = useState(post.meta_description ?? "");
   const [cover, setCover] = useState(post.image_url ?? "");
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [enviando, setEnviando] = useState(0);
   const url = `/${post.section}/${post.slug}`;
   // Nunca publicada: editoria e endereço ainda podem mudar.
   const neverPublished = !post.published_at;
-
-  /** Coloca o texto da imagem enviada onde está o cursor do corpo (numa linha própria). */
-  function insertInBody(snippet: string) {
-    const el = bodyRef.current;
-    if (!el) return;
-    const at = el.selectionStart ?? el.value.length;
-    const before = el.value.slice(0, at).replace(/\s*$/, "");
-    const after = el.value.slice(at).replace(/^\s*/, "");
-    el.value = `${before}${before ? "\n\n" : ""}${snippet}\n\n${after}`;
-    el.focus();
-  }
 
   return (
     <>
@@ -224,25 +228,10 @@ export default function AdminPostEdit({ loaderData, actionData }: Route.Componen
           <Field label="Texto alternativo da capa">
             <input name="imageAlt" defaultValue={post.image_alt ?? ""} className={inputCls} />
           </Field>
-          <Field
-            label="Corpo"
-            hint={
-              <>
-                Parágrafos separados por linha em branco · <code>## Intertítulo</code> · <code>### Subtítulo</code> · <code>- item</code> ·{" "}
-                <code>&gt; citação</code> · <code>[texto](url)</code> · <code>![alt](imagem "crédito")</code> · <code>@video(ID) título</code> ·{" "}
-                <UploadButton
-                  label="Enviar imagem para o corpo (entra onde está o cursor)"
-                  name={title}
-                  onDone={(img) => insertInBody(`![Descreva a imagem](${img.src} "Imagem: ") =${img.width}x${img.height}`)}
-                />
-              </>
-            }
-          >
-            <textarea ref={bodyRef} name="body" defaultValue={bodyText} rows={28} className={`${inputCls} font-mono text-sm leading-relaxed`} />
-          </Field>
+          <Corpo key={post.updated_at ?? ""} inicial={post.body} nomeUpload={title} aoEnviando={setEnviando} />
           <div className="flex flex-wrap gap-2">
-            <Button tone="primary" name="intent" value="salvar" disabled={busy}>
-              {busy ? "Salvando..." : "Salvar alterações"}
+            <Button tone="primary" name="intent" value="salvar" disabled={busy || enviando > 0}>
+              {enviando > 0 ? "Aguarde o envio da imagem" : busy ? "Salvando..." : "Salvar alterações"}
             </Button>
             <Link to="/admin/materias" className="inline-flex min-h-10 items-center px-4 font-mono text-xs font-bold uppercase text-muted hover:text-paper">
               Voltar

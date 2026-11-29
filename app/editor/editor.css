@@ -1,0 +1,73 @@
+/* Editor visual do corpo: a folha usa o .article-body do site; aqui só o que é do editor (carregado com o chunk lazy). */
+.ev-folha {
+  outline: none;
+  caret-color: var(--color-acc);
+}
+.ev-folha > * + * {
+  margin-top: 1.25em;
+}
+/* "Leia também": o rótulo é desenho, não texto editável */
+.ev-folha p.read-also::before {
+  content: "> LEIA TAMBÉM";
+  display: block;
+  margin-bottom: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-acc);
+  letter-spacing: 0.04em;
+}
+/* placeholder */
+.ev-folha .is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-muted);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+/* links que o site não mostra (nem / nem https://) */
+.ev-folha a:not([href^="/"]):not([href^="https://"]) {
+  text-decoration-style: dashed;
+  text-decoration-color: var(--color-warn);
+}
+/* imagem, vídeo e bloco desconhecido */
+.ev-no {
+  position: relative;
+  cursor: pointer;
+}
+.ev-no:hover {
+  outline: 1px dashed var(--color-line-soft);
+  outline-offset: 4px;
+}
+.ev-no.ev-sel,
+.ev-folha .ProseMirror-selectednode {
+  outline: 2px solid var(--color-acc);
+  outline-offset: 4px;
+}
+.ev-alca {
+  position: absolute;
+  top: 0;
+  left: -1.75rem;
+  width: 24px;
+  height: 24px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  color: var(--color-muted);
+  cursor: grab;
+}
+@media (min-width: 1024px) {
+  .ev-no:hover .ev-alca {
+    display: flex;
+  }
+}
+.ev-folha .ProseMirror-gapcursor:after {
+  border-top-color: var(--color-acc);
+}
+.ev-barra::-webkit-scrollbar {
+  height: 4px;
+}
+.ev-barra {
+  scrollbar-width: thin;
+}

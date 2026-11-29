@@ -1,14 +1,11 @@
 // Corpo das matérias e textos do site: renderiza os blocos (p, h2, h3, ul, quote, img, video) e links [texto](url).
 import { type ReactNode } from "react";
 import { Link } from "react-router";
+import { ESTILO, LEIA_TAMBEM, LINK } from "~/lib/rich-text";
 import type { Block } from "~/lib/types";
-
-const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 
 /** Texto com links no formato [texto](url): interno vira <Link>, externo abre em outra aba.
  *  sponsored: matéria patrocinada, todo link externo leva rel="sponsored" (regra do Google). */
-const ESTILO = /\*\*([^*\n]+?)\*\*|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])/g;
-
 /** **negrito** e *itálico* dentro de um trecho sem links. */
 function estilo(text: string, key: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -45,7 +42,7 @@ function RichText({ text, sponsored }: { text: string; sponsored?: boolean }) {
 export function BodyBlock({ block, sponsored }: { block: Block; sponsored?: boolean }) {
   switch (block.type) {
     case "p": {
-      const also = block.text.match(/^Leia também:\s*(.+)$/);
+      const also = block.text.match(LEIA_TAMBEM);
       if (also)
         return (
           <p className="read-also">

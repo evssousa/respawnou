@@ -138,12 +138,14 @@ export interface PostEdit {
   imageAlt: string;
   imageCredit: string;
   body: Block[];
+  /** Tempo de leitura recalculado pelo editor (minutos). */
+  readMinutes?: number;
 }
 
 export async function updatePost(id: number, e: PostEdit) {
   await db().query(
     `UPDATE posts SET title = ?, excerpt = ?, meta_description = ?, focus_keyword = ?, tags = ?, platforms = ?,
-       image_url = ?, image_alt = ?, image_credit = ?, body = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?`,
+       image_url = ?, image_alt = ?, image_credit = ?, body = ?, read_minutes = COALESCE(?, read_minutes), updated_at = UTC_TIMESTAMP() WHERE id = ?`,
     [
       e.title,
       e.excerpt,
@@ -155,6 +157,7 @@ export async function updatePost(id: number, e: PostEdit) {
       e.imageAlt || null,
       e.imageCredit || null,
       JSON.stringify(e.body),
+      e.readMinutes ?? null,
       id,
     ],
   );

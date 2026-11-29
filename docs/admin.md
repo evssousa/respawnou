@@ -66,6 +66,16 @@ Código: `app/routes/admin/*`, `app/lib/admin/*` (auth, dados, conversor do corp
 6. **Configurações** (`/admin/config`): robô ligado, matérias por dia, janela de horário, mínimo de
    palavras e editorias permitidas (reviews fica de fora: consenso da crítica ainda não automatizado).
 
+## Editor visual do corpo (2026-11-29, `app/editor/`, plano `editor-visual.md`)
+
+O campo Corpo de `/admin/materias/:id` mostra a matéria como no site (TipTap, carregado só no painel): barra com desfazer,
+¶/H2/H3, negrito, itálico, link (Ctrl+K; digitar 3 letras busca matérias do site), lista, citação, imagem (enviar, colar
+print, arrastar arquivo; ao clicar: subir, descer, trocar, apagar, texto alternativo e crédito), vídeo do YouTube (colar o
+link) e "Leia também". Alt+↑/↓ move qualquer bloco, Ctrl+S salva, aviso ao sair sem salvar. Rodapé com palavras, tempo de
+leitura, imagens, links e avisos (sem crédito, sem texto alternativo, link que não aparece). Colar do Google Docs/Word/sites
+traz só o que o site mostra. O alternador VISUAL | TEXTO mantém o modo Markdown antigo como reserva. Salvar manda
+`bodyJson` (validado no servidor) e recalcula o tempo de leitura. Apagar imagem do texto não apaga o arquivo do `/media`.
+
 ## Editor do corpo (texto ⇄ blocos, `app/lib/admin/body-text.ts`)
 
 ```
