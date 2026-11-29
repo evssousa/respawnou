@@ -108,7 +108,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Anuncie unificada + Mídia kit com PDF** (`anuncie-midia-kit.md`, AK1–AK14) | ⏳ planejado (2026-11-28); depende dos preços no painel (`settings.sponsored_prices`, em andamento) |
 | 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ⏳ planejado (2026-11-28); 11 perguntas com recomendação |
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
-| 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ⏳ planejado (2026-11-29); executar depois do patrocinado v2; 8 perguntas com recomendação |
+| 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ⏳ planejado (2026-11-29); executar depois do patrocinado v2; perguntas respondidas (seguir as recomendações) |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
@@ -164,10 +164,7 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **Editor visual (2026-11-29, `editor-visual.md`):** responder, se quiser, as 8 perguntas do fim do plano (modo texto
-  de reserva, recalcular "min de leitura", links no texto do cliente na fase 2, crédito/alt só como aviso, imagens
-  coladas de sites ignoradas, apagar do texto não apaga o arquivo, rascunho local depois, executar depois do v2). Sem
-  resposta, segue as recomendações. Depois da execução: testar colando um texto do Google Docs e do Word.
+- **Editor visual (2026-11-29):** perguntas respondidas (seguir as recomendações). Nada pendente seu até a execução.
 
 - **Patrocinado v2 (2026-11-28, `patrocinado-v2.md`):** responder, se quiser, as 11 perguntas do fim do plano (nome
   "Vitrine", preço da Vitrine R$ 59,90, preços dos extras, destaque principal pago com intervalo de 24 h, AdSense sem o

@@ -613,6 +613,10 @@ O ganho para o cliente é grande (ver as imagens e links no lugar), mas o fluxo 
 
 ## Perguntas em aberto (cada uma com recomendação; sem resposta, segue a recomendação)
 
+> **Respondidas pelo dono em 2026-11-29: seguir todas as recomendações** (modo texto de reserva: sim; recalcular tempo de
+> leitura: sim; links no texto do cliente com limite do pacote: sim; crédito/alt só avisam; imagem colada de outro site é
+> ignorada com aviso; apagar do texto não apaga o arquivo; rascunho no navegador depois; executar depois do v2, ED6/ED7 em Opus).
+
 1. **Modo TEXTO como reserva?** Recomendo **manter**, discreto no alternador (saída de emergência e colar Markdown).
 2. **Recalcular "min de leitura" ao salvar** (`read_minutes = max(2, round(palavras/200))`, hoje fica o do robô mesmo
    depois de editar)? Recomendo **sim**, junto do ED6 (uma coluna a mais no `updatePost`, sem migration).
