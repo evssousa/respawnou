@@ -113,6 +113,10 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Instagram, limite da Meta (2026-11-29):** desde 26/11 nenhum feed aparece como publicado na `/links`. Conferir no banco
+  as linhas das matérias 92 e 93 (`status`, `container_id`, `error`) e o perfil; se não saíram, "Postar agora" no painel.
+  Ler `docker logs` procurando `[social] uso da API` para ver se estoura o limite do app (`app=`) ou da conta (`conta=`).
+  Diagnóstico em `decisoes.md` (2026-11-29).
 - **Google Analytics (2026-11-28): FEITO.** GA4 ligado com consentimento (só mede quem aceita "Estatística"; painel e API fora). Painel do GA ajustado pelo dono em 2026-11-28 (medição otimizada sem eventos do histórico, retenção 14 meses, sinais do Google desligados, navegador dele com `?nao-medir=1`). Próximos sites do mesmo módulo: vibecoin e criasite (`animeprofile/docs/plano-google-analytics.md`, "Como levar...").
 - **Vídeos em tela dividida (`video-tela-dividida.md`, 2026-11-26): FEITO no código** (DV1–DV10, perguntas respondidas com as recomendações). Ao enviar um vídeo, o Reel passa para tela dividida (vídeo em cima desde o quadro 0, capa ou imagem por cena embaixo, legenda na divisa, sem cartão de título); chave "Formato da tela" no painel. Testado localmente (curto e longo). Falta: o 1º vídeo real na VPS com o dono olhando no celular (primeiro segundo, legenda, crédito) e anotar o tempo na tabela do DV8. Depois, se quiser: alternar vários vídeos por cena (pergunta 5).
 - **Migração para a VPS (2026-11-26): FEITA** (virada às 13:06–13:30). O site roda na VPS (`deploy-vps.md`). Site antigo apagado do Cloud Startup (e-mail intacto). 24 h conferidas em 2026-11-27 (backup das 06:30 UTC com o banco, visitas contando, 4 matérias em 24 h; Instagram: "Application request limit reached" da Meta no feed das matérias 92 e 93, stories saíram). Falta o 1º vídeo real na VPS; em 7 dias subir o TTL para 3600, tirar o endereço temporário e apagar os dumps (Parte D de `migracao-vps.md`).
@@ -163,6 +167,10 @@ Em ordem (atualizado em 2026-11-22):
    Fase 2 (link do cliente, EDC1–EDC6) só depois do v2 testado. ED6–ED7 rendem mais em `/model opus`.
 
 ## Pendências suas
+
+- **Instagram (2026-11-29):** olhar no app do Instagram se as matérias 92 e 93 saíram no feed; abrir `/admin/instagram` e ver
+  se o feed está ligado e o que diz o erro das linhas paradas; dizer se o app da Meta do respawnou é o mesmo usado pelo
+  animeprofile-old (Lovable). Se sim, essa é a causa mais provável do limite.
 
 - **Editor visual (2026-11-29):** perguntas respondidas (seguir as recomendações). Nada pendente seu até a execução.
 

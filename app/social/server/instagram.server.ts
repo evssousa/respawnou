@@ -33,6 +33,9 @@ async function chamar<T>(caminho: string, token: string, opts: { metodo?: "GET" 
     signal: AbortSignal.timeout(30_000),
   });
   const texto = await res.text();
+  // Uso medido pela Meta (limite do app = código 4; limite da conta = 80002). Loga quando passa de 50% ou dá erro, para saber qual estoura.
+  const uso = [res.headers.get("x-app-usage") && `app=${res.headers.get("x-app-usage")}`, res.headers.get("x-business-use-case-usage") && `conta=${res.headers.get("x-business-use-case-usage")}`].filter(Boolean).join(" ");
+  if (uso && (!res.ok || /:\s*([5-9]\d|\d{3,})\b/.test(uso))) console.warn(`[social] uso da API em ${metodo} ${caminho.split("?")[0]}: ${uso.slice(0, 400)}`);
   let json: { error?: { message?: string; code?: number; error_subcode?: number } } & Record<string, unknown> = {};
   try {
     json = JSON.parse(texto);
@@ -171,7 +174,7 @@ export function classificar(e: unknown): { acao: "token" | "limite" | "pausa" | 
   const c = e.codigo;
   if (c === 190) return { acao: "token" };
   if (c === 368) return { acao: "bloqueio" };
-  if (c !== null && [4, 17, 32, 613].includes(c)) return { acao: "limite", atrasoMin: 60 };
+  if (c !== null && [4, 17, 32, 613, 80002].includes(c)) return { acao: "limite", atrasoMin: 60 };
   if (c === 9 || e.subcodigo === 2207042) return { acao: "pausa" };
   if (e.subcodigo !== null && [2207004, 2207005, 2207009, 2207023, 2207026].includes(e.subcodigo)) return { acao: "falhar" };
   return { acao: "tentar" };

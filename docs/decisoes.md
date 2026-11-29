@@ -90,6 +90,20 @@ evento do webhook "Order (Mercado Pago)", sem endereço de aviso por cobrança (
 - **Banner** em 2 camadas no visual do respawnou (resumo + personalizar com chaves). Textos de Cookies e Privacidade
   atualizados (2026-11-28). Teste: `npx tsx --tsconfig tsconfig.json app/analytics/analytics.teste.tsx`.
 
+## 2026-11-29 — Instagram: limite da Meta no feed (matérias 92 e 93), diagnóstico
+
+- **Visto de fora:** pela `/links` (só lista feed `published`), nenhum post do feed foi marcado como publicado desde 26/11.
+  As linhas 92 e 93 ficaram "incerto" (erro de limite → conferência também barrada → espera 30 min) e, como notícia só sai
+  sozinha até 48 h, saíram da janela automática sem resolver. O SSH à VPS foi negado nesta sessão, então o estado no
+  banco e no perfil não foi conferido.
+- **Por que estoura (hipóteses):** o código 4 é o limite **do app** (cerca de 200 chamadas/hora por usuário do app). O site
+  faz ~10 chamadas por envio, longe disso. Suspeitas: (1) outro sistema usando o **mesmo app da Meta** (ex.: o
+  animeprofile-old no Lovable, se estiver com o mesmo app); (2) o limite por conta (BUC), que numa conta nova com poucas
+  impressões é baixo; (3) a falha conhecida da Meta de devolver erro no `media_publish` mesmo publicando (26/11).
+- **Feito:** `chamar()` loga `[social] uso da API ...` com os cabeçalhos `x-app-usage` e `x-business-use-case-usage`
+  quando dá erro ou passa de 50%; o código 80002 (limite da conta) também vira "limite". Na próxima vez, o `docker logs`
+  mostra qual dos dois limites estourou.
+
 ## 2026-11-26 — Instagram: posts duplicados/triplicados (corrigido)
 
 - **Causa:** a Meta às vezes publica o post e mesmo assim devolve erro no `media_publish` (no caso: "Application request
