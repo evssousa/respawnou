@@ -211,6 +211,13 @@ export async function rodarFilaSocial() {
   } catch (e) {
     console.error(`[social] tick falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
   }
+  // TikTok (docs/tiktok.md): sem await (o envio pode levar alguns minutos) e com falha isolada.
+  void import("../../social/server/tiktok-fila.server.ts")
+    .then((m) => m.tickTikTok())
+    .then((r) => {
+      if (r.postId) console.log(`[tiktok] matéria ${r.postId}: ${r.acao}`);
+    })
+    .catch((e) => console.error(`[tiktok] tick falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`));
 }
 
 /** Vídeos curtos (docs/instagram-stories-videos.md): escolhe a matéria do dia e limpa arquivos velhos. Falha não derruba a coleta. */

@@ -490,6 +490,12 @@ export async function descartar(id: number): Promise<boolean> {
 /** "Editar e refazer": volta um vídeo pronto para o rascunho (roteiro, imagens e enquadramentos editáveis); só gera de novo ao aprovar. O MP4 antigo continua até o novo ficar pronto. */
 export async function reabrir(id: number): Promise<boolean> {
   const r = await exec("UPDATE video_jobs SET status = 'aguardando', error = NULL, ig_status = NULL, ig_container_id = NULL, ig_media_id = NULL, ig_permalink = NULL, ig_published_at = NULL, ig_error = NULL WHERE id = ? AND status = 'pronto' AND script IS NOT NULL AND (ig_status IS NULL OR ig_status <> 'enviando')", [id]);
+  // TikTok: tira da fila o vídeo antigo que ainda não saiu (o novo entra de novo quando ficar pronto).
+  if (r.affected > 0)
+    await exec(
+      "DELETE FROM social_posts WHERE network = 'tiktok' AND kind = 'reel' AND status IN ('pending','preview','failed','skipped') AND post_id = (SELECT post_id FROM video_jobs WHERE id = ?)",
+      [id],
+    ).catch(() => undefined);
   return r.affected > 0;
 }
 
@@ -666,6 +672,16 @@ export async function concluir(id: number, arq: { video: Buffer; capa: Buffer; c
     "UPDATE video_jobs SET status = 'pronto', progress = NULL, video = ?, cover = ?, chars = ?, duration_s = ?, captions = ?, error = NULL, locked_at = NULL, rendered_at = UTC_TIMESTAMP() WHERE id = ?",
     [`/media/${dir}/v${id}-${hash}.mp4`, `/media/${dir}/v${id}-${hash}.jpg`, Math.round(arq.chars), Math.round(arq.duracao * 10) / 10, legendas ? JSON.stringify(legendas) : null, id],
   );
+  // TikTok (docs/tiktok.md): o vídeo pronto entra na fila e o ciclo roda logo. Nunca derruba a conclusão do vídeo.
+  void import("~/social/server/tiktok-fila.server")
+    .then(async (m) => {
+      const r = await m.enfileirarVideo(id);
+      if (r.ok) {
+        const t = await m.tickTikTok();
+        console.log(`[tiktok] depois do vídeo ${id}: ${t.acao}`);
+      }
+    })
+    .catch((e) => console.warn(`[tiktok] gancho do vídeo ${id} falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`));
 }
 
 export const falhar = (id: number, msg: string) => exec("UPDATE video_jobs SET status = 'falhou', progress = NULL, error = ?, locked_at = NULL WHERE id = ?", [msg.slice(0, 900), id]);

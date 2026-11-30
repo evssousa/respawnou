@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT9 no código (TT9 sem teste com banco); próximo: TT10. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT10 no código (sem teste com banco); próximo: TT11. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -365,7 +365,7 @@ não `<Link>`. Pronto quando: com o mock (`TIKTOK_AUTH_URL` apontando para uma p
   `listarTikTok(aba)`, `resumoTikTok()`.
 Pronto quando: o TT6 passa inteiro e `grep -n "network = 'instagram'" app/social/server/tiktok-*.ts` não acha nada.
 
-**TT10 (P) Ganchos.** `app/video/fila.server.ts`: no fim de `concluir()`, `void import("~/social/server/tiktok-fila.server")
+✅ **FEITO NO CÓDIGO (2026-11-29).** No robô, o `tickTikTok` roda **sem await** (envio + espera podem levar minutos e não devem segurar a coleta); em `concluir()`, enfileira e já roda o ciclo. `VIDEO.hashtagTikTokExtra` deixou de ser usado (a legenda vem de `TIKTOK.hashtagsExtras`). A conferência (linha criada com a conta em teste, `/api/cron/tiktok`) fica para a VPS (TT14), sem banco local. **TT10 (P) Ganchos.** `app/video/fila.server.ts`: no fim de `concluir()`, `void import("~/social/server/tiktok-fila.server")
 .then((m) => m.enfileirarVideo(id)).catch(() => undefined)`; em `reabrir()`, apagar a linha `tiktok/reel` da matéria se
 estiver `pending`/`preview`/`failed`/`skipped` (o vídeo novo entra de novo ao ficar pronto). `app/video/legendas.ts`:
 `tiktok: legendaTikTok(e, modelo, { gancho: roteiro.gancho, pergunta: perguntaDoFechamento(roteiro) })`.

@@ -1,7 +1,7 @@
 // NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
 // Legendas do vídeo por rede (montadas por código, sem IA). Funções puras.
-import { SOCIAL } from "~/social/config";
 import { hashtags, montarLegenda } from "~/social/core/legenda";
+import { legendaTikTok } from "~/social/core/tiktok";
 import type { EntradaSocial, Modelo } from "~/social/tipos";
 import { VIDEO } from "./config";
 import { perguntaDoFechamento, type Roteiro } from "./roteiro";
@@ -23,6 +23,6 @@ export function legendasDoVideo(e: EntradaSocial, modelo: Modelo, roteiro: Rotei
       title: `${cortar(roteiro.titulo_curto, 100 - sufixo.length)}${sufixo}`,
       description: [e.excerpt, `Matéria completa: ${urlMateria}?utm_source=youtube&utm_medium=shorts`, VIDEO.avisoVoz, tags.join(" ")].filter(Boolean).join("\n\n"),
     },
-    tiktok: [roteiro.gancho, perguntaDoFechamento(roteiro), `Matéria completa no link do perfil. Siga @${SOCIAL.handle}.`, [...tags, `#${VIDEO.hashtagTikTokExtra}`].join(" ")].join("\n\n"),
+    tiktok: legendaTikTok(e, modelo, { gancho: roteiro.gancho, pergunta: perguntaDoFechamento(roteiro) }),
   };
 }
