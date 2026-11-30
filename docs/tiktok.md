@@ -395,7 +395,7 @@ TikTok. Pronto quando: as duas páginas mostram o texto (o TikTok confere isso n
 modo de teste ligado 1 dia e conferir as prévias (legendas, ordem, validade). Pronto quando: o dono aprova as legendas
 de 3 vídeos na fila.
 
-**TT15 (P) Primeiro rascunho real.** Modo "Rascunho no app", "Enviar agora" em 1 vídeo; dono abre o TikTok →
+🚧 **EM ANDAMENTO (2026-11-29):** TT14 ok (3 vídeos na fila, prévias certas; hashtags passaram a ser minúsculas por pedido do dono). 1º envio real para a caixa de entrada funcionou (notificação "seu conteúdo do Respawnou está pronto" chegou no celular). Falta: publicar no app e conferir se o Sandbox deixa público ou trava em "Somente eu". **TT15 (P) Primeiro rascunho real.** Modo "Rascunho no app", "Enviar agora" em 1 vídeo; dono abre o TikTok →
 caixa de entrada → finaliza com som e legenda colada (botão "Copiar legenda" do painel) → publica → "Já postei". Depois
 ligar o automático (2 por dia). Pronto quando: 1 vídeo público no perfil, linha `published` com o link colado, nenhum
 envio repetido nos logs `[tiktok]`.
