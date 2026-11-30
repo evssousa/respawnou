@@ -187,9 +187,6 @@ Em ordem (atualizado em 2026-11-22):
 ## Pendências suas
 
 - **Vídeo horizontal (2026-11-30, `video-horizontal.md`):** assistir ao protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (e `miniatura-a.jpg`, `miniatura-b.jpg`, `youtube.txt` na mesma pasta) e dizer o que mudar (VH1). Responder, se quiser, as 11 perguntas do fim do plano.
-  `resumo.mp4` em tela cheia e no celular, olhar as 2 miniaturas e dizer o que mudar (ritmo, tamanhos, sons, prévias,
-  tela final). Responder, se quiser, as 11 perguntas do fim do plano (cada uma tem recomendação; as principais: voz do
-  protótipo, áudio original do trailer, o que fazer se o Resumo não for aprovado até domingo 9h).
 
 - **TikTok (2026-11-29):** no ar. A cada vídeo na caixa de entrada do app: pôr um som, colar a legenda ("Copiar legenda" no painel), publicar e clicar em "Já postei" no `/admin/tiktok`. Decidir se quer a fase B (publicar direto com legenda automática, sem som em alta; exige gravar o vídeo de demonstração e pedir a auditoria).
 
