@@ -124,3 +124,83 @@ export const linkDoPost = (username: string, id: string) => `https://www.tiktok.
 
 /** A caixa de entrada do app recusa a partir de ~5 envios pendentes em 24 h. */
 export const podeMandarRascunho = (pendentes: number, max = TIKTOK.maxRascunhosPendentes) => pendentes < max;
+
+// ─── Decisões da fila (puras; a fila em tiktok-fila.server.ts só aplica no banco) ──────────────────────────────────
+
+/** O que fazer com a linha depois de consultar o status de um publish_id. */
+export type DecisaoStatus =
+  | { estado: "published"; postId: string | null }
+  | { estado: "inbox" }
+  | { estado: "processando" }
+  | { estado: "falhou"; motivo: string | null }
+  | { estado: "desconhecido"; status: string };
+
+export function decidirStatus(status: string, opts: { postId?: string | null; motivo?: string | null } = {}): DecisaoStatus {
+  switch (status) {
+    case "PUBLISH_COMPLETE":
+      return { estado: "published", postId: opts.postId ?? null };
+    case "SEND_TO_USER_INBOX":
+      return { estado: "inbox" };
+    case "PROCESSING_UPLOAD":
+    case "PROCESSING_DOWNLOAD":
+      return { estado: "processando" };
+    case "FAILED":
+      return { estado: "falhou", motivo: opts.motivo ?? null };
+    default:
+      return { estado: "desconhecido", status };
+  }
+}
+
+/**
+ * O que fazer com a linha depois de um erro (já classificado). `tentativas` = as que a linha já tinha.
+ * - "linha": novo estado da linha; "conta": efeito na conta (pausa, token inválido, renovar).
+ */
+export type DecisaoErro = {
+  linha: { status: "pending" | "failed"; tentativas: number; esperaMin: number | null };
+  conta: { acao: "nada" | "renovar" | "token" | "pausar"; pausa?: number | "dia"; aviso?: string };
+};
+
+export function decidirErro(c: ClassificacaoTikTok, tentativas: number): DecisaoErro {
+  const nada = { acao: "nada" as const };
+  switch (c.acao) {
+    case "renovar":
+      return { linha: { status: "pending", tentativas, esperaMin: null }, conta: { acao: "renovar" } };
+    case "token":
+      return { linha: { status: "pending", tentativas, esperaMin: null }, conta: { acao: "token", aviso: c.aviso } };
+    case "limite":
+      return { linha: { status: "failed", tentativas, esperaMin: typeof c.atrasoMin === "number" ? c.atrasoMin : 60 }, conta: nada };
+    case "pausa":
+    case "bloqueio":
+      return { linha: { status: "pending", tentativas, esperaMin: null }, conta: { acao: "pausar", pausa: c.atrasoMin ?? 24 * 60, aviso: c.aviso } };
+    case "falhar":
+      return { linha: { status: "failed", tentativas: 3, esperaMin: null }, conta: nada };
+    default: {
+      const t = tentativas + 1;
+      const espera = atrasoTentativa(t);
+      return { linha: { status: "failed", tentativas: espera === null ? 3 : t, esperaMin: espera }, conta: nada };
+    }
+  }
+}
+
+/** Validade da linha na fila: notícia conta 48 h desde a publicação da matéria; P1 termina 6 h antes do fim da oferta. */
+export function validadeDaLinha(modelo: Modelo, agora: Date, opts: { publicadaEm?: Date | null; ofertaAte?: Date | null } = {}): Date {
+  const regra = TIKTOK.fila[modelo] ?? { validadeH: 72 };
+  const base = modelo === "N" && opts.publicadaEm ? opts.publicadaEm : agora;
+  let fim = new Date(base.getTime() + regra.validadeH * 3600_000);
+  if (modelo === "P1" && opts.ofertaAte) {
+    const antes = new Date(opts.ofertaAte.getTime() - 6 * 3600_000);
+    if (antes < fim) fim = antes;
+  }
+  return fim;
+}
+
+/** Link colado pelo dono ("Já postei no app") só vale se for do tiktok.com. */
+export function linkTikTokValido(link: string | null | undefined): string | null {
+  if (!link) return null;
+  try {
+    const u = new URL(link.trim());
+    return u.protocol === "https:" && /(^|\.)tiktok\.com$/.test(u.hostname) ? u.toString().slice(0, 300) : null;
+  } catch {
+    return null;
+  }
+}

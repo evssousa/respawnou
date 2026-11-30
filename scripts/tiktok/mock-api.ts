@@ -132,12 +132,6 @@ export function iniciarMock(porta = 4790, cenario: Cenario = "ok"): Promise<Mock
         const id = `v_pub_mock_${++seq}`;
         const e: Envio = { id, modo: direto ? "direto" : "rascunho", tamanho: s.video_size, recebidos: 0, partes: [], consultas: 0, pronto: false, postInfo: p.post_info };
         m.envios.set(id, e);
-        if (m.cenario === "publica-e-erra") {
-          // O caso de 26/11 na Meta: o pedido "falha", mas o post existe e sai.
-          e.recebidos = e.tamanho;
-          e.pronto = true;
-          return erroApi(res, 500, "internal_error");
-        }
         return okApi(res, { publish_id: id, upload_url: `${m.base}/upload/${id}` });
       }
 
@@ -146,6 +140,11 @@ export function iniciarMock(porta = 4790, cenario: Cenario = "ok"): Promise<Mock
         const e = publish_id ? m.envios.get(publish_id) : undefined;
         if (!e) return erroApi(res, 400, "invalid_params");
         if (e.recebidos < e.tamanho) return okApi(res, { status: "PROCESSING_UPLOAD", uploaded_bytes: e.recebidos });
+        // Publica-e-erra (o caso de 26/11 na Meta): o vídeo sai, mas a 1ª consulta depois do upload dá erro 500.
+        if (m.cenario === "publica-e-erra" && !e.pronto) {
+          e.pronto = true;
+          return erroApi(res, 500, "internal_error");
+        }
         e.consultas++; // conta só depois do arquivo completo: a 1ª ainda está processando, a 2ª dá o final
         if (!e.pronto && e.consultas === 1) return okApi(res, { status: "PROCESSING_UPLOAD", uploaded_bytes: e.recebidos });
         if (e.modo === "rascunho") return okApi(res, { status: "SEND_TO_USER_INBOX" });

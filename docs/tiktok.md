@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 e TT8 no código; próximo: TT9. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT9 no código (TT9 sem teste com banco); próximo: TT10. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -339,7 +339,7 @@ para `/admin/tiktok?ok=conectado-<@>`. Registrar as rotas em `app/routes.ts` den
 não `<Link>`. Pronto quando: com o mock (`TIKTOK_AUTH_URL` apontando para uma página do mock que redireciona de volta com
 `code` e o `state`), conectar grava a conta e o painel mostra o @; `state` errado é recusado.
 
-**TT9 (G) Fila `app/social/server/tiktok-fila.server.ts`.**
+✅ **FEITO NO CÓDIGO (2026-11-29), SEM O TESTE COM BANCO.** As decisões ficaram puras em `core/tiktok.ts` (`decidirStatus`, `decidirErro`, `validadeDaLinha`, `linkTikTokValido`) com teste em `tiktok.teste.ts`; a fila só aplica no banco. Ajustes: (1) erro **antes** de o upload terminar limpa o `publish_id` e tenta de novo sem conferir (com FILE_UPLOAD o TikTok só publica com todos os bytes; sem isso a linha ficaria presa em "processando"); (2) o cenário `publica-e-erra` do mock agora erra na **consulta de status depois do upload completo** (o caso real; no `init` não há como ter saído); (3) `inbox` grava `published_at` (conta no limite do dia e no intervalo); (4) o `UPDATE ... 'expired'` do TikTok roda no próprio `tickTikTok`. **Falta:** o teste de fluxo com banco (TT6 parte 2): esta máquina não tem MySQL/MariaDB nem Docker. Opções: instalar o MariaDB local, ou conferir na VPS no modo de teste (TT14). **TT9 (G) Fila `app/social/server/tiktok-fila.server.ts`.**
 - `enfileirarVideo(jobId, origem = "auto")`: lê o job (`pronto`, com `video`) e a entrada da matéria; conta `tiktok`
   `enabled` ou `test_mode`, senão sai; modelo, prioridade e validade de `TIKTOK.fila` (notícia: 48 h desde
   `posts.published_at`, como o feed; P1 com `free_games.ends_at`: no máximo até 6 h antes do fim); `INSERT IGNORE` com

@@ -123,16 +123,17 @@ try {
     assert.equal(classificarTikTok(e.codigo, e.http).acao, acao, cen);
   }
 
-  // 8) Publica-e-erra (o caso da Meta em 26/11): o init "falha" com 500, mas o post existe e saiu.
-  //    O cliente devolve um erro passageiro; a fila (TT9) tem de conferir o status antes de qualquer init novo.
+  // 8) Publica-e-erra (o caso da Meta em 26/11): upload completo, a consulta de status dá 500, mas o vídeo saiu.
+  //    O cliente devolve um erro passageiro; a fila confere de novo pelo publish_id e nunca faz um init novo sem conferir.
   mock.cenario = "publica-e-erra";
   const antes = mock.inits;
-  const e500 = await erroDe(iniciarVideo(tok, { modo: "direto", tamanho: 1000, postInfo }));
+  const f = await iniciarVideo(tok, { modo: "direto", tamanho: 300_000, postInfo });
+  await enviarArquivo(f.uploadUrl, pequeno, 300_000);
+  const e500 = await erroDe(statusPublicacao(tok, f.publishId));
   assert.equal(e500.http, 500);
   assert.equal(classificarTikTok(e500.codigo, e500.http).acao, "tentar");
-  assert.equal(mock.inits, antes + 1);
-  const fantasma = [...mock.envios.values()].at(-1)!;
-  assert.equal((await statusPublicacao(tok, fantasma.id)).status, "PUBLISH_COMPLETE");
+  assert.equal((await statusPublicacao(tok, f.publishId)).status, "PUBLISH_COMPLETE", "a conferência seguinte mostra que saiu");
+  assert.equal(mock.inits, antes + 1, "um init só");
 
   // 9) Rede fora: erro "rede" (passageiro)
   process.env.TIKTOK_API_BASE = "http://127.0.0.1:1";

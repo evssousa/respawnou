@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import { TIKTOK } from "../config";
 import type { EntradaSocial } from "../tipos";
-import { atrasoTentativa, classificarTikTok, hashtagsTikTok, legendaTikTok, linkDoPost, MAX_LEGENDA, partesDoArquivo, podeMandarRascunho, rotuloPrivacidade } from "./tiktok";
+import { atrasoTentativa, classificarTikTok, decidirErro, decidirStatus, linkTikTokValido, validadeDaLinha, hashtagsTikTok, legendaTikTok, linkDoPost, MAX_LEGENDA, partesDoArquivo, podeMandarRascunho, rotuloPrivacidade } from "./tiktok";
 
 const base: EntradaSocial = {
   postId: 7,
@@ -109,5 +109,49 @@ assert.equal(linkDoPost("@respawnou", "123"), "https://www.tiktok.com/@respawnou
 assert.equal(podeMandarRascunho(3, 4), true);
 assert.equal(podeMandarRascunho(4, 4), false);
 assert.equal(podeMandarRascunho(0), true);
+
+// decidirStatus: cada status da API
+assert.deepEqual(decidirStatus("PUBLISH_COMPLETE", { postId: "123" }), { estado: "published", postId: "123" });
+assert.deepEqual(decidirStatus("PUBLISH_COMPLETE"), { estado: "published", postId: null });
+assert.equal(decidirStatus("SEND_TO_USER_INBOX").estado, "inbox");
+assert.equal(decidirStatus("PROCESSING_UPLOAD").estado, "processando");
+assert.equal(decidirStatus("PROCESSING_DOWNLOAD").estado, "processando");
+assert.deepEqual(decidirStatus("FAILED", { motivo: "file_format_check_failed" }), { estado: "falhou", motivo: "file_format_check_failed" });
+assert.equal(decidirStatus("QUALQUER").estado, "desconhecido");
+
+// decidirErro: linha e conta para cada ação
+const de = (c: string, t = 0, h = 400) => decidirErro(classificarTikTok(c, h), t);
+assert.deepEqual(de("rate_limit_exceeded").linha, { status: "failed", tentativas: 0, esperaMin: 10 }, "limite não gasta tentativa");
+assert.equal(de("rate_limit_exceeded").conta.acao, "nada");
+assert.deepEqual(de("access_token_invalid", 1).linha, { status: "pending", tentativas: 1, esperaMin: null });
+assert.equal(de("access_token_invalid").conta.acao, "renovar");
+assert.equal(de("scope_not_authorized").conta.acao, "token");
+assert.deepEqual([de("spam_risk_too_many_posts").conta.acao, de("spam_risk_too_many_posts").conta.pausa], ["pausar", "dia"]);
+assert.deepEqual([de("spam_risk_too_many_pending_share").conta.acao, de("spam_risk_too_many_pending_share").conta.pausa], ["pausar", 1440]);
+assert.equal(de("spam_risk_too_many_pending_share").linha.status, "pending");
+assert.equal(de("spam_risk_user_banned_from_posting").conta.acao, "pausar");
+assert.deepEqual(de("invalid_params", 0).linha, { status: "failed", tentativas: 3, esperaMin: null }, "falhar encerra");
+assert.deepEqual(de("internal_error", 0, 500).linha, { status: "failed", tentativas: 1, esperaMin: 15 });
+assert.deepEqual(de("internal_error", 1, 500).linha, { status: "failed", tentativas: 2, esperaMin: 60 });
+assert.deepEqual(de("internal_error", 2, 500).linha, { status: "failed", tentativas: 3, esperaMin: 240 });
+assert.deepEqual(de("internal_error", 3, 500).linha, { status: "failed", tentativas: 3, esperaMin: null }, "sem 4ª tentativa");
+
+// validadeDaLinha: notícia conta da publicação; P1 termina 6 h antes da oferta; outros pela tabela
+const agora = new Date("2026-11-29T15:00:00Z");
+const h = (d: Date) => (d.getTime() - agora.getTime()) / 3600_000;
+assert.equal(h(validadeDaLinha("N", agora, { publicadaEm: new Date("2026-11-29T03:00:00Z") })), 36);
+assert.equal(h(validadeDaLinha("N", agora)), 48);
+assert.equal(h(validadeDaLinha("C-review", agora)), 168);
+assert.equal(h(validadeDaLinha("P1", agora, { ofertaAte: new Date("2026-11-30T15:00:00Z") })), 18);
+assert.equal(h(validadeDaLinha("P1", agora, { ofertaAte: new Date("2026-12-20T15:00:00Z") })), 72);
+assert.ok(validadeDaLinha("N", agora, { publicadaEm: new Date("2026-11-20T00:00:00Z") }) < agora, "notícia velha já nasce vencida");
+
+// linkTikTokValido
+assert.equal(linkTikTokValido("https://www.tiktok.com/@respawnou/video/1"), "https://www.tiktok.com/@respawnou/video/1");
+assert.equal(linkTikTokValido("https://vm.tiktok.com/abc/"), "https://vm.tiktok.com/abc/");
+assert.equal(linkTikTokValido("http://www.tiktok.com/x"), null);
+assert.equal(linkTikTokValido("https://tiktok.com.golpe.io/x"), null);
+assert.equal(linkTikTokValido("nada"), null);
+assert.equal(linkTikTokValido(""), null);
 
 console.log("ok");
