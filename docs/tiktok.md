@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT13 no código (sem teste com banco); próximo: TT14 (produção em modo de teste, depende do TT0 do dono). **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: ✅ fase A no ar (2026-11-29): rascunho no app funcionando em produção, público, sem auditoria. Fase B (publicar direto) opcional. TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT13 no código (sem teste com banco); próximo: TT14 (produção em modo de teste, depende do TT0 do dono). **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -395,7 +395,7 @@ TikTok. Pronto quando: as duas páginas mostram o texto (o TikTok confere isso n
 modo de teste ligado 1 dia e conferir as prévias (legendas, ordem, validade). Pronto quando: o dono aprova as legendas
 de 3 vídeos na fila.
 
-🚧 **EM ANDAMENTO (2026-11-29):** TT14 ok (3 vídeos na fila, prévias certas; hashtags passaram a ser minúsculas por pedido do dono). 1º envio real para a caixa de entrada funcionou (notificação "seu conteúdo do Respawnou está pronto" chegou no celular). Falta: publicar no app e conferir se o Sandbox deixa público ou trava em "Somente eu". **TT15 (P) Primeiro rascunho real.** Modo "Rascunho no app", "Enviar agora" em 1 vídeo; dono abre o TikTok →
+✅ **FEITO (2026-11-29).** TT14 ok (3 vídeos na fila, prévias certas; hashtags passaram a ser minúsculas por pedido do dono). 1º envio real para a caixa de entrada funcionou e o dono publicou **público ("Todos") com o app ainda no Sandbox, sem auditoria**: o modo "Rascunho no app" funciona por completo sem a aprovação do TikTok; a auditoria (TT16–TT18) só é necessária para "Publicar direto". A legenda não vai pela API no rascunho (o init da caixa de entrada não tem campo de legenda): o dono cola com "Copiar legenda". Falta só ligar o automático (desmarcar o modo de teste; 2 por dia, 11h–22h). **TT15 (P) Primeiro rascunho real.** Modo "Rascunho no app", "Enviar agora" em 1 vídeo; dono abre o TikTok →
 caixa de entrada → finaliza com som e legenda colada (botão "Copiar legenda" do painel) → publica → "Já postei". Depois
 ligar o automático (2 por dia). Pronto quando: 1 vídeo público no perfil, linha `published` com o link colado, nenhum
 envio repetido nos logs `[tiktok]`.
