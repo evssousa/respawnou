@@ -180,7 +180,7 @@ Em ordem (atualizado em 2026-11-22):
 - **TikTok (2026-11-29), TT0:** seguir [tiktok-chaves.md](tiktok-chaves.md): conta pessoal do Respawnou, app no developers.tiktok.com, verificar o domínio (TXT no DNS da Hostinger ou me mandar o texto), Sandbox com a conta como usuário de teste e `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET` no Coolify. Depois me avisar para a TT14.
 
 - **TikTok (2026-11-29, `tiktok.md`):** (1) responder, se quiser, as 10 perguntas do fim do plano (cada uma tem
-  recomendação; a principal é o tipo de conta: Business recomendado); (2) passo TT0: criar a conta do TikTok do Respawnou,
+  recomendação; tipo de conta já respondido: pessoal, sem CNPJ); (2) passo TT0: criar a conta do TikTok do Respawnou,
   o app em developers.tiktok.com (Login Kit + Content Posting API, redirect `https://respawnou.com.br/admin/tiktok/callback`,
   escopos `user.info.basic`, `video.upload`, `video.publish`) e cadastrar `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET` no
   Coolify (só Runtime; avisar só os nomes no chat). O Claude redige a descrição do app.
