@@ -179,11 +179,7 @@ Em ordem (atualizado em 2026-11-22):
 
 - **TikTok (2026-11-29):** no ar. A cada vídeo na caixa de entrada do app: pôr um som, colar a legenda ("Copiar legenda" no painel), publicar e clicar em "Já postei" no `/admin/tiktok`. Decidir se quer a fase B (publicar direto com legenda automática, sem som em alta; exige gravar o vídeo de demonstração e pedir a auditoria).
 
-- **TikTok (2026-11-29, `tiktok.md`):** (1) responder, se quiser, as 10 perguntas do fim do plano (cada uma tem
-  recomendação; tipo de conta já respondido: pessoal, sem CNPJ); (2) passo TT0: criar a conta do TikTok do Respawnou,
-  o app em developers.tiktok.com (Login Kit + Content Posting API, redirect `https://respawnou.com.br/admin/tiktok/callback`,
-  escopos `user.info.basic`, `video.upload`, `video.publish`) e cadastrar `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET` no
-  Coolify (só Runtime; avisar só os nomes no chat). O Claude redige a descrição do app.
+- **TikTok (2026-11-29, `tiktok.md`):** TT0 feito. Fase B (publicar direto) deixada para depois por decisão do dono; as demais perguntas do plano seguem as recomendações.
 
 - **Instagram (2026-11-29):** olhar no app do Instagram se as matérias 92 e 93 saíram no feed; abrir `/admin/instagram` e ver
   se o feed está ligado e o que diz o erro das linhas paradas; dizer se o app da Meta do respawnou é o mesmo usado pelo
