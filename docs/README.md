@@ -30,7 +30,7 @@ e o que vem a seguir.
 | [migracao-vps.md](migracao-vps.md) | Migração para a VPS (Coolify), 2026-11-26: específico do site, ensaio, virada, volta e andamento |
 | [instagram.md](instagram.md) | Instagram automático: módulo `app/social`, artes, legenda, fila, painel `/admin/instagram`, Meta |
 | [instagram-stories-videos.md](instagram-stories-videos.md) | Plano (2026-11-23): Stories 9:16, imagens próprias nos slides e vídeos curtos (Reels, Shorts, TikTok) com voz ElevenLabs |
-| [tiktok.md](tiktok.md) | **Plano (2026-11-29):** TikTok automático pela Content Posting API: vídeos prontos de `/admin/videos` para a caixa de entrada do app (fase A, sem auditoria), publicação direta privada → pública depois da auditoria (fase B), carrossel de fotos com domínio verificado (fase C); fila em `social_posts` `network='tiktok'`, OAuth com renovação automática, painel `/admin/tiktok`, migration 023, passos TT0–TT20 |
+| [tiktok.md](tiktok.md) | **Plano (2026-11-29):** TikTok automático pela Content Posting API: vídeos prontos de `/admin/videos` para a caixa de entrada do app (fase A, sem auditoria), publicação direta privada → pública depois da auditoria (fase B); só vídeos (matérias em imagem não vão, decisão do dono 2026-11-29); fila em `social_posts` `network='tiktok'`, OAuth com renovação automática, painel `/admin/tiktok`, migration 023, passos TT0–TT20 |
 | [modulo-video.md](modulo-video.md) | Guia permanente do módulo de vídeos e checklist para copiar para outro site (núcleo × do site, campos de `app/marca.ts`) |
 | [video-melhorias.md](video-melhorias.md) | Plano (2026-11-24): melhorias dos vídeos curtos em 13 etapas: cartões de dados animados, legenda com destaque, 3 ganchos + pergunta, pronúncia e pausas, efeitos sonoros, séries fixas, métricas dos Reels, montagem em partes, arquivo de marca único (módulo copiável) |
 | [video-tela-dividida.md](video-tela-dividida.md) | Plano (2026-11-26): vídeo vertical em tela dividida quando há vídeo enviado (vídeo em cima desde o quadro 0, capa ou imagem por cena embaixo com alinhamento 9:8, legenda na divisa), passos DV1–DV11 |
@@ -110,7 +110,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ⏳ planejado (2026-11-28); 11 perguntas com recomendação |
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
-| 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria), fase C fotos | ⏳ planejado (2026-11-29); TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
+| 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | ⏳ planejado (2026-11-29); TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos

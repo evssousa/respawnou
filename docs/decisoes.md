@@ -9,9 +9,9 @@ Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
   pelo dono); fotos só numa fase C, reaproveitando as artes 1080×1350 já publicadas no feed. Ordem pelas travas da API:
   **fase A = envio automático para a caixa de entrada do app** (`video.upload`; funciona sem auditoria e o dono publica
   público no celular com um som em alta) → **fase B = publicação direta** (`video.publish`; privada `SELF_ONLY` até a
-  auditoria, que exige as diretrizes de UX no painel e um vídeo de demonstração) → **fase C = fotos** (`PULL_FROM_URL`,
-  exige domínio verificado). Vídeo por `FILE_UPLOAD` (não depende de domínio nem de o TikTok baixar da CDN).
-- **Banco:** fila em `social_posts` com `network = 'tiktok'` (`kind = 'reel'` vídeo, `'feed'` fotos), estado novo `inbox`,
+  auditoria, que exige as diretrizes de UX no painel e um vídeo de demonstração) (sem fase C: o dono decidiu em 2026-11-29
+  que no TikTok vão só os vídeos, não as matérias em imagem). Vídeo por `FILE_UPLOAD` (não depende de domínio nem de o TikTok baixar da CDN).
+- **Banco:** fila em `social_posts` com `network = 'tiktok'` (`kind = 'reel'`, só vídeo), estado novo `inbox`,
   `publish_id` em `container_id`; conta na linha `tiktok` de `social_accounts` (criada na 015) com refresh token
   criptografado pela mesma `SOCIAL_KEY` e `options` JSON. Migration **023** (a 022 é do patrocinado v2).
 - **Anti-duplicado** igual à lição de 2026-11-26: `publish_id` gravado antes do upload e conferido pelo `status/fetch` antes

@@ -1,13 +1,15 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 📝 plano (2026-11-29). Nada implementado. Executor: seguir TT1 a TT20 na ordem, sem pular o "Pronto quando" de
+Status: 📝 plano (2026-11-29). Nada implementado. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
+Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
 entradas de 2026-11-26 e 2026-11-29 de `docs/decisoes.md` (posts duplicados e limite da Meta).
 
 ## Objetivo
 
-Levar ao TikTok, sem trabalho manual de upload, os **vídeos verticais que o módulo de vídeo já gera** (e, numa fase
-posterior, carrosséis de fotos), com fila, janela, limite diário, legenda própria e proteção contra post repetido, como
+Levar ao TikTok, sem trabalho manual de upload, os **vídeos verticais que o módulo de vídeo já gera** (só vídeo: as matérias
+em imagem não vão para o TikTok), com fila, janela, limite diário, legenda própria e proteção contra post repetido, como
 no Instagram. O código fica no módulo social copiável (genérico × do site) para o animeprofile, o vibecoin e o criasite.
 
 ## Contexto
@@ -36,10 +38,10 @@ grátis, mas tem três travas que definem a ordem do plano:
    preciso a auditoria do TikTok (exige as diretrizes de UX no painel e um vídeo de demonstração).
 2. **Envio para a caixa de entrada do app (escopo `video.upload`)** não publica: o vídeo aparece como rascunho no
    celular do dono, que põe um som em alta (ajuda o alcance) e publica público. Isso funciona **antes** da auditoria.
-3. Fotos (carrossel) só aceitam `PULL_FROM_URL`, que exige **verificar o domínio** no painel do TikTok.
+3. ~~Fotos (carrossel)~~: fora do escopo por decisão do dono (só vídeos).
 
 Por isso: **fase A = rascunho automático no app** (rende já, sem auditoria) → **fase B = publicação direta** (privada
-até a auditoria, depois pública e automática) → **fase C = fotos**.
+até a auditoria, depois pública e automática). Sem fase C (fotos).
 
 ## Premissas da API (conferir no painel e na documentação ao implementar; anotar aqui o que mudar)
 
@@ -52,7 +54,7 @@ até a auditoria, depois pública e automática) → **fase C = fotos**.
 | P5 | Vídeo direto: `POST /v2/post/publish/video/init/` com `post_info` (`title` = legenda até 2.200, `privacy_level`, `disable_comment`, `disable_duet`, `disable_stitch`, `video_cover_timestamp_ms`, `brand_content_toggle`, `brand_organic_toggle`, `is_aigc`) e `source_info` (`source: FILE_UPLOAD`, `video_size`, `chunk_size`, `total_chunk_count`) → `publish_id` + `upload_url` | idem |
 | P6 | Vídeo para a caixa de entrada: `POST /v2/post/publish/inbox/video/init/` só com `source_info` (sem legenda: o dono escreve/cola no app) | Content Posting → Upload |
 | P7 | Envio do arquivo: `PUT upload_url` com `Content-Type: video/mp4`, `Content-Length`, `Content-Range: bytes INI-FIM/TOTAL`. Até 64 MB vai numa parte só; acima, partes de 10 MB (a última absorve o resto, até 128 MB) | Media Transfer Guide |
-| P8 | Fotos: `POST /v2/post/publish/content/init/` com `media_type: PHOTO`, `post_mode: DIRECT_POST` ou `MEDIA_UPLOAD` (caixa de entrada), `post_info` (`title` até 90, `description` até 4.000, `privacy_level`, `disable_comment`, `auto_add_music`, `brand_*`), `source_info` (`source: PULL_FROM_URL`, `photo_images` até 35 URLs, `photo_cover_index`). JPEG ou WebP. URL precisa estar num domínio/prefixo verificado | Content Posting → Photo |
+| P8 | (fora do escopo: só vídeos) Fotos: `POST /v2/post/publish/content/init/` com `media_type: PHOTO`, `post_mode: DIRECT_POST` ou `MEDIA_UPLOAD` (caixa de entrada), `post_info` (`title` até 90, `description` até 4.000, `privacy_level`, `disable_comment`, `auto_add_music`, `brand_*`), `source_info` (`source: PULL_FROM_URL`, `photo_images` até 35 URLs, `photo_cover_index`). JPEG ou WebP. URL precisa estar num domínio/prefixo verificado | Content Posting → Photo |
 | P9 | Status: `POST /v2/post/publish/status/fetch/` com `publish_id` → `PROCESSING_UPLOAD`, `PROCESSING_DOWNLOAD`, `SEND_TO_USER_INBOX`, `PUBLISH_COMPLETE`, `FAILED` (+ `fail_reason`, `publicaly_available_post_id` — grafia da API) | Get Post Status |
 | P10 | App não auditado: posts diretos só `SELF_ONLY`; pode exigir que a conta esteja privada (erro `unaudited_client_can_only_post_to_private_accounts`); limite de usuários do app em 24 h | Content Sharing Guidelines / auditoria |
 | P11 | Limites: `init` ~6 pedidos/min por token; `status/fetch` ~30/min; publicações diretas por criador por dia com teto (erro `spam_risk_too_many_posts`); caixa de entrada com no máximo ~5 envios pendentes em 24 h (`spam_risk_too_many_pending_share`) | Rate limits |
@@ -66,13 +68,11 @@ etc.). A tabela de TT5 usa esses nomes; conferir a lista atual ao implementar.
 
 ## Decisões deste plano (recomendações; valem até o dono dizer outra coisa)
 
-1. **O que vai:** os vídeos prontos de `/admin/videos` (todos já passaram pela revisão do roteiro). Fotos só na fase C,
-   reaproveitando as artes 1080×1350 **já publicadas no feed do Instagram** (sem layout novo); 9:16 próprio fica para
-   depois, se o dono quiser (pergunta 4).
+1. **O que vai:** os vídeos prontos de `/admin/videos` (todos já passaram pela revisão do roteiro). **Só vídeos**: as matérias em
+   imagem (artes do feed) não vão para o TikTok (decisão do dono, 2026-11-29).
 2. **Modo padrão: "Rascunho no app"** (escopo `video.upload`): automático, sem auditoria, e o dono publica público no
    celular com um som em alta. "Publicar direto" (`video.publish`) fica disponível, privado até a auditoria.
-3. **Fila em `social_posts`** com `network = 'tiktok'`: `kind = 'reel'` para vídeo, `kind = 'feed'` para carrossel de
-   fotos (mesmo significado de formato do Instagram, sem mudar o enum de `kind`). `payload = {"videoJobId": N}`. Estado
+3. **Fila em `social_posts`** com `network = 'tiktok'`: `kind = 'reel'` (só vídeo; sem mudar o enum de `kind`). `payload = {"videoJobId": N}`. Estado
    novo **`inbox`** ("no app, esperando o dono"). `container_id` guarda o `publish_id`. Mesmas regras de anti-duplicado
    do Instagram: o `publish_id` é gravado **antes** do upload e conferido antes de qualquer nova tentativa.
 4. **Conta em `social_accounts` (linha `tiktok`)** com colunas novas para o refresh token (criptografado com a mesma
@@ -89,7 +89,7 @@ etc.). A tabela de TT5 usa esses nomes; conferir a lista atual ao implementar.
    palavra-chave (a busca do TikTok lê a legenda).
 9. **`is_aigc: true`** por padrão (narração por voz sintética), com chave no painel.
 10. **Vídeo por `FILE_UPLOAD`** (o servidor manda os bytes): não depende de domínio verificado nem de o robô do TikTok
-    baixar da CDN. Fotos não têm essa opção: `PULL_FROM_URL` com domínio verificado (fase C).
+    baixar da CDN.
 
 ## Arquivos afetados
 
@@ -101,11 +101,11 @@ etc.). A tabela de TT5 usa esses nomes; conferir a lista atual ao implementar.
 | `app/social/sql/social.sql` | G | estado final das duas tabelas (colunas novas, estado `inbox`, linha `tiktok`) |
 | `app/marca.ts` | E | bloco `tiktok` (handle, textos, hashtags extras, padrões, prioridade/validade por modelo) |
 | `app/social/config.ts` | G | `export const TIKTOK = { ...MARCA.tiktok, baseUrl: MARCA.baseUrl }` |
-| `app/social/core/tiktok.ts` | G | puro: `legendaTikTok`, `tituloFotos`, `partesDoArquivo`, `classificarTikTok`, `rotuloPrivacidade`, `linkDoPost`, `podeMandarRascunho` |
+| `app/social/core/tiktok.ts` | G | puro: `legendaTikTok`, `partesDoArquivo`, `classificarTikTok`, `rotuloPrivacidade`, `linkDoPost`, `podeMandarRascunho` |
 | `app/social/core/tiktok.teste.ts` | G | testes puros (padrão `npx tsx --tsconfig tsconfig.json <arquivo>`, terminam com "ok") |
-| `app/social/server/tiktok.server.ts` | G | cliente da API (OAuth, creator_info, init de vídeo direto/rascunho, upload em partes, fotos, status, revogar). Base trocável por `TIKTOK_API_BASE` (teste local) |
+| `app/social/server/tiktok.server.ts` | G | cliente da API (OAuth, creator_info, init de vídeo direto/rascunho, upload em partes, status, revogar). Base trocável por `TIKTOK_API_BASE` (teste local) |
 | `app/social/server/tiktok-conta.server.ts` | G | conta e opções; token válido com renovação automática; conectar/desconectar |
-| `app/social/server/tiktok-fila.server.ts` | G | `enfileirarVideo`, `enfileirarFotos` (fase C), `tickTikTok`, `postarAgoraTikTok`, `publicarDireto`, `pularTikTok`, `marcarPostadoNoApp`, `conferirTikTok`, `listarTikTok`, `resumoTikTok` |
+| `app/social/server/tiktok-fila.server.ts` | G | `enfileirarVideo`, `tickTikTok`, `postarAgoraTikTok`, `publicarDireto`, `pularTikTok`, `marcarPostadoNoApp`, `conferirTikTok`, `listarTikTok`, `resumoTikTok` |
 | `app/social/server/fila.server.ts` | G | isolar o Instagram (TT1) |
 | `app/routes/links.tsx` | E | filtro `network = 'instagram'` (TT1) |
 | `app/video/legendas.ts` | G | usar `legendaTikTok` no campo `tiktok` |
@@ -149,7 +149,7 @@ ALTER TABLE social_posts
 INSERT IGNORE INTO social_accounts (network) VALUES ('tiktok');
 UPDATE social_accounts
    SET enabled = 0, test_mode = 1, daily_limit = 2, min_gap_minutes = 240, start_hour = 11, end_hour = 22,
-       options = JSON_OBJECT('modo','rascunho','privacidade',NULL,'comentarios',TRUE,'dueto',FALSE,'costura',FALSE,'ia',TRUE,'capaMs',500,'auditado',FALSE,'fotos',FALSE,'fotosDia',1)
+       options = JSON_OBJECT('modo','rascunho','privacidade',NULL,'comentarios',TRUE,'dueto',FALSE,'costura',FALSE,'ia',TRUE,'capaMs',500,'auditado',FALSE)
  WHERE network = 'tiktok' AND token_enc IS NULL;
 
 INSERT INTO schema_migrations (version) VALUES ('023_tiktok');
@@ -168,8 +168,6 @@ antes de rodar de novo.
 | Vídeo de review / `review-60` | `reel` | 30 | 7 dias | sim |
 | Vídeo de artigo, guia, `top5` | `reel` | 20 | 7 dias | sim |
 | Vídeo de notícia (N) | `reel` | 10 | 48 h **desde a publicação da matéria** (igual ao feed) | sim |
-| Fase C: fotos de P1, P2, S com feed do Instagram `published` | `feed` | igual ao feed | igual ao feed | sim |
-| Fase C: fotos de carrossel (C-*) com feed `published` | `feed` | 20 | 7 dias | não (só "Enviar agora") |
 
 - Modelo da linha: `escolherModelo(lerEntrada(post_id))` (`app/social/site.server.ts`), como o vídeo já faz.
 - Só entra se `conta tiktok` estiver `enabled` ou em `test_mode` (igual aos Stories). `INSERT IGNORE` pelo índice único.
@@ -213,7 +211,7 @@ Cada passo termina com `npm run typecheck`; antes de qualquer push, `npm run bui
    `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET`. Avisar no chat só os nomes.
 5. Enviar o app para a **revisão do app** (App review), se o painel exigir para sair do Sandbox; até lá, usar o
    **Sandbox** com a conta do Respawnou como usuário-alvo. Anotar neste arquivo o que o painel pediu.
-6. (Só fase C) URL properties → verificar o domínio `respawnou.com.br` por registro TXT no DNS da Hostinger (o Claude
+6. ~~(Só fase C) URL properties~~ (cancelado: sem fotos, não precisa) → verificar o domínio `respawnou.com.br` por registro TXT no DNS da Hostinger (o Claude
    pode cadastrar pela API da Hostinger, como em 2026-11-25) ou o prefixo `https://respawnou.com.br/media/`.
 
 ### Fase A — base e rascunho automático no app (sem auditoria)
@@ -221,7 +219,7 @@ Cada passo termina com `npm run typecheck`; antes de qualquer push, `npm run bui
 **TT1 (P) Isolar o Instagram das linhas do TikTok.** Em `app/social/server/fila.server.ts`: `recuperarPresas` passa a
 filtrar `network = 'instagram'` (hoje pega `sending` de qualquer rede e chamaria a API da Meta para um `publish_id` do
 TikTok); `contar()` de `enfileirarRecentes` com `network = 'instagram'`. Em `app/routes/links.tsx`, `AND s.network =
-'instagram'` (evita matéria repetida na `/links` quando as fotos do TikTok existirem). Pronto quando:
+'instagram'` (a `/links` lista só o feed do Instagram). Pronto quando:
 `grep -n "FROM social_posts" app/social/server/fila.server.ts app/routes/links.tsx` mostra `network` em todas as linhas,
 exceto o `UPDATE ... 'expired'` (genérico de propósito).
 
@@ -263,7 +261,6 @@ typecheck passa e nada mais muda.
   ```
   Sem emoji, sem link, sem "Siga @", nunca `#fyp`/`#foryou`/`#viral`. Máximo duro 2.200 caracteres (cortar o contexto
   primeiro, nunca as hashtags). Rumor: gancho começa com "RUMOR: " se ainda não tiver.
-- `tituloFotos(titulo)`: `cortar(titulo, 90)` na palavra.
 - `partesDoArquivo(tamanho)`: `≤ 64 MB` → `{ chunk: tamanho, total: 1 }`; acima → `chunk = 10 MB`,
   `total = floor(tamanho / chunk)` (a última parte absorve o resto). Devolve também os intervalos `[ini, fim]`.
 - `classificarTikTok(codigo: string, http: number)` → `{ acao, atrasoMin? }` pela tabela:
@@ -301,7 +298,7 @@ letra maiúscula).
 OAuth), `creatorInfo(token)`, `iniciarVideo(token, { modo: "direto" | "rascunho", tamanho, postInfo? })` (escolhe o
 endpoint de P5/P6), `enviarArquivo(uploadUrl, caminhoLocal, tamanho)` (lê o arquivo por partes com `fs.open`/`read`, um
 `PUT` por parte com `Content-Range`, timeout 120 s por parte; 2 novas tentativas por parte em erro de rede),
-`iniciarFotos(token, { modo, urls, titulo, descricao, postInfo })`, `statusPublicacao(token, publishId)`.
+`statusPublicacao(token, publishId)`.
 Pronto quando: typecheck passa e o TT6 exercita todas as funções.
 
 **TT6 (M) API simulada + teste de fluxo.** `scripts/tiktok/mock-api.ts`: `node:http` na porta 4790 com as rotas de P2,
@@ -421,9 +418,9 @@ grava a tela e envia. Pronto quando: pedido enviado (anotar a data aqui e em "Pe
 de privacidade do `creator_info`; o dono escolhe a privacidade padrão do automático e o modo "Publicar direto". Pronto
 quando: 1 vídeo público sai sozinho na janela, com o link no painel.
 
-### Fase C — carrossel de fotos
+### ~~Fase C — carrossel de fotos~~ (cancelada pelo dono em 2026-11-29: só vídeos no TikTok)
 
-**TT19 (M) Fotos.** Pré-requisito: domínio verificado (TT0, item 6). `enfileirarFotos(postId)` é chamado quando uma
+~~**TT19 (M) Fotos.**~~ Não executar. Pré-requisito: domínio verificado (TT0, item 6). `enfileirarFotos(postId)` é chamado quando uma
 linha do feed do Instagram vira `published` (no `fila.server.ts`, depois do `UPDATE ... 'published'` de `enviar`, com
 `void import(...)`, try/catch) se `options.fotos = true`; usa as `images` dessa linha (1080×1350 JPEG,
 `https://respawnou.com.br/media/social/...`), `title = tituloFotos`, `description = legendaTikTok`, `auto_add_music:
@@ -476,8 +473,7 @@ site (rótulos `font-mono text-xs font-bold uppercase`). Espaçamento: `gap-3`/`
    - **Automação.** Checkbox "Ligado" e "Modo de teste (não envia; só mostra o que sairia)"; `select` "Como enviar":
      "Rascunho no app (você publica no celular)" / "Publicar direto"; campos `grid-cols-2`: "Por dia" (1–5; 1–3 no
      rascunho, com `hint`), "Intervalo (min)" (60–720), "Das" / "Até" (hora); checkbox "Marcar como conteúdo gerado por IA
-     (narração sintética)"; checkbox "Fotos (carrossel)" desabilitado com `title="Fase C: precisa do domínio verificado"`
-     até a fase C; `Button tone="primary"` "Salvar". Ajuda `text-xs text-muted`: "Só vídeos prontos em /admin/videos entram
+     (narração sintética)"; `Button tone="primary"` "Salvar". Ajuda `text-xs text-muted`: "Só vídeos prontos em /admin/videos entram
      na fila. Notícia vale 48 h."
    - **Publicação direta (padrões do automático).** `select` "Quem pode ver" com a 1ª opção vazia "Escolha…" (nunca
      pré-selecionada; opções do `creator_info` com `rotuloPrivacidade`; sem auditoria só "Só eu"); checkboxes "Permitir
@@ -487,8 +483,7 @@ site (rótulos `font-mono text-xs font-bold uppercase`). Espaçamento: `gap-3`/`
      auditado pelo TikTok" (TT18); "Salvar padrões". Com modo "Rascunho", o card mostra no topo `text-xs text-muted`:
      "Só vale quando o modo for Publicar direto."
 6. **Abas** (estilo das do Instagram: `-mb-px border-b-2 px-1 py-2 font-mono text-xs font-bold uppercase`, ativa
-   `border-acc text-paper`, inativa `border-transparent text-muted hover:text-paper`): "Vídeos (n)" · "Fotos (n)" (só a
-   partir da fase C) · "Já enviados (n)". `?aba=fotos|enviados`.
+   `border-acc text-paper`, inativa `border-transparent text-muted hover:text-paper`): "Vídeos (n)" · "Já enviados (n)". `?aba=enviados`.
 7. **Item da fila** (`id="v{videoJobId}"`), `flex gap-4 border-b border-line py-4`:
    - Miniatura `108×192` (`video_jobs.cover`, `object-cover border border-line hover:border-acc`); clique abre um
      `<video controls playsInline preload="metadata" poster>` em tela cheia (reusar o `Visualizador` do Instagram se
@@ -541,7 +536,6 @@ distorção (9:16), botão "Publicar" desabilitado sem privacidade; nenhum selec
   trava real do modo rascunho.
 - **Arquivo apagado:** a limpeza de vídeos apaga MP4 em 45 dias; a validade máxima da fila é 7 dias, então não colide; se
   colidir, a linha vira `skipped` "vídeo apagado".
-- **Fotos:** só JPEG/WebP; as artes do feed já são JPEG. Domínio não verificado = `url_ownership_unverified`.
 - **Direito autoral:** mesmas regras dos Reels (material oficial, crédito na tela). Dueto e costura desligados por padrão
   (o vídeo leva imagens de terceiros).
 - **React Router:** `tiktok-conectar.ts` e `tiktok-callback.ts` são rotas de recurso (só `loader`); o painel usa `Form`
@@ -582,8 +576,7 @@ Pré-requisito: o site já ter o módulo de vídeo funcionando (ordem de `modulo
 2. **Modo inicial:** "Rascunho no app" (recomendado: público já, sem auditoria, e você põe o som; ~1 min por vídeo no
    celular) ou "Publicar direto" privado enquanto a auditoria não sai?
 3. **Volume:** 2 vídeos por dia, intervalo de 4 h, janela 11h–22h (recomendado) ou outro?
-4. **Fotos (fase C):** fazer depois, reaproveitando as artes do feed 1080×1350 (recomendado; zero layout novo) ou criar
-   artes 9:16 próprias (mais tela no TikTok, mais trabalho)? Ou não fazer fotos?
+4. **Fotos:** RESPONDIDA (2026-11-29): não fazer. No TikTok vão só os vídeos.
 5. **Rótulo de IA (`is_aigc`):** ligado (recomendado: a narração é voz sintética e o TikTok pede rótulo em áudio
    realista gerado por IA) ou desligado?
 6. **Comentários, dueto e costura:** comentários ligados, dueto e costura desligados (recomendado) ou tudo ligado?
