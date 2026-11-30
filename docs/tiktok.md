@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 feito; próximo: TT2. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 e TT2 feitos; próximo: TT3. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -223,7 +223,7 @@ TikTok); `contar()` de `enfileirarRecentes` com `network = 'instagram'`. Em `app
 `grep -n "FROM social_posts" app/social/server/fila.server.ts app/routes/links.tsx` mostra `network` em todas as linhas,
 exceto o `UPDATE ... 'expired'` (genérico de propósito).
 
-**TT2 (P) Migration 023.** Criar `db/migrations/023_tiktok.sql` (SQL acima) e atualizar `app/social/sql/social.sql`.
+✅ **FEITO (2026-11-29)**, com `ADD COLUMN IF NOT EXISTS` para poder rodar de novo; aplicada pelo `server-app.js` no deploy (sem `.env` local). **TT2 (P) Migration 023.** Criar `db/migrations/023_tiktok.sql` (SQL acima) e atualizar `app/social/sql/social.sql`.
 Aplicar local (`npm run db:migrate`). Pronto quando: `DESCRIBE social_accounts` mostra `avatar_url`, `refresh_enc`,
 `refresh_expires_at`, `scopes`, `options`; `SHOW COLUMNS FROM social_posts LIKE 'status'` inclui `inbox`; a linha
 `tiktok` tem `test_mode = 1`, `daily_limit = 2` e `options` preenchido; o painel do Instagram continua igual.
