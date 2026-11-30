@@ -2,6 +2,24 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-11-29 — TikTok automático: rascunho no app primeiro, direto depois da auditoria (`tiktok.md`)
+
+- **Dono:** integrar o TikTok para postar automaticamente, como no Instagram.
+- **Plano (recomendações, valem até o dono dizer outra coisa):** vão os **vídeos prontos** do módulo de vídeo (já revisados
+  pelo dono); fotos só numa fase C, reaproveitando as artes 1080×1350 já publicadas no feed. Ordem pelas travas da API:
+  **fase A = envio automático para a caixa de entrada do app** (`video.upload`; funciona sem auditoria e o dono publica
+  público no celular com um som em alta) → **fase B = publicação direta** (`video.publish`; privada `SELF_ONLY` até a
+  auditoria, que exige as diretrizes de UX no painel e um vídeo de demonstração) → **fase C = fotos** (`PULL_FROM_URL`,
+  exige domínio verificado). Vídeo por `FILE_UPLOAD` (não depende de domínio nem de o TikTok baixar da CDN).
+- **Banco:** fila em `social_posts` com `network = 'tiktok'` (`kind = 'reel'` vídeo, `'feed'` fotos), estado novo `inbox`,
+  `publish_id` em `container_id`; conta na linha `tiktok` de `social_accounts` (criada na 015) com refresh token
+  criptografado pela mesma `SOCIAL_KEY` e `options` JSON. Migration **023** (a 022 é do patrocinado v2).
+- **Anti-duplicado** igual à lição de 2026-11-26: `publish_id` gravado antes do upload e conferido pelo `status/fetch` antes
+  de qualquer nova tentativa; sem conseguir conferir, espera 30 min e nunca reenvia.
+- **Código separado do Instagram** (`tiktok*.server.ts`), painel próprio `/admin/tiktok`; o Instagram só ganha o filtro de
+  `network` onde faltava (`recuperarPresas`, `/links`). Padrões: desligado e em teste, 2 por dia, 4 h de intervalo,
+  11h–22h, no máximo 4 rascunhos pendentes; legenda própria sem "Siga @" nem `#fyp`, até 5 hashtags; `is_aigc` ligado.
+
 ## 2026-11-29 — Editor visual do corpo das matérias com TipTap v3 (`editor-visual.md`)
 
 - **Dono:** o corpo em Markdown no painel dificulta a manutenção (não dá para ver formatação e imagens, nem apagar ou
