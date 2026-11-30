@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 e TT2 feitos; próximo: TT3. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT3 feitos; próximo: TT4. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -228,7 +228,7 @@ Aplicar local (`npm run db:migrate`). Pronto quando: `DESCRIBE social_accounts` 
 `refresh_expires_at`, `scopes`, `options`; `SHOW COLUMNS FROM social_posts LIKE 'status'` inclui `inbox`; a linha
 `tiktok` tem `test_mode = 1`, `daily_limit = 2` e `options` preenchido; o painel do Instagram continua igual.
 
-**TT3 (P) Marca e config.** Em `app/marca.ts`, bloco novo (depois de `social`):
+✅ **FEITO (2026-11-29).** **TT3 (P) Marca e config.** Em `app/marca.ts`, bloco novo (depois de `social`):
 ```ts
 tiktok: {
   handle: "respawnou.com.br",            // @ do TikTok (trocar quando a conta existir; pergunta 1)

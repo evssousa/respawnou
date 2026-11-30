@@ -13,6 +13,9 @@ export const SOCIAL = {
   rotuloSecao: Object.fromEntries(Object.entries(MARCA.secoes).map(([id, s]) => [id, s.rotulo])) as Record<string, string>,
 };
 
+/** TikTok (docs/tiktok.md): só vídeos. */
+export const TIKTOK = { ...MARCA.tiktok, baseUrl: MARCA.baseUrl };
+
 export const FONTES = { titulo: MARCA.fontes.titulo, corpo: MARCA.fontes.corpo, mono: MARCA.fontes.mono };
 export const FONTES_ARQUIVOS = MARCA.fontes.arquivosSatori;
 export const TITULO = MARCA.titulo;

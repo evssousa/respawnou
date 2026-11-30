@@ -124,6 +124,34 @@ export const MARCA = {
     utm: "utm_source=instagram&utm_medium=social",
   },
 
+  /** TikTok (docs/tiktok.md): só os vídeos prontos de /admin/videos vão para lá. */
+  tiktok: {
+    /** @ do TikTok (trocar quando a conta existir). */
+    handle: "respawnou.com.br",
+    cta: "Matéria completa no link do perfil.",
+    /** Somadas às hashtags do Instagram; no total, no máximo `maxHashtags`. */
+    hashtagsExtras: ["gamesbr"],
+    maxHashtags: 5,
+    /** Padrões da automação (o painel muda). Horário de Brasília. */
+    limites: { limiteDia: 2, intervaloMin: 240, inicioHora: 11, fimHora: 22 },
+    /** A API recusa a partir de ~5 rascunhos não publicados em 24 h. */
+    maxRascunhosPendentes: 4,
+    /** Prioridade e validade (horas) do vídeo na fila, pelo modelo da matéria. */
+    fila: {
+      P1: { prioridade: 50, validadeH: 72 },
+      S: { prioridade: 40, validadeH: 72 },
+      P2: { prioridade: 35, validadeH: 72 },
+      "C-review": { prioridade: 30, validadeH: 168 },
+      "C-guia": { prioridade: 20, validadeH: 168 },
+      "C-artigo": { prioridade: 20, validadeH: 168 },
+      N: { prioridade: 10, validadeH: 48 },
+    } as Record<Modelo, { prioridade: number; validadeH: number }>,
+    /** Frases exigidas pelas diretrizes do TikTok na tela de publicação direta. */
+    consentimento: "Ao publicar, você concorda com a Confirmação de Uso de Música do TikTok.",
+    consentimentoMarca: "Ao publicar, você concorda com a Política de Conteúdo de Marca e a Confirmação de Uso de Música do TikTok.",
+    utm: "utm_source=tiktok&utm_medium=social",
+  },
+
   /** Textos e nomes do módulo de vídeo. */
   video: {
     /** Frase fixa do fechamento (falada) e texto do botão do cartão final. */
