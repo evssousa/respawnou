@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos; próximo: TT6. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); próximo: TT7. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -301,7 +301,7 @@ endpoint de P5/P6), `enviarArquivo(uploadUrl, caminhoLocal, tamanho)` (lê o arq
 `statusPublicacao(token, publishId)`.
 Pronto quando: typecheck passa e o TT6 exercita todas as funções.
 
-**TT6 (M) API simulada + teste de fluxo.** `scripts/tiktok/mock-api.ts`: `node:http` na porta 4790 com as rotas de P2,
+✅ **PARTE 1 FEITA (2026-11-29):** `scripts/tiktok/mock-api.ts` (todos os cenários + `upload-instavel`; `iniciarMock(porta, cenario)` para usar dentro dos testes, porta 0 = livre) e `scripts/tiktok/teste-cliente.ts` (exercita todas as funções do TT5 sem banco: OAuth, perfil, creator_info, rascunho de 1 parte, direto de 65 MB em 6 partes, nova tentativa de upload, limite/spam/rascunhos cheios, publica-e-erra, rede fora; termina com "ok"). **Parte 2 (fila com o banco) vai junto do TT9**, porque precisa do `tickTikTok` e de um MySQL local (não há `.env` local nesta máquina). **TT6 (M) API simulada + teste de fluxo.** `scripts/tiktok/mock-api.ts`: `node:http` na porta 4790 com as rotas de P2,
 P4–P9 e o `PUT /upload/:id`; guarda os `publish_id` em memória; o `status/fetch` devolve `PROCESSING_UPLOAD` na 1ª
 consulta e o final na 2ª. Cenários por `MOCK_CENARIO`: `ok`, `limite` (`rate_limit_exceeded` no `init`), `publica-e-erra`
 (o `init` responde 500 **mas** o `publish_id` existe e o status vira `PUBLISH_COMPLETE`, o caso da Meta de 26/11),
