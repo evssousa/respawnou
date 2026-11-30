@@ -391,7 +391,7 @@ dessa conta; não coleta dados de visitantes pelo TikTok; o dono pode revogar em
 Apps. `app/routes/terms.tsx`: uma frase de que vídeos do site também são publicados no TikTok e seguem os termos do
 TikTok. Pronto quando: as duas páginas mostram o texto (o TikTok confere isso no pedido).
 
-**TT14 (P) Produção em modo de teste.** Deploy; dono faz o TT0 (variáveis no Coolify); conectar pelo painel; deixar o
+🚧 **EM ANDAMENTO (2026-11-29):** TT0 feito pelo dono (conta pessoal, app individual, domínio verificado por TXT no DNS da Hostinger cadastrado pelo Claude, Sandbox, chaves do Sandbox no Coolify). Conectado: `@respawnou` aparece no painel, o que confirma a migration 023, as chaves e o login. Observação do TT0: o "Save" do Production exige o vídeo de demonstração do App review, então tudo foi feito no Sandbox; o Production fica em rascunho até a auditoria (TT17). Falta: prévias no modo de teste e aprovação das legendas. **TT14 (P) Produção em modo de teste.** Deploy; dono faz o TT0 (variáveis no Coolify); conectar pelo painel; deixar o
 modo de teste ligado 1 dia e conferir as prévias (legendas, ordem, validade). Pronto quando: o dono aprova as legendas
 de 3 vídeos na fila.
 

@@ -111,7 +111,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ⏳ planejado (2026-11-28); 11 perguntas com recomendação |
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
-| 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | 🚧 TT1 a TT13 feitos (2026-11-29; migration 023; painel /admin/tiktok, bloco no /admin/videos, privacidade e termos); próximo TT14 (produção em modo de teste), que depende do TT0 do dono (conta + app no TikTok + chaves no Coolify); TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
+| 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | 🚧 TT0 a TT13 feitos (2026-11-29; conta @respawnou conectada no Sandbox); em andamento TT14 (modo de teste) e TT15 (primeiro rascunho real); TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
@@ -177,7 +177,7 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **TikTok (2026-11-29), TT0:** seguir [tiktok-chaves.md](tiktok-chaves.md): conta pessoal do Respawnou, app no developers.tiktok.com, verificar o domínio (TXT no DNS da Hostinger ou me mandar o texto), Sandbox com a conta como usuário de teste e `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET` no Coolify. Depois me avisar para a TT14.
+- **TikTok (2026-11-29):** TT0 FEITO e conta conectada (@respawnou). Agora: TT14 (modo de teste, aprovar as legendas de 3 vídeos) e TT15 (primeiro rascunho real no app).
 
 - **TikTok (2026-11-29, `tiktok.md`):** (1) responder, se quiser, as 10 perguntas do fim do plano (cada uma tem
   recomendação; tipo de conta já respondido: pessoal, sem CNPJ); (2) passo TT0: criar a conta do TikTok do Respawnou,
