@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); próximo: TT7. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 no código; próximo: TT8. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -313,7 +313,7 @@ a linha termina `inbox` (modo rascunho) e `published` (modo direto); em `publica
 no log do mock na nova tentativa = 0); em `limite` fica `failed` sem gastar tentativa; em `token` renova e envia; em
 `rascunhos-cheios` pausa 24 h. Apagar os dados de teste no fim do script.
 
-**TT7 (M) Conta `app/social/server/tiktok-conta.server.ts`.** Tudo com `WHERE network = 'tiktok'`.
+✅ **FEITO NO CÓDIGO (2026-11-29).** Diferenças do plano: `conectarComCodigo` busca nome/@/foto por `usuario()` (escopo `user.info.basic`) e só cai no `creatorInfo` se falhar; `tokenTikTok({ forcar: true })` para depois de um `access_token_invalid`; partes puras exportadas (`normalizarOpcoes`, `validarConfigTikTok`) com teste em `scripts/tiktok/teste-conta.ts`; `pausarTikTok` aceita horas fracionadas (grava em minutos). A renovação com o banco é conferida no teste da fila (TT9). **TT7 (M) Conta `app/social/server/tiktok-conta.server.ts`.** Tudo com `WHERE network = 'tiktok'`.
 - `getContaTikTok()`: igual a `getConta()` do Instagram + `avatar_url`, `scopes`, `refresh_expires_at`,
   `options` (com padrões de `TIKTOK` quando faltar campo), `hasToken`.
 - `tokenTikTok()`: decifra; se `token_expires_at` faltar menos de 2 h, renova com o refresh (grava access e refresh novos,
