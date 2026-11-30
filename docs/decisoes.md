@@ -5,6 +5,26 @@ Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
 
 
+## 2026-11-30 — Vídeo horizontal para o YouTube, cortes verticais e trailer automático (`video-horizontal.md`)
+
+- **Dono (conversa de 2026-11-29):** matérias demais para vídeo uma a uma, o vertical dá trabalho (baixar e alinhar o
+  trailer), vídeo de Artigo não pega view no YouTube e notícia morre cedo. Continuam Notícias, Artigos e Reviews; saem
+  dos vídeos Guias, Promoções e Lançamentos (seguem só no carrossel do Instagram). Formato novo: "Resumo da semana"
+  horizontal (dom, 5–6 min, #7→#1 das mais lidas) e "Artigo-lista" (qui, semana sim semana não); "Review em 3 min" fora
+  no plano Starter. Cada horizontal vira 3–4 cortes verticais; notícia quente vertical sem aprovação (1–2 por semana).
+  Trailers oficiais e screenshots pela API da loja da Steam, também para o vertical dividido (fim do passo manual).
+  Fonte do vídeo configurável por site (animeprofile sem fonte: nada de baixar do YouTube). Respawnou piloto; o
+  animeprofile copia; vibecoin e criasite sem vídeos.
+- **Prioridade do dono:** primeiro um **protótipo local** (VH0) para assistir e aprovar a receita visual; painel, fila e
+  publicação só depois.
+- **Plano (recomendações):** render por partes juntadas com `-c copy` e áudio global único (retomável, sem estalo nas
+  emendas); cada bloco escrito no formato do roteiro vertical (gancho + cenas) para o corte achar a voz no cache (0
+  crédito), com `montarFala` por bloco (limite de 4 pausas por vídeo) e cache dos longos por 14 dias; voz do Windows no
+  protótipo; sem áudio original do trailer em produção até o dono decidir; tabela nova `video_longos` e cortes como
+  linhas de `video_jobs` (`longo_id`, `bloco`, única `(post_id, corte_chave)`), migration 024; publicação no YouTube
+  manual (MP4 + 2 miniaturas + título + descrição com capítulos), Data API só depois (fica privado até a auditoria).
+  Orçamento ElevenLabs ~30 mil/mês (4 resumos ~20 mil, 2 listas ~7,2 mil, notícias quentes ~3 mil, cortes 0).
+
 ## 2026-11-29 — TikTok recebe o vídeo sem a música de fundo
 
 - Pedido do dono: o som em alta posto no app do TikTok brigava com a nossa trilha. Agora o gerador grava, ao lado do

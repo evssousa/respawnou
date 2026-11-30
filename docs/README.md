@@ -34,6 +34,7 @@ e o que vem a seguir.
 | [tiktok-chaves.md](tiktok-chaves.md) | **Tutorial (2026-11-29):** passo a passo do dono para criar a conta, o app no developers.tiktok.com (verificação do domínio, Login Kit, Content Posting API, Sandbox) e pôr as chaves no Coolify (TT0) |
 | [modulo-video.md](modulo-video.md) | Guia permanente do módulo de vídeos e checklist para copiar para outro site (núcleo × do site, campos de `app/marca.ts`) |
 | [video-melhorias.md](video-melhorias.md) | Plano (2026-11-24): melhorias dos vídeos curtos em 13 etapas: cartões de dados animados, legenda com destaque, 3 ganchos + pergunta, pronúncia e pausas, efeitos sonoros, séries fixas, métricas dos Reels, montagem em partes, arquivo de marca único (módulo copiável) |
+| [video-horizontal.md](video-horizontal.md) | **Plano (2026-11-30):** vídeo horizontal 1920×1080 para o YouTube: "Resumo da semana" (dom, 5–6 min, #7→#1 das mais lidas) e "Artigo-lista" (qui, semana sim semana não), receita de retenção fixa, render por partes, trailers automáticos da Steam (também no vertical dividido), cortes verticais com a mesma voz (0 crédito), calendário, notícia quente sem revisão, orçamento ElevenLabs, migration 024; **VH0 = protótipo local primeiro** (voz do Windows), VH0–VH15 |
 | [video-tela-dividida.md](video-tela-dividida.md) | Plano (2026-11-26): vídeo vertical em tela dividida quando há vídeo enviado (vídeo em cima desde o quadro 0, capa ou imagem por cena embaixo com alinhamento 9:8, legenda na divisa), passos DV1–DV11 |
 
 ## Status
@@ -112,10 +113,18 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
 | 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | ✅ fase A no ar (2026-11-29): TT0 a TT15; vídeos vão para a caixa de entrada do app e o dono publica público (funciona sem auditoria). Fase B (publicar direto, TT16–TT18) é opcional; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
+| 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | ⏳ planejado (2026-11-30); **próximo: VH0, protótipo local do Resumo da semana** para o dono assistir antes do resto |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
 
+- **Vídeo horizontal (2026-11-30): PLANEJADO** em [video-horizontal.md](video-horizontal.md). Pedido do dono: ver logo
+  como fica. Executar **VH0** (protótipo local do "Resumo da semana" com 3 blocos: voz do Windows, trailers da Steam
+  baixados só no PC, `scripts/video/teste-horizontal.ts`, MP4 em `scripts/video/saida/resumo-teste/`), de preferência
+  em `/model opus` (é visual), mandar o caminho do MP4 e das miniaturas ao dono e **parar**. Depois do retorno: VH1
+  (ajustes), VH2 (Guias/Promoções/Lançamentos saem dos vídeos), VH3–VH4 (trailer automático da Steam também no vertical,
+  fim do passo manual), VH5–VH9 (Gemini, seleção, migration 024, painel, pacote do YouTube), VH10 (cortes), VH11–VH13,
+  VH14 opcional, VH15 animeprofile.
 - **Instagram, limite da Meta (2026-11-29):** desde 26/11 nenhum feed aparece como publicado na `/links`. Conferir no banco
   as linhas das matérias 92 e 93 (`status`, `container_id`, `error`) e o perfil; se não saíram, "Postar agora" no painel.
   Ler `docker logs` procurando `[social] uso da API` para ver se estoura o limite do app (`app=`) ou da conta (`conta=`).
@@ -176,6 +185,11 @@ Em ordem (atualizado em 2026-11-22):
     verificado.
 
 ## Pendências suas
+
+- **Vídeo horizontal (2026-11-30, `video-horizontal.md`):** quando o protótipo (VH0) ficar pronto, assistir ao
+  `resumo.mp4` em tela cheia e no celular, olhar as 2 miniaturas e dizer o que mudar (ritmo, tamanhos, sons, prévias,
+  tela final). Responder, se quiser, as 11 perguntas do fim do plano (cada uma tem recomendação; as principais: voz do
+  protótipo, áudio original do trailer, o que fazer se o Resumo não for aprovado até domingo 9h).
 
 - **TikTok (2026-11-29):** no ar. A cada vídeo na caixa de entrada do app: pôr um som, colar a legenda ("Copiar legenda" no painel), publicar e clicar em "Já postei" no `/admin/tiktok`. Decidir se quer a fase B (publicar direto com legenda automática, sem som em alta; exige gravar o vídeo de demonstração e pedir a auditoria).
 
