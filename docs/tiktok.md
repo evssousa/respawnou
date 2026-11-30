@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT11 no código (sem teste com banco); próximo: TT12. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT12 no código (sem teste com banco); próximo: TT13. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -379,7 +379,7 @@ teste) e `/api/cron/tiktok?token=...` devolve a ação.
 Item "TikTok" no `NAV` de `admin-ui.tsx` depois de "Vídeos"; `PILL`/`PILL_LABEL` ganham `inbox` → "NO APP" (fundo
 `acc`, texto `ink`). Pronto quando: os critérios de pronto da direção visual batem em 1440 e 375 px.
 
-**TT12 (P) Bloco "TikTok" no `/admin/videos`.** No card do vídeo `pronto`, logo abaixo do botão de Reels: linha
+✅ **FEITO NO CÓDIGO (2026-11-29).** `BlocoTikTok` no card do vídeo pronto (abaixo dos botões): estado da linha (`estadoDosVideos` na fila, ligado pelo `videoJobId`), "ver no TikTok ↗" quando há link, "abrir no painel do TikTok →" (âncora `#v{id}` nos itens do painel), "Pôr na fila do TikTok" com a conta conectada e "conectar o TikTok →" sem conta. Falha do TikTok (ex.: migration ausente) não derruba a tela. Os 4 estados com dados reais ficam para o TT14. **TT12 (P) Bloco "TikTok" no `/admin/videos`.** No card do vídeo `pronto`, logo abaixo do botão de Reels: linha
 `font-mono text-xs uppercase` "TIKTOK:" + `Pill` do estado da linha (`NA FILA`, `NO APP`, `PUBLICADO`, `FALHOU`, ou
 "FORA DA FILA" `text-muted`) + link "abrir no painel do TikTok →" (`/admin/tiktok#v{id}`); se não houver linha e a conta
 estiver conectada, `Button` "Pôr na fila do TikTok" (`intent=tiktok_fila`, chama `enfileirarVideo(id, "manual")`). A

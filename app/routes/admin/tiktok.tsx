@@ -41,6 +41,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const diasRefresh = refreshAte ? Math.floor((refreshAte.getTime() - Date.now()) / 86400_000) : null;
   const linha = (l: (typeof fila)[number]) => ({
     id: l.id,
+    videoJobId: Number((typeof l.payload === "string" ? JSON.parse(l.payload) : l.payload)?.videoJobId ?? 0) || null,
     post_id: l.post_id,
     title: l.title ?? "",
     status: l.status,
@@ -262,7 +263,7 @@ function ItemFila({ item, d, busy, onVer }: { item: Item; d: Dados; busy: boolea
     </Form>
   );
   return (
-    <li className="flex gap-4 border-b border-line py-4">
+    <li id={item.videoJobId ? `v${item.videoJobId}` : undefined} className="flex scroll-mt-4 gap-4 border-b border-line py-4">
       <button type="button" onClick={onVer} className="shrink-0" title="Ver o vídeo" disabled={!item.cover}>
         {item.cover ? (
           <img src={item.cover} alt="" width={108} height={192} className="h-[192px] w-[108px] border border-line object-cover hover:border-acc" loading="lazy" />

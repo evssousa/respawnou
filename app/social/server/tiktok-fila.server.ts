@@ -478,6 +478,17 @@ export async function listarTikTok(aba: "fila" | "enviados" = "fila", limite = 5
   );
 }
 
+/** Estado no TikTok de cada vídeo (para o /admin/videos): id do vídeo → linha da fila. */
+export async function estadoDosVideos(jobIds: number[]): Promise<Record<number, { id: number; status: StatusLinhaTikTok; permalink: string | null }>> {
+  if (!jobIds.length) return {};
+  const linhas = await query<{ id: number; status: StatusLinhaTikTok; permalink: string | null; job: number }>(
+    `SELECT id, status, permalink, CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.videoJobId')) AS UNSIGNED) AS job
+       FROM social_posts WHERE network = 'tiktok' AND kind = 'reel' AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.videoJobId')) AS UNSIGNED) IN (${jobIds.map(() => "?").join(",")})`,
+    jobIds,
+  );
+  return Object.fromEntries(linhas.map((l) => [Number(l.job), { id: l.id, status: l.status, permalink: l.permalink }]));
+}
+
 /** Números do topo do painel. */
 export async function resumoTikTok(): Promise<{ hoje: number; naFila: number; inbox24h: number; ultimo: Date | null }> {
   const c = await contadores();

@@ -23,6 +23,8 @@ import type { PreviaVoz } from "~/video/fila.server";
 import { ENERGIA_VOZ, perfilDaSecao, SECOES_VOZ, VIDEO, type VideoConfig } from "~/video/config";
 import { lerConfig, salvarConfig } from "~/video/config.server";
 import { ErroUpload } from "~/social/server/uploads.server";
+import { getContaTikTok } from "~/social/server/tiktok-conta.server";
+import { enfileirarVideo, estadoDosVideos } from "~/social/server/tiktok-fila.server";
 import { adicionarImagem, adicionarVideo, analisarVideoEnviado, aprovar, cancelarGeracao, descartar, lerPrevia, obterJob, listarJobs, listarPublicados, pedirPreviaVoz, pedirRoteiro, publicarReel, reabrir, resumoMes, salvarRoteiro } from "~/video/fila.server";
 import { caracteresDoRoteiro, palavrasDoRoteiro, textoFalado } from "~/video/roteiro";
 
@@ -63,6 +65,14 @@ async function carregar(request: Request) {
   const aba = abaDe(url.searchParams.get("aba") ?? (url.searchParams.get("nova") ? "pronuncia" : busca ? "publicados" : null));
   const [jobs, resumo, cfg, publicados] = await Promise.all([listarJobs(10), resumoMes(), lerConfig(), listarPublicados(busca)]);
   const pronunciaDono = await lerPronuncia();
+  // TikTok (docs/tiktok.md): estado de cada vídeo pronto na fila do TikTok. Falha (ex.: migration 023 ausente) não derruba a tela.
+  let tiktok: { conectado: boolean; linhas: Awaited<ReturnType<typeof estadoDosVideos>> } = { conectado: false, linhas: {} };
+  try {
+    const [c, linhas] = await Promise.all([getContaTikTok(), estadoDosVideos(jobs.filter((j) => j.status === "pronto").map((j) => j.id))]);
+    tiktok = { conectado: c.hasToken && c.token_status === "ok", linhas };
+  } catch {
+    /* sem TikTok */
+  }
   const previas: Record<number, PreviaVoz | null> = {};
   for (const j of jobs) if ((j.status === "aguardando" || j.status === "falhou") && j.script) previas[j.id] = await lerPrevia(j);
   return {
@@ -72,6 +82,7 @@ async function carregar(request: Request) {
     jobs,
     publicados,
     pronunciaDono,
+    tiktok,
     nova: (url.searchParams.get("nova") ?? "").slice(0, 40),
     busca,
     resumo,
@@ -152,6 +163,10 @@ export async function action({ request }: Route.ActionArgs) {
     if (intent === "publicar_reel") {
       const r = await publicarReel(id);
       return r === "ok" ? back("ok=reel") : back(`erro=${encodeURIComponent(r)}`);
+    }
+    if (intent === "tiktok_fila") {
+      const r = await enfileirarVideo(id, "manual");
+      return r.ok ? back("ok=tiktok") : back(`erro=${encodeURIComponent(`TikTok: ${r.motivo ?? "não entrou na fila"}`)}`);
     }
     if (intent === "reabrir") return (await reabrir(id)) ? back("ok=reaberto") : back(`erro=${encodeURIComponent("Este vídeo não pode ser reaberto agora.")}`);
     if (intent === "salvar" || intent === "ouvir" || intent === "aprovar" || intent === "refazer" || intent === "img_add" || intent === "vid_add") {
@@ -258,10 +273,30 @@ const MSG: Record<string, string> = {
   video_dividido: "Vídeo acrescentado (e o roteiro salvo). O vídeo vertical passou para tela dividida: o vídeo em cima, a imagem da matéria embaixo. Dá para voltar à tela cheia em Formato da tela.",
   pronuncia: "Pronúncias salvas. Valem para os próximos vídeos (não mudam a legenda).",
   reel: "Enviando ao Instagram… o vídeo leva alguns minutos para processar. Esta tela atualiza sozinha.",
+  tiktok: "Vídeo na fila do TikTok. Envie pelo painel do TikTok (ou espere o ciclo automático, se estiver ligado).",
   reaberto: "Vídeo reaberto: mexa no roteiro, nas imagens e no enquadramento e clique em Aprovar e gerar quando quiser.",
   aprovado: "Aprovado. O vídeo fica pronto em alguns minutos: recarregue a página.",
 };
 const ROTULO_STATUS: Record<string, string> = { aguardando: "aguardando você", aprovado: "aprovado, na fila do gerador", gerando: "gerando", pronto: "pronto", falhou: "falhou" };
+
+/** Linha "TikTok:" no vídeo pronto: estado na fila do TikTok e atalho para o painel (docs/tiktok.md, TT12). */
+function BlocoTikTok({ jobId, linha, conectado, busy }: { jobId: number; linha?: { status: string; permalink: string | null }; conectado: boolean; busy: boolean }) {
+  const pill: Record<string, string> = { pending: "pending", preview: "preview", sending: "sending", inbox: "inbox", published: "published", failed: "error", skipped: "skipped", expired: "expired" };
+  return (
+    <div className="flex flex-wrap items-center gap-3 font-mono text-xs uppercase">
+      <span className="font-bold text-body">TikTok:</span>
+      {linha ? <Pill status={pill[linha.status] ?? linha.status} /> : <span className="text-muted">fora da fila</span>}
+      {linha?.permalink && <a href={linha.permalink} target="_blank" rel="noreferrer" className="font-bold text-acc hover:text-paper">ver no TikTok ↗</a>}
+      {linha ? (
+        <a href={`/admin/tiktok#v${jobId}`} className="font-bold text-acc hover:text-paper">abrir no painel do TikTok →</a>
+      ) : conectado ? (
+        <Form method="post"><input type="hidden" name="id" value={jobId} /><Button name="intent" value="tiktok_fila" disabled={busy}>Pôr na fila do TikTok</Button></Form>
+      ) : (
+        <a href="/admin/tiktok" className="font-bold text-muted hover:text-acc">conectar o TikTok →</a>
+      )}
+    </div>
+  );
+}
 
 function Copiavel({ titulo, texto }: { titulo: string; texto: string }) {
   const [ok, setOk] = useState(false);
@@ -657,7 +692,7 @@ function CenaLinha({ i, c, fala, onFala, images, focus, max, jobId, fatos, usado
   );
 }
 
-function CartaoJob({ j, cfg, busy, dicionario, previa }: { j: Job; cfg: VideoConfig; busy: boolean; dicionario: ItemPronuncia[]; previa: PreviaVoz | null }) {
+function CartaoJob({ j, cfg, busy, dicionario, previa, tiktok }: { j: Job; cfg: VideoConfig; busy: boolean; dicionario: ItemPronuncia[]; previa: PreviaVoz | null; tiktok: { conectado: boolean; linha?: { status: string; permalink: string | null } } }) {
   const perfil = perfilDaSecao(j.section ?? "");
   const r = j.script;
   const palavras = r ? palavrasDoRoteiro(r) : 0;
@@ -781,6 +816,7 @@ function CartaoJob({ j, cfg, busy, dicionario, previa }: { j: Job; cfg: VideoCon
                   <input type="hidden" name="id" value={j.id} /><Button name="intent" value="descartar" disabled={busy}>Excluir vídeo</Button>
                 </Form>
               </div>
+              <BlocoTikTok jobId={j.id} linha={tiktok.linha} conectado={tiktok.conectado} busy={busy} />
               {j.ig_status === "falhou" && j.ig_error && <Notice tone="warn">Instagram: {j.ig_error}</Notice>}
               {j.captions && (
                 <div className="flex flex-col gap-3">
@@ -842,7 +878,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
         {d.jobs.length === 0 ? (
           <Card title="Vídeos"><p className="text-sm text-muted">Nenhum vídeo ainda. O próximo é escolhido sozinho depois das {cfg.hour}h (se estiver ligado), ou abra uma matéria e clique em “Fazer vídeo desta matéria”.</p></Card>
         ) : (
-          d.jobs.map((j) => <CartaoJob key={j.id} j={j} cfg={cfg} busy={busy} dicionario={juntarDicionario(d.pronunciaDono)} previa={d.previas[j.id] ?? null} />)
+          d.jobs.map((j) => <CartaoJob key={j.id} j={j} cfg={cfg} busy={busy} dicionario={juntarDicionario(d.pronunciaDono)} previa={d.previas[j.id] ?? null} tiktok={{ conectado: d.tiktok.conectado, linha: d.tiktok.linhas[j.id] }} />)
         )}
       </div>
 
