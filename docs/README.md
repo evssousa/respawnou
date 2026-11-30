@@ -110,7 +110,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ⏳ planejado (2026-11-28); 11 perguntas com recomendação |
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
-| 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | 🚧 TT1 a TT7 feitos (2026-11-29; migration 023; TT6 parte 2 vai com o TT9), próximo TT8; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
+| 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | 🚧 TT1 a TT8 feitos (2026-11-29; migration 023; TT6 parte 2 vai com o TT9), próximo TT9; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos

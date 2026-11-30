@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 no código; próximo: TT8. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 e TT8 no código; próximo: TT9. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -328,7 +328,7 @@ no log do mock na nova tentativa = 0); em `limite` fica `failed` sem gastar tent
 - `pausarTikTok(horas | "amanha", nota)`, `marcarTikTokInvalido(nota)`.
 Pronto quando: o TT6 passa usando estas funções (renovação incluída).
 
-**TT8 (M) OAuth no painel.** `app/routes/admin/tiktok-conectar.ts` (`loader`, só admin com `requireAdmin`): sem
+✅ **FEITO NO CÓDIGO (2026-11-29).** Rotas `admin/tiktok/conectar` e `admin/tiktok/callback` registradas; cookie/state/mensagens em `app/social/server/tiktok-oauth.server.ts`; o mock ganhou a tela `/auth` (aprova e volta com `code` e `state`; `?negar=1` = cancelar) e o `teste-cliente.ts` confere a volta, o cookie e o state errado recusado. Sem PKCE (o Login Kit web não exige; o cliente aceita se precisar). Até o TT11 o `/admin/tiktok` (destino da volta) ainda não existe. O teste de ponta a ponta (conta gravada e @ no painel) fica para o TT11 com banco. **TT8 (M) OAuth no painel.** `app/routes/admin/tiktok-conectar.ts` (`loader`, só admin com `requireAdmin`): sem
 `TIKTOK_CLIENT_KEY`/`SECRET` ou sem `SOCIAL_KEY` → volta para `/admin/tiktok?erro=...`; senão gera `state` (32 bytes hex),
 grava cookie `tt_state` (`HttpOnly; Secure; SameSite=Lax; Path=/admin/tiktok; Max-Age=600`) e redireciona para
 `urlAutorizacao(state)` com `scope=user.info.basic,video.upload,video.publish`.

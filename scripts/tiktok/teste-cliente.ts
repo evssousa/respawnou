@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { classificarTikTok } from "../../app/social/core/tiktok";
 import { creatorInfo, enviarArquivo, ErroTikTok, iniciarVideo, renovarToken, revogar, statusPublicacao, trocarCodigo, urlAutorizacao, usuario } from "../../app/social/server/tiktok.server";
+import { cookieApagar, cookieState, estadoConfere, lerCookieState, novoState, voltar } from "../../app/social/server/tiktok-oauth.server";
 import { iniciarMock } from "./mock-api";
 
 const mock = await iniciarMock(0); // porta livre
@@ -36,6 +37,22 @@ try {
   assert.equal(link.searchParams.get("redirect_uri"), "https://exemplo.test/admin/tiktok/callback");
   assert.equal(link.searchParams.get("state"), "estado-1");
   assert.equal(link.searchParams.get("code_challenge_method"), "S256");
+  // A "tela de login" do mock volta ao redirect_uri com code e o mesmo state (o callback confere com o cookie).
+  const volta = await fetch(urlAutorizacao("estado-2"), { redirect: "manual" });
+  const destino = new URL(volta.headers.get("location") ?? "");
+  assert.equal(`${destino.origin}${destino.pathname}`, "https://exemplo.test/admin/tiktok/callback");
+  assert.deepEqual([destino.searchParams.get("code"), destino.searchParams.get("state")], ["codigo-bom", "estado-2"]);
+  const st = novoState();
+  assert.match(st, /^[0-9a-f]{64}$/);
+  const ck = cookieState(st);
+  assert.ok(/HttpOnly/.test(ck) && /Secure/.test(ck) && /SameSite=Lax/.test(ck) && /Path=\/admin\/tiktok/.test(ck) && /Max-Age=600/.test(ck));
+  assert.equal(lerCookieState(`outro=1; ${ck.split(";")[0]}; x=2`), st);
+  assert.equal(estadoConfere(st, st), true);
+  assert.equal(estadoConfere("estado-2", st), false, "state errado é recusado");
+  assert.equal(estadoConfere(null, st), false);
+  assert.equal(estadoConfere(st, null), false);
+  assert.ok(/Max-Age=0/.test(cookieApagar()));
+  assert.equal(voltar("erro", "estado"), "/admin/tiktok?erro=estado");
   const t = await trocarCodigo("codigo-bom");
   assert.deepEqual([t.accessToken, t.refreshToken, t.openId], ["tok-1", "ref-1", "open-123"]);
   assert.ok(t.expiraEmSeg > 0 && t.refreshExpiraEmSeg > t.expiraEmSeg);

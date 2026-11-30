@@ -55,6 +55,17 @@ export function iniciarMock(porta = 4790, cenario: Cenario = "ok"): Promise<Mock
     const corpo = await ler(req);
     const caminho = url.pathname;
     try {
+      // Tela de login do TikTok (TIKTOK_AUTH_URL = {base}/auth): aprova na hora e volta ao redirect_uri com code e state.
+      // ?negar=1 simula o "Cancelar" (error=access_denied).
+      if (caminho === "/auth") {
+        const volta = new URL(url.searchParams.get("redirect_uri") ?? "");
+        if (url.searchParams.get("negar")) volta.searchParams.set("error", "access_denied");
+        else volta.searchParams.set("code", "codigo-bom");
+        volta.searchParams.set("state", url.searchParams.get("state") ?? "");
+        res.writeHead(302, { Location: volta.toString() });
+        return res.end();
+      }
+
       // OAuth
       if (caminho === "/v2/oauth/token/") {
         const f = new URLSearchParams(corpo.toString());
