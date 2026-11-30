@@ -14,23 +14,25 @@ aqui como na tela, entre aspas. Se algum botão estiver diferente, anote aqui e 
 ## 1. Conta do Respawnou no TikTok (no celular)
 
 1. Crie a conta com o e-mail do site. @ recomendado: o mesmo do Instagram (`respawnou.com.br`); se não deixar, `respawnou`.
-2. Mude para **conta comercial** (Business): Perfil → menu ☰ → "Configurações e privacidade" → "Conta" → "Mudar para
-   conta comercial" → categoria "Mídia e entretenimento". Com conta Business o link na bio funciona já.
-3. Foto: o logo. Bio curta (sugestão: "Notícias, reviews e guias de games todo dia."). Site: `https://respawnou.com.br/links`.
+2. **Deixe como conta pessoal** (decisão do dono em 2026-11-29: sem CNPJ). A API funciona igual e a conta pessoal usa
+   todos os sons, inclusive os em alta (a comercial só usa a biblioteca de músicas comerciais), o que combina com o
+   modo "Rascunho no app". O que se perde: o link clicável na bio só libera com 1.000 seguidores.
+3. Foto: o logo. Bio curta (sugestão: "Notícias, reviews e guias de games todo dia. respawnou.com.br"). Quando chegar a
+   1.000 seguidores, ponha o site `https://respawnou.com.br/links` no campo de site do perfil.
 
 ## 2. Conta de desenvolvedor
 
 1. Entre em `https://developers.tiktok.com` → "Log in" → faça login **com a conta do Respawnou** do passo 1
    (assim ela já fica dona do app).
 2. Se pedir cadastro, use o e-mail do site e aceite os termos.
-3. **Organização:** o TikTok recomenda criar o app em nome de uma organização (dá para pôr outras pessoas depois).
-   Recomendo criar a organização **Rede Kest Mídia Digital** (o mesmo nome do Mercado Pago; serve para os outros sites
-   depois). Se o painel pedir documento da empresa e você não tiver, escolha a opção individual.
+3. **Dono do app:** escolha a opção **individual** (sem CNPJ). O TikTok recomenda organização, mas aceita app de pessoa
+   física. Se o painel deixar criar organização só com um nome, sem documento, pode criar **Rede Kest Mídia Digital**
+   (serve para os outros sites depois); se pedir documento da empresa, fique no individual.
 
 ## 3. Criar o app
 
 1. Clique no ícone do perfil (canto superior direito) → "Manage apps" → **"Connect an app"**.
-2. "Select the app owner": escolha a organização (ou você) → "Confirm".
+2. "Select the app owner": escolha você (individual) ou a organização, se conseguiu criar → "Confirm".
 3. Na página do app, em cima, deixe em **Production** por enquanto e preencha o **App details**:
 
 | Campo | O que pôr |

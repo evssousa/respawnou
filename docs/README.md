@@ -177,7 +177,7 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **TikTok (2026-11-29), TT0:** seguir [tiktok-chaves.md](tiktok-chaves.md): conta Business do Respawnou, app no developers.tiktok.com, verificar o domínio (TXT no DNS da Hostinger ou me mandar o texto), Sandbox com a conta como usuário de teste e `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET` no Coolify. Depois me avisar para a TT14.
+- **TikTok (2026-11-29), TT0:** seguir [tiktok-chaves.md](tiktok-chaves.md): conta pessoal do Respawnou, app no developers.tiktok.com, verificar o domínio (TXT no DNS da Hostinger ou me mandar o texto), Sandbox com a conta como usuário de teste e `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET` no Coolify. Depois me avisar para a TT14.
 
 - **TikTok (2026-11-29, `tiktok.md`):** (1) responder, se quiser, as 10 perguntas do fim do plano (cada uma tem
   recomendação; a principal é o tipo de conta: Business recomendado); (2) passo TT0: criar a conta do TikTok do Respawnou,

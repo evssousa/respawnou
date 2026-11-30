@@ -569,7 +569,7 @@ Pré-requisito: o site já ter o módulo de vídeo funcionando (ordem de `modulo
 
 ## Perguntas em aberto (para o dono; cada uma tem recomendação, e sem resposta a execução segue a recomendação)
 
-1. **Tipo de conta e @:** Business (recomendado: link clicável na bio desde o 1º dia e estatísticas; as músicas ficam na
+1. **RESPONDIDA (2026-11-29): conta pessoal** (sem CNPJ; usa todos os sons, link na bio só com 1.000 seguidores). **Tipo de conta e @:** Business (recomendado: link clicável na bio desde o 1º dia e estatísticas; as músicas ficam na
    Biblioteca Comercial, que é a opção segura para um site com anúncios) ou pessoal/Criador (todos os sons em alta, mas
    link na bio só com 1.000 seguidores)? Qual @ (recomendado: o mesmo do Instagram, `respawnou.com.br`, se o TikTok
    aceitar; senão `respawnou`)?
