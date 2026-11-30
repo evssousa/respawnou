@@ -99,7 +99,7 @@ interface ExtraRodar {
 let cancelamentoAtual: (() => boolean) | null = null;
 export const ERRO_CANCELADO = "geração cancelada";
 
-async function rodar(cmd: string, args: string[], cwd: string, extra: ExtraRodar = {}): Promise<string> {
+export async function rodar(cmd: string, args: string[], cwd: string, extra: ExtraRodar = {}): Promise<string> {
   if (cancelamentoAtual?.()) throw new Error(ERRO_CANCELADO);
   for (let tentativa = 1; ; tentativa++) {
     try {

@@ -171,7 +171,7 @@ const limpa = (t: string) => t.replace(/[{}\\]/g, "").toLocaleUpperCase("pt-BR")
  */
 export function gerarAss(
   palavrasCenas: Palavra[],
-  opts: { margemV?: number; creditos?: { ini: number; fim: number; texto: string }[]; cores?: { texto: string; destaque: string; contorno: string; alerta?: string }; fonte?: string; termos?: string[]; /** "meio" = tela dividida: legenda centrada na divisa (y 960) e crédito no alto à esquerda. */ posicao?: "baixo" | "meio" } = {},
+  opts: { margemV?: number; creditos?: { ini: number; fim: number; texto: string }[]; cores?: { texto: string; destaque: string; contorno: string; alerta?: string }; fonte?: string; termos?: string[]; /** "meio" = tela dividida: legenda centrada na divisa (y 960) e crédito no alto à esquerda. */ posicao?: "baixo" | "meio"; /** "horizontal" = vídeo longo 1920×1080 (docs/video-horizontal.md); sem ela, o arquivo é o de sempre. */ tela?: "horizontal" } = {},
 ): string {
   const meio = opts.posicao === "meio";
   // Contorno um pouco mais grosso no meio (separa o texto da faixa verde e das duas imagens).
@@ -181,7 +181,8 @@ export function gerarAss(
   const fonte = opts.fonte ?? "Anton";
   const est = (hex: string) => corAss(hex).slice(0, -1); // nas linhas Style a cor não leva o "&" final
   const classes = classificar(palavrasCenas, opts.termos ?? []);
-  const pags = paginas(palavrasCenas, classes);
+  const horizontal = opts.tela === "horizontal";
+  const pags = horizontal ? paginas(palavrasCenas, classes, 6, 42) : paginas(palavrasCenas, classes);
   const eventos: string[] = [];
   const indice = new Map<Palavra, number>(palavrasCenas.map((p, i) => [p, i]));
   // Tags de cada palavra (cada uma define cor, escala e contorno inteiros, para não herdar da anterior).
@@ -205,15 +206,18 @@ export function gerarAss(
   for (const c of opts.creditos ?? []) eventos.push(`Dialogue: 1,${hms(c.ini)},${hms(c.fim)},Cred,,0,0,0,,${limpa(c.texto)}`);
   return `[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+PlayResX: ${horizontal ? 1920 : 1080}
+PlayResY: ${horizontal ? 1080 : 1920}
 WrapStyle: 0
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 ${
-    meio
+    horizontal
+      ? `Style: Cred,${fonte},26,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,2,0,1,3,0,9,64,64,104,1
+Style: Pal,${fonte},72,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,0,0,1,6,0,2,160,160,110,1`
+      : meio
       ? `Style: Cred,${fonte},30,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,2,0,1,3,0,7,64,48,312,1
 Style: Pal,${fonte},112,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,0,0,1,7,0,5,64,64,0,1`
       : `Style: Cred,${fonte},38,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,2,0,1,3,0,1,48,48,330,1

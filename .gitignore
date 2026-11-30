@@ -6,3 +6,7 @@ node_modules
 !.env.example
 *.log
 .DS_Store
+
+# Vídeo horizontal (teste local): material da Steam e saídas do protótipo
+scripts/video/fixtures/steam/
+scripts/video/saida/

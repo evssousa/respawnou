@@ -113,7 +113,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
 | 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | ✅ fase A no ar (2026-11-29): TT0 a TT15; vídeos vão para a caixa de entrada do app e o dono publica público (funciona sem auditoria). Fase B (publicar direto, TT16–TT18) é opcional; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
-| 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | ⏳ planejado (2026-11-30); **próximo: VH0, protótipo local do Resumo da semana** para o dono assistir antes do resto |
+| 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | 🚧 VH0 feito (2026-11-30): protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (2:39); **próximo: VH1, ajustes depois que o dono assistir** |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
@@ -186,7 +186,7 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **Vídeo horizontal (2026-11-30, `video-horizontal.md`):** quando o protótipo (VH0) ficar pronto, assistir ao
+- **Vídeo horizontal (2026-11-30, `video-horizontal.md`):** assistir ao protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (e `miniatura-a.jpg`, `miniatura-b.jpg`, `youtube.txt` na mesma pasta) e dizer o que mudar (VH1). Responder, se quiser, as 11 perguntas do fim do plano.
   `resumo.mp4` em tela cheia e no celular, olhar as 2 miniaturas e dizer o que mudar (ritmo, tamanhos, sons, prévias,
   tela final). Responder, se quiser, as 11 perguntas do fim do plano (cada uma tem recomendação; as principais: voz do
   protótipo, áudio original do trailer, o que fazer se o Resumo não for aprovado até domingo 9h).

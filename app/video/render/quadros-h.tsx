@@ -1,0 +1,201 @@
+// NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
+// Quadros do vídeo horizontal (satori → PNG 1920×1080, docs/video-horizontal.md "Direção visual"): vinheta, cartão do número,
+// contador + marca, prévia, painel do dividido, tela final, cartões novos (status, citação) e miniaturas 1280×720.
+// Cantos retos, cores e fontes da marca. Margens seguras: 64 px nas laterais, 40 px no topo.
+import { COR, SOCIAL } from "~/social/config";
+import { cortar } from "~/social/core/texto";
+import { ANTON, MONO, caixa } from "~/social/render/ui";
+import { FONTES } from "~/social/config";
+
+const W = 1920;
+const H = 1080;
+const INTER = FONTES.corpo;
+
+const Marca = ({ tam, cor = COR.texto }: { tam: number; cor?: string }) => (
+  <div style={{ display: "flex", fontFamily: ANTON, fontSize: tam, color: cor, lineHeight: 1 }}>
+    <span>{caixa(SOCIAL.marca)}</span>
+    <span style={{ color: COR.destaque }}>.</span>
+  </div>
+);
+
+/** Fundo da vinheta e da tela final: quase preto com a grade fina. */
+export function FundoGrade({ grade }: { grade: string }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H, backgroundColor: COR.fundo }}>
+      <img src={grade} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
+    </div>
+  );
+}
+
+/** Texto da vinheta (transparente; entra por cima do fundo com fade e subida). */
+export function VinhetaTexto({ titulo, linha }: { titulo: string; linha: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: W, height: H, paddingBottom: 120 }}>
+      <Marca tam={180} />
+      <div style={{ display: "flex", marginTop: 26, fontFamily: MONO, fontWeight: 700, fontSize: 40, letterSpacing: 6, color: COR.destaque }}>{caixa(titulo)}</div>
+      <div style={{ display: "flex", marginTop: 18, fontFamily: INTER, fontWeight: 600, fontSize: 32, color: COR.corpo }}>{caixa(linha)}</div>
+    </div>
+  );
+}
+
+/** Cartão do número: gradiente da esquerda, chip de status, número gigante e o título curto (até 2 linhas). */
+export function CartaoNumero({ posicao, titulo, status }: { posicao: number; titulo: string; status?: "confirmado" | "rumor" | null }) {
+  const tamTitulo = titulo.length > 22 ? 84 : 96;
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H }}>
+      <div style={{ position: "absolute", left: 0, top: 0, width: 1240, height: H, backgroundImage: "linear-gradient(to right, rgba(6,8,7,0.92), rgba(6,8,7,0.75) 55%, rgba(6,8,7,0))" }} />
+      {status && (
+        <div style={{ position: "absolute", left: 104, top: 150, display: "flex", padding: "8px 14px", backgroundColor: status === "rumor" ? COR.alerta : COR.destaque, color: COR.sobreDestaque, fontFamily: MONO, fontWeight: 700, fontSize: 24, letterSpacing: 2 }}>
+          {status === "rumor" ? "RUMOR" : "CONFIRMADO"}
+        </div>
+      )}
+      <div style={{ position: "absolute", left: 96, top: 170, display: "flex", fontFamily: ANTON, fontSize: 440, lineHeight: 1, color: COR.destaque, textShadow: `0 8px 0 ${COR.fundo}` }}>{`#${posicao}`}</div>
+      <div style={{ position: "absolute", left: 104, top: 660, width: 1100, display: "flex", fontFamily: ANTON, fontSize: tamTitulo, lineHeight: 1.02, color: COR.texto, textShadow: `0 6px 0 ${COR.fundo}` }}>{caixa(cortar(titulo, 40))}</div>
+    </div>
+  );
+}
+
+/** Contador "#3 DE 7" no alto à esquerda e a marca d'água no alto à direita (aparecem juntos depois do número). */
+export function Hud({ posicao, total, mostrarContador = true }: { posicao: number; total: number; mostrarContador?: boolean }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H }}>
+      {mostrarContador && (
+        <div style={{ position: "absolute", left: 64, top: 40, height: 76, display: "flex", alignItems: "center", padding: "0 24px", backgroundColor: "rgba(12,17,12,0.88)", borderLeft: `8px solid ${COR.destaque}` }}>
+          <span style={{ fontFamily: ANTON, fontSize: 52, color: COR.destaque, lineHeight: 1 }}>{`#${posicao}`}</span>
+          <span style={{ marginLeft: 14, fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>{`DE ${total}`}</span>
+        </div>
+      )}
+      <div style={{ position: "absolute", right: 64, top: 52, display: "flex", opacity: 0.85 }}>
+        <Marca tam={34} />
+      </div>
+    </div>
+  );
+}
+
+/** Texto da prévia ("AINDA VEM / O #1 DA SEMANA"), centralizado. */
+export function PreviaTexto({ rotulo, titulo }: { rotulo: string; titulo: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: W, height: H, paddingBottom: 140 }}>
+      <div style={{ display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 30, letterSpacing: 6, color: COR.destaque }}>{caixa(rotulo)}</div>
+      <div style={{ display: "flex", marginTop: 8, fontFamily: ANTON, fontSize: 120, color: COR.texto, textShadow: `0 6px 0 ${COR.fundo}` }}>{caixa(titulo)}</div>
+    </div>
+  );
+}
+
+/** Painel direito do dividido (transparente à esquerda), com o cartão centralizado. */
+export function PainelDividido({ cartao, largura, altura }: { cartao: string | null; largura: number; altura: number }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H }}>
+      <div style={{ position: "absolute", left: 1200, top: 0, width: 720, height: H, backgroundColor: COR.painel, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {cartao && <img src={cartao} width={largura} height={altura} />}
+      </div>
+      <div style={{ position: "absolute", left: 1200, top: 0, width: 6, height: H, backgroundColor: COR.destaque }} />
+    </div>
+  );
+}
+
+/** Tela final (12 s): pergunta à esquerda, zonas do vídeo sugerido e do "inscrever-se" à direita. */
+export function TelaFinal({ grade, pergunta, dominio }: { grade: string; pergunta: string; dominio: string }) {
+  const tam = pergunta.length > 60 ? 68 : 84;
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H, backgroundColor: COR.fundo }}>
+      <img src={grade} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
+      <div style={{ position: "absolute", left: 120, top: 220, width: 820, display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 32, letterSpacing: 4, color: COR.destaque }}>E VOCÊ?</div>
+        <div style={{ display: "flex", marginTop: 18, fontFamily: ANTON, fontSize: tam, lineHeight: 1.04, color: COR.texto }}>{caixa(cortar(pergunta, 90))}</div>
+        <div style={{ display: "flex", marginTop: 26, fontFamily: INTER, fontWeight: 600, fontSize: 32, color: COR.corpo }}>Comenta aqui embaixo</div>
+      </div>
+      <div style={{ position: "absolute", left: 120, top: 960, display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 28, color: COR.apagado }}>{dominio}</div>
+      <div style={{ position: "absolute", left: 1000, top: 240, width: 800, height: 450, border: `2px solid ${COR.linhaSuave}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>PRÓXIMO VÍDEO</div>
+      <div style={{ position: "absolute", left: 1000, top: 760, width: 200, height: 200, borderRadius: 100, border: `2px solid ${COR.linhaSuave}`, display: "flex" }} />
+      <div style={{ position: "absolute", left: 1230, top: 838, display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>INSCREVA-SE</div>
+    </div>
+  );
+}
+
+// ─── Cartões novos (mesmo visual dos cartões do vertical: painel escuro, barra verde, rótulo mono) ─────────────────────
+
+const LARGURA = 932;
+function BaseH({ altura, rotulo, children }: { altura: number; rotulo: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: "flex", width: LARGURA, height: altura + 80, padding: 40 }}>
+      <div style={{ display: "flex", width: 852, height: altura, backgroundColor: "rgba(6,8,7,0.88)", borderTop: `2px solid ${COR.linhaSuave}`, borderRight: `2px solid ${COR.linhaSuave}`, borderBottom: `2px solid ${COR.linhaSuave}`, boxShadow: "0 20px 48px rgba(0,0,0,0.55)" }}>
+        <div style={{ display: "flex", width: 10, height: altura, backgroundColor: COR.destaque }} />
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "30px 40px 34px 36px" }}>
+          <div style={{ display: "flex", marginBottom: 16, fontFamily: MONO, fontWeight: 700, fontSize: 26, color: COR.destaque, letterSpacing: 2 }}>{rotulo}</div>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+export const ALTURA_STATUS = 260;
+export const ALTURA_CITACAO = 360;
+
+export function CartaoStatus({ valor, fonte }: { valor: "confirmado" | "rumor"; fonte: string }) {
+  return (
+    <BaseH altura={ALTURA_STATUS} rotulo="SITUAÇÃO">
+      <div style={{ display: "flex" }}>
+        <div style={{ display: "flex", padding: "10px 24px", backgroundColor: valor === "rumor" ? COR.alerta : COR.destaque, color: COR.sobreDestaque, fontFamily: ANTON, fontSize: 84, lineHeight: 1.05 }}>{valor === "rumor" ? "RUMOR" : "CONFIRMADO"}</div>
+      </div>
+      <div style={{ display: "flex", marginTop: 16, fontFamily: INTER, fontWeight: 600, fontSize: 30, color: COR.corpo }}>{`Fonte: ${cortar(fonte, 40)}`}</div>
+    </BaseH>
+  );
+}
+
+export function CartaoCitacao({ texto, fonte }: { texto: string; fonte: string }) {
+  return (
+    <BaseH altura={ALTURA_CITACAO} rotulo="O QUE DISSERAM">
+      <div style={{ display: "flex" }}>
+        <div style={{ display: "flex", fontFamily: ANTON, fontSize: 120, lineHeight: 0.8, color: COR.destaque, marginRight: 16 }}>“</div>
+        <div style={{ display: "flex", flex: 1, fontFamily: INTER, fontWeight: 600, fontSize: 34, lineHeight: 1.3, color: COR.texto }}>{cortar(texto, 120)}</div>
+      </div>
+      <div style={{ display: "flex", marginTop: 14, fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>{caixa(cortar(fonte, 44))}</div>
+    </BaseH>
+  );
+}
+
+// ─── Miniaturas 1280×720 ───────────────────────────────────────────────────────────────────────────────────────────
+
+const MW = 1280;
+const MH = 720;
+const Chip = ({ texto }: { texto: string }) => (
+  <div style={{ position: "absolute", left: 64, top: 48, display: "flex", padding: "10px 18px", backgroundColor: COR.destaque, color: COR.sobreDestaque, fontFamily: MONO, fontWeight: 700, fontSize: 34 }}>{texto}</div>
+);
+
+/** A, "palavra forte": arte em tela cheia, gradiente da esquerda e até 3 palavras gigantes (uma em verde). */
+export function MiniaturaA({ arte, palavras, destaque, chip }: { arte: string; palavras: string[]; destaque: number; chip: string }) {
+  const tam = palavras.some((p) => p.length > 8) ? 132 : 168;
+  return (
+    <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
+      <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />
+      <div style={{ position: "absolute", left: 0, top: 0, width: MW * 0.62, height: MH, backgroundImage: "linear-gradient(to right, rgba(6,8,7,0.92), rgba(6,8,7,0))" }} />
+      <Chip texto={chip} />
+      <div style={{ position: "absolute", left: 64, top: 150, display: "flex", flexDirection: "column" }}>
+        {palavras.slice(0, 3).map((p, i) => (
+          <div key={i} style={{ display: "flex", fontFamily: ANTON, fontSize: tam, lineHeight: 0.92, color: i === destaque ? COR.destaque : COR.texto, textShadow: `0 6px 0 ${COR.fundo}` }}>{caixa(p)}</div>
+        ))}
+      </div>
+      <div style={{ position: "absolute", left: 0, top: MH - 14, width: MW, height: 14, backgroundColor: COR.destaque }} />
+    </div>
+  );
+}
+
+/** B, "número": arte escurecida, "#1" gigante à direita e 2 palavras à esquerda. */
+export function MiniaturaB({ arte, palavras, chip }: { arte: string; palavras: string[]; chip: string }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
+      <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />
+      <div style={{ position: "absolute", left: 0, top: 0, width: MW, height: MH, backgroundColor: "rgba(6,8,7,0.25)" }} />
+      <div style={{ position: "absolute", left: 0, top: 0, width: MW * 0.6, height: MH, backgroundImage: "linear-gradient(to right, rgba(6,8,7,0.9), rgba(6,8,7,0))" }} />
+      <Chip texto={chip} />
+      <div style={{ position: "absolute", left: 64, top: 190, display: "flex", flexDirection: "column" }}>
+        {palavras.slice(0, 2).map((p, i) => (
+          <div key={i} style={{ display: "flex", fontFamily: ANTON, fontSize: p.length > 9 ? 110 : 140, lineHeight: 0.95, color: COR.texto, textShadow: `0 6px 0 ${COR.fundo}` }}>{caixa(p)}</div>
+        ))}
+      </div>
+      <div style={{ position: "absolute", right: 64, top: 150, display: "flex", fontFamily: ANTON, fontSize: 360, lineHeight: 1, color: COR.destaque, textShadow: `0 8px 0 ${COR.fundo}` }}>#1</div>
+      <div style={{ position: "absolute", left: 0, top: MH - 14, width: MW, height: 14, backgroundColor: COR.destaque }} />
+    </div>
+  );
+}

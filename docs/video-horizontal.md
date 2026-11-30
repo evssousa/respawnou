@@ -283,6 +283,18 @@ trailer; o libass só tem o TTF da Anton, então o crédito também é Anton): t
 
 ### VH0 (G) Protótipo local do "Resumo da semana" com 3 blocos — PRIMEIRA ENTREGA
 
+✅ **FEITO (2026-11-30), esperando o dono assistir (VH1).** Gerado com a voz do Windows ("Microsoft Maria", pt-BR) e o
+material da Steam de Lords of the Fallen II (4767480), Red Dead Redemption 2 (1174180) e Hollow Knight: Silksong
+(1030300), com fatos das 3 matérias do site. Resultado: `scripts/video/saida/resumo-teste/resumo.mp4`, 2:39, 1920×1080/30,
+AAC estéreo; capítulos 0:00 Abertura · 0:14 #3 · 1:02 #2 · 1:46 #1 · 2:20 Fechamento; na ElevenLabs custaria ~1.513 créditos.
+**Achados:** (1) a API da Steam só entrega trailer em streaming (`hls_h264`, `dash_*`), sem MP4: o `baixar-steam.ts` baixa do
+HLS com o ffmpeg (`-c copy`, até 90 s). (2) **Tempo: 1.722 s (29 min) no PC do dono com o preset `medium`** (blocos de ~45 s
+levam 6–7 min cada: os cortes e o Ken Burns em 1080p pesam). Na VPS de 1 vCPU seria bem pior: medir com `--rapido`
+(`veryfast`, 1 thread) e, se preciso, preparar os cortes em 720p e só a passada final em 1080p (VH1). (3) Trailers com
+tarjas pretas embutidas (letterbox, ex.: Lords of the Fallen) aparecem com as tarjas: aplicar `cropdetect` antes do corte (VH1).
+Simplificações do protótipo em relação ao texto acima: o `--rapido` só troca o preset (não reduz para 960×540); `--parte` e
+`--voz eleven` ficaram para o VH7; o tom verde da prévia é uma camada a 18% por cima (sem o deslocamento de "falha").
+
 Meta: o dono roda um comando (ou o executor roda e entrega o caminho) e assiste a um MP4 1920×1080 de ~2,5 min com a
 receita inteira: gancho, vinheta, #3, prévia, #2, #1, fechamento, tela final; mais as 2 miniaturas e o texto do YouTube.
 Sem banco, sem painel, sem crédito. Nada aqui muda o vertical.
