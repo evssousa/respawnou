@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 📝 plano (2026-11-29). Nada implementado. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 feito; próximo: TT2. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -216,7 +216,7 @@ Cada passo termina com `npm run typecheck`; antes de qualquer push, `npm run bui
 
 ### Fase A — base e rascunho automático no app (sem auditoria)
 
-**TT1 (P) Isolar o Instagram das linhas do TikTok.** Em `app/social/server/fila.server.ts`: `recuperarPresas` passa a
+✅ **FEITO (2026-11-29).** **TT1 (P) Isolar o Instagram das linhas do TikTok.** Em `app/social/server/fila.server.ts`: `recuperarPresas` passa a
 filtrar `network = 'instagram'` (hoje pega `sending` de qualquer rede e chamaria a API da Meta para um `publish_id` do
 TikTok); `contar()` de `enfileirarRecentes` com `network = 'instagram'`. Em `app/routes/links.tsx`, `AND s.network =
 'instagram'` (a `/links` lista só o feed do Instagram). Pronto quando:

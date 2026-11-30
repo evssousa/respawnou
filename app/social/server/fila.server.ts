@@ -245,7 +245,7 @@ async function enviar(l: LinhaFila, conta: Conta, token: string): Promise<void> 
 
 /** Linha presa em `sending` (o processo caiu): confere o contêiner para não postar duas vezes. */
 async function recuperarPresas(token: string | null): Promise<void> {
-  const presas = await query<LinhaFila>("SELECT * FROM social_posts WHERE status = 'sending' AND locked_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE");
+  const presas = await query<LinhaFila>("SELECT * FROM social_posts WHERE network = 'instagram' AND status = 'sending' AND locked_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE");
   for (const l of presas) {
     const r = await conferirContainer(l, token);
     if (r === "sim") continue;
