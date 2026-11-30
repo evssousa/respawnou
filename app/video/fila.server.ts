@@ -17,7 +17,7 @@ import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../scripts/
 import { VIDEO, vozDaSecao, ENERGIA_VOZ } from "./config";
 import { lerConfig } from "./config.server";
 import { exec, hasDatabase, query } from "./db";
-import { gerarVideo, textoDaFala, vozPorPartes } from "./gerador.server";
+import { gerarVideo, SAIDA_SEM_MUSICA, textoDaFala, vozPorPartes } from "./gerador.server";
 import { legendasDoVideo } from "./legendas";
 import { fechamentoFinal, partesDoRoteiro, perguntaDoFechamento, textoFalado, type Imagem, type Roteiro } from "./roteiro";
 import type { ItemPronuncia } from "./pronuncia";
@@ -424,7 +424,8 @@ export async function processarFilaNoServidor(): Promise<void> {
         progresso(1, "Começando");
         const out = await gerarVideo(pacote, dir, { qualidade: "leve", progresso, cacheVoz: dirPrevia(), cancelado: () => cancelados.has(pacote.id) });
         if (cancelados.has(pacote.id)) throw new Error("geração cancelada");
-        await concluir(pacote.id, { video: await readFile(join(dir, "saida.mp4")), capa: out.capa, chars: out.chars, duracao: out.duracao });
+        const semMusica = await readFile(join(dir, SAIDA_SEM_MUSICA)).catch(() => undefined);
+        await concluir(pacote.id, { video: await readFile(join(dir, "saida.mp4")), videoSemMusica: semMusica, capa: out.capa, chars: out.chars, duracao: out.duracao });
         esperasDeProcesso.delete(pacote.id);
       } catch (err) {
         let msg = String((err as Error)?.message ?? err);
@@ -472,7 +473,7 @@ export async function cancelarGeracao(id: number): Promise<boolean> {
 /** Apaga do disco o MP4 e a capa de um job (só caminhos de /media/video). */
 async function apagarArquivosDoJob(id: number): Promise<void> {
   const [v] = await query<{ video: string | null; cover: string | null }>("SELECT video, cover FROM video_jobs WHERE id = ?", [id]);
-  for (const f of [v?.video, v?.cover]) {
+  for (const f of [v?.video, v?.cover, v?.video ? caminhoSemMusica(v.video) : null]) {
     if (!f || !/^\/media\/video\/\d{4}\/\d{2}\/[\w.-]+$/.test(f)) continue;
     await rm(join(mediaDir(), f.slice("/media/".length)), { force: true }).catch(() => undefined);
   }
@@ -663,7 +664,7 @@ async function gerarPreviaVoz(id: number): Promise<void> {
 }
 
 /** Grava o vídeo e a capa enviados pelo worker e marca `pronto` (com as legendas por rede). */
-export async function concluir(id: number, arq: { video: Buffer; capa: Buffer; chars: number; duracao: number }): Promise<void> {
+export async function concluir(id: number, arq: { video: Buffer; videoSemMusica?: Buffer; capa: Buffer; chars: number; duracao: number }): Promise<void> {
   const [j] = await query<Record<string, unknown>>("SELECT * FROM video_jobs WHERE id = ?", [id]);
   if (!j) throw new Error("job não existe");
   const job = linha(j);
@@ -674,6 +675,8 @@ export async function concluir(id: number, arq: { video: Buffer; capa: Buffer; c
   await mkdir(join(mediaDir(), dir), { recursive: true });
   await writeFile(join(mediaDir(), dir, `v${id}-${hash}.mp4`), arq.video);
   await writeFile(join(mediaDir(), dir, `v${id}-${hash}.jpg`), arq.capa);
+  // Versão do TikTok, sem a música de fundo (o som em alta entra no app). Mesmo nome com "-tiktok": ver caminhoSemMusica().
+  if (arq.videoSemMusica) await writeFile(join(mediaDir(), dir, `v${id}-${hash}-tiktok.mp4`), arq.videoSemMusica);
   const legendas = e && job.script ? legendasDoVideo(e, escolherModelo(e), job.script, urlDaMateria(e)) : null;
   await exec(
     "UPDATE video_jobs SET status = 'pronto', progress = NULL, video = ?, cover = ?, chars = ?, duration_s = ?, captions = ?, error = NULL, locked_at = NULL, rendered_at = UTC_TIMESTAMP() WHERE id = ?",
@@ -690,6 +693,9 @@ export async function concluir(id: number, arq: { video: Buffer; capa: Buffer; c
     })
     .catch((e) => console.warn(`[tiktok] gancho do vídeo ${id} falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`));
 }
+
+/** Endereço da versão sem música (TikTok) de um vídeo: `/media/video/.../v12-ab12cd34.mp4` → `...-tiktok.mp4`. */
+export const caminhoSemMusica = (video: string) => video.replace(/\.mp4$/, "-tiktok.mp4");
 
 export const falhar = (id: number, msg: string) => exec("UPDATE video_jobs SET status = 'falhou', progress = NULL, error = ?, locked_at = NULL WHERE id = ?", [msg.slice(0, 900), id]);
 
@@ -806,7 +812,7 @@ export async function limparArquivos(): Promise<number> {
   }
   let n = 0;
   for (const v of velhos) {
-    for (const f of [v.video, v.cover]) {
+    for (const f of [v.video, v.cover, v.video ? caminhoSemMusica(v.video) : null]) {
       if (!f || !/^\/media\/video\/\d{4}\/\d{2}\/[\w.-]+$/.test(f)) continue;
       await rm(join(mediaDir(), f.slice("/media/".length)), { force: true }).catch(() => undefined);
     }

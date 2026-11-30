@@ -91,6 +91,8 @@ etc.). A tabela de TT5 usa esses nomes; conferir a lista atual ao implementar.
 10. **Vídeo por `FILE_UPLOAD`** (o servidor manda os bytes): não depende de domínio verificado nem de o robô do TikTok
     baixar da CDN.
 
+> **2026-11-29:** o TikTok recebe a versão **sem a música de fundo** (`*-tiktok.mp4`, só voz e efeitos), para o som em alta do app ser a única música. Ver `decisoes.md`.
+
 ## Arquivos afetados
 
 ### Genéricos (G, copiar igual para outro site) e do site (E)

@@ -4,6 +4,18 @@ Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
 
 
+
+## 2026-11-29 — TikTok recebe o vídeo sem a música de fundo
+
+- Pedido do dono: o som em alta posto no app do TikTok brigava com a nossa trilha. Agora o gerador grava, ao lado do
+  `v{id}-{hash}.mp4`, um `v{id}-{hash}-tiktok.mp4`: a mesma imagem (copiada, sem recodificar) com áudio só de voz e
+  efeitos, sem a trilha (os whoosh das transições vêm junto da trilha e também saem). `comandoSemMusica` em
+  `scripts/video/ffmpeg.ts`, chamado nos dois caminhos (tela cheia e dividida) de `app/video/gerador.server.ts`;
+  falha não derruba o vídeo. A fila do TikTok manda a versão `-tiktok` quando existe; Instagram e YouTube seguem com o
+  vídeo principal. Exclusão e limpeza de 30 dias apagam as duas. Vídeos prontos antes desta mudança não têm a versão
+  sem música (a voz não fica guardada separada): para tê-la, "Editar e refazer" o vídeo.
+- Teste local (voz falsa): mesmo MD5 da imagem nas duas versões; diferença de áudio = a trilha (−34 dB médio).
+
 ## 2026-11-29 — Hashtags sempre em minúsculas (Instagram, YouTube, TikTok)
 
 - Pedido do dono. `hashtags()` (`app/social/core/legenda.ts`) e `hashtagsTikTok()` já geram em minúsculas; o título do

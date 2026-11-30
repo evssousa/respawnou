@@ -234,3 +234,25 @@ export function montar(plano: PlanoMontagem): { args: string[]; filtro: string }
   );
   return { args, filtro };
 }
+
+
+/**
+ * Versão do vídeo para o TikTok (docs/tiktok.md): a MESMA imagem (copiada, sem recodificar) com o áudio só de voz e efeitos,
+ * sem a trilha (nem os whoosh, que vêm junto da trilha). Assim o som em alta escolhido no app do TikTok é a única música.
+ * Mesma voz normalizada da montagem principal (loudnorm -14 LUFS).
+ */
+export function comandoSemMusica(o: { entrada: string; audio: string; efeitos?: { arquivo: string; volume: number }; total: number; saida: string }): string[] {
+  const filtro = o.efeitos
+    ? `[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=2[vz];[2:a]volume=${o.efeitos.volume}[efx];[vz][efx]amix=inputs=2:duration=first:dropout_transition=0,volume=2,alimiter=limit=0.95[aout]`
+    : `[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=2[aout]`;
+  return [
+    "-y", "-hide_banner", "-loglevel", "error",
+    "-i", o.entrada, "-i", o.audio, ...(o.efeitos ? ["-i", o.efeitos.arquivo] : []),
+    "-filter_complex", filtro,
+    "-map", "0:v", "-map", "[aout]",
+    "-t", o.total.toFixed(3),
+    "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+    "-movflags", "+faststart",
+    o.saida,
+  ];
+}

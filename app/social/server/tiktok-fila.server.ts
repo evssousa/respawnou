@@ -197,8 +197,19 @@ async function enviarLinha(l: LinhaTikTok, conta: ContaTikTok, token: string, en
   // O vídeo ainda existe?
   const jobId = lerJson<{ videoJobId?: number }>(l.payload, {}).videoJobId;
   const [job] = jobId ? await query<{ video: string | null; duration_s: number | null }>("SELECT video, duration_s FROM video_jobs WHERE id = ?", [jobId]) : [];
-  const caminho = job?.video?.startsWith("/media/") ? join(mediaDir(), job.video.slice("/media/".length)) : null;
-  const tamanho = caminho ? await stat(caminho).then((s) => s.size).catch(() => 0) : 0;
+  // Preferência: a versão sem a música de fundo (o som em alta entra no app); vídeos antigos só têm o principal.
+  const local = (src: string) => join(mediaDir(), src.slice("/media/".length));
+  const candidatos = job?.video?.startsWith("/media/") ? [local(job.video.replace(/\.mp4$/, "-tiktok.mp4")), local(job.video)] : [];
+  let caminho: string | null = null;
+  let tamanho = 0;
+  for (const c of candidatos) {
+    tamanho = await stat(c).then((s) => s.size).catch(() => 0);
+    if (tamanho) {
+      caminho = c;
+      break;
+    }
+  }
+  if (caminho) console.log(`[tiktok] linha ${l.id}: enviando ${caminho.endsWith("-tiktok.mp4") ? "a versão sem música" : "o vídeo principal (sem versão sem música)"}`);
   if (!caminho || !tamanho) {
     await exec("UPDATE social_posts SET status = 'skipped', error = 'vídeo apagado ou não encontrado', locked_at = NULL WHERE id = ?", [l.id]);
     return "vídeo não encontrado";

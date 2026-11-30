@@ -17,7 +17,7 @@ import { gerarQuadros } from "./render/quadros.server";
 import { type Alinhamento, gerarAss, palavrasDoAlinhamento, segmentos } from "../../scripts/video/ass";
 import { alinhamentoFalso, sintetizar } from "../../scripts/video/elevenlabs";
 import { type ItemPronuncia, montarFala, remapear, semTags } from "../../scripts/video/falar";
-import { type Clip, comandoClipeVideo, instantesTransicao, montar, type PlanoMontagem, TRANSICAO } from "../../scripts/video/ffmpeg";
+import { type Clip, comandoClipeVideo, comandoSemMusica, instantesTransicao, montar, type PlanoMontagem, TRANSICAO } from "../../scripts/video/ffmpeg";
 import { comandoCorteTopo, comandoJuntarTopo, comandoJuntarTopoRecodificando, DIVIDIDO, gruposBaixo, quadrosDosCortes } from "../../scripts/video/dividido";
 import { type EnquadramentoTopo, enquadramentoTopoValido, layoutDoRoteiro } from "./layout";
 import { comandoEfeitos, filtrarEventos, somDoCartao } from "../../scripts/video/efeitos";
@@ -537,6 +537,7 @@ async function gerarVideoInterno(p: PacoteVideo, dir: string, o: OpcoesGerador):
   };
   o.fase?.("montagem");
   await montarPassadas(planoMontagem, ff, dir, o);
+  await versaoSemMusica(ff, dir, audio, efeitos, seg.total);
 
   o.fase?.("capa");
   o.progresso?.(97, "Capa");
@@ -591,6 +592,18 @@ async function efeitosDoVideo(p: PacoteVideo, cartoes: Cartoes, total: number, f
 }
 
 /** Servidor com poucos recursos: duas passadas, cada uma com metade das entradas (cada entrada do ffmpeg usa threads). */
+/** Nome do arquivo da versão sem música (TikTok), ao lado do saida.mp4. */
+export const SAIDA_SEM_MUSICA = "saida-tiktok.mp4";
+
+/** Gera a versão do TikTok (voz + efeitos, sem a trilha). Falha não derruba o vídeo: o TikTok usa o principal. */
+async function versaoSemMusica(ff: string, dir: string, audio: string, efeitos: { arquivo: string; volume: number } | undefined, total: number): Promise<void> {
+  try {
+    await rodar(ff, comandoSemMusica({ entrada: "saida.mp4", audio, efeitos, total, saida: SAIDA_SEM_MUSICA }), dir);
+  } catch (err) {
+    console.warn("[video] versão sem música (TikTok) não saiu; o TikTok recebe o vídeo principal:", String((err as Error)?.message ?? err).slice(0, 120));
+  }
+}
+
 async function montarPassadas(plano: PlanoMontagem, ff: string, dir: string, o: OpcoesGerador): Promise<void> {
   const duas = !!plano.leve;
   for (const etapa of duas ? ([1, 2] as const) : ([0] as const)) {
@@ -726,6 +739,7 @@ async function gerarDividido(c: { p: PacoteVideo; dir: string; o: OpcoesGerador;
     dir,
     o,
   );
+  await versaoSemMusica(ff, dir, c.audio, efeitos, seg.total);
 
   // 8) Capa: NÃO dividida (pedido do dono). A imagem da capa em tela cheia (enquadramento 9:16 dela) + moldura + cartão de título,
   //    igual à capa da tela cheia.
