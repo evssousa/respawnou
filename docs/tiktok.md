@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT4 feitos; próximo: TT5. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos; próximo: TT6. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -289,7 +289,7 @@ typecheck passa e nada mais muda.
 Pronto quando: `npx tsx --tsconfig tsconfig.json app/social/core/tiktok.teste.ts` termina com "ok" (rodar de `C:\` com
 letra maiúscula).
 
-**TT5 (M) Cliente `app/social/server/tiktok.server.ts`.** `const API = process.env.TIKTOK_API_BASE ??
+✅ **FEITO (2026-11-29)** (typecheck ok; exercitado no TT6). Além do plano: `usuario(token)` (nome/foto, `/v2/user/info/`), `temCredenciais()`, `redirectUri()` (`TIKTOK_REDIRECT_URI` opcional) e PKCE opcional em `urlAutorizacao`/`trocarCodigo`. **TT5 (M) Cliente `app/social/server/tiktok.server.ts`.** `const API = process.env.TIKTOK_API_BASE ??
 "https://open.tiktokapis.com"`; `const AUTH = process.env.TIKTOK_AUTH_URL ?? "https://www.tiktok.com/v2/auth/authorize/"`.
 `class ErroTikTok extends Error { codigo: string; http: number; logId?: string }`. Função `chamar(caminho, token, corpo)`:
 `POST` JSON com `Authorization: Bearer`, timeout 30 s, lê `error.code` (`"ok"` = sucesso), lança `ErroTikTok`; loga
