@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT3 feitos; próximo: TT4. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT4 feitos; próximo: TT5. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -250,7 +250,7 @@ tiktok: {
 E `export const TIKTOK = { ...MARCA.tiktok, baseUrl: MARCA.baseUrl }` em `app/social/config.ts`. Pronto quando: o
 typecheck passa e nada mais muda.
 
-**TT4 (M) Núcleo puro `app/social/core/tiktok.ts` + teste.**
+✅ **FEITO (2026-11-29)**; além do plano: `hashtagsTikTok` (exportada) e `atrasoTentativa` (+15/+60/+240). **TT4 (M) Núcleo puro `app/social/core/tiktok.ts` + teste.**
 - `legendaTikTok(e: EntradaSocial, modelo: Modelo, roteiro?: { gancho: string; pergunta?: string | null }): string`:
   ```
   {gancho do roteiro ou título da matéria}
