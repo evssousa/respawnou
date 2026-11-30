@@ -31,6 +31,7 @@ e o que vem a seguir.
 | [instagram.md](instagram.md) | Instagram automático: módulo `app/social`, artes, legenda, fila, painel `/admin/instagram`, Meta |
 | [instagram-stories-videos.md](instagram-stories-videos.md) | Plano (2026-11-23): Stories 9:16, imagens próprias nos slides e vídeos curtos (Reels, Shorts, TikTok) com voz ElevenLabs |
 | [tiktok.md](tiktok.md) | **Plano (2026-11-29):** TikTok automático pela Content Posting API: vídeos prontos de `/admin/videos` para a caixa de entrada do app (fase A, sem auditoria), publicação direta privada → pública depois da auditoria (fase B); só vídeos (matérias em imagem não vão, decisão do dono 2026-11-29); fila em `social_posts` `network='tiktok'`, OAuth com renovação automática, painel `/admin/tiktok`, migration 023, passos TT0–TT20 |
+| [tiktok-chaves.md](tiktok-chaves.md) | **Tutorial (2026-11-29):** passo a passo do dono para criar a conta, o app no developers.tiktok.com (verificação do domínio, Login Kit, Content Posting API, Sandbox) e pôr as chaves no Coolify (TT0) |
 | [modulo-video.md](modulo-video.md) | Guia permanente do módulo de vídeos e checklist para copiar para outro site (núcleo × do site, campos de `app/marca.ts`) |
 | [video-melhorias.md](video-melhorias.md) | Plano (2026-11-24): melhorias dos vídeos curtos em 13 etapas: cartões de dados animados, legenda com destaque, 3 ganchos + pergunta, pronúncia e pausas, efeitos sonoros, séries fixas, métricas dos Reels, montagem em partes, arquivo de marca único (módulo copiável) |
 | [video-tela-dividida.md](video-tela-dividida.md) | Plano (2026-11-26): vídeo vertical em tela dividida quando há vídeo enviado (vídeo em cima desde o quadro 0, capa ou imagem por cena embaixo com alinhamento 9:8, legenda na divisa), passos DV1–DV11 |
@@ -175,6 +176,8 @@ Em ordem (atualizado em 2026-11-22):
     verificado.
 
 ## Pendências suas
+
+- **TikTok (2026-11-29), TT0:** seguir [tiktok-chaves.md](tiktok-chaves.md): conta Business do Respawnou, app no developers.tiktok.com, verificar o domínio (TXT no DNS da Hostinger ou me mandar o texto), Sandbox com a conta como usuário de teste e `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET` no Coolify. Depois me avisar para a TT14.
 
 - **TikTok (2026-11-29, `tiktok.md`):** (1) responder, se quiser, as 10 perguntas do fim do plano (cada uma tem
   recomendação; a principal é o tipo de conta: Business recomendado); (2) passo TT0: criar a conta do TikTok do Respawnou,

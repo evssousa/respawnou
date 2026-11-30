@@ -198,7 +198,7 @@ Cada passo termina com `npm run typecheck`; antes de qualquer push, `npm run bui
 
 ### Etapa do dono (pode correr em paralelo com TT1–TT10)
 
-**TT0 (dono, ~40 min num dia de 3 h) Contas e app.** Passo a passo:
+**TT0 (dono, ~40 min num dia de 3 h) Contas e app.** **Tutorial detalhado (2026-11-29): [tiktok-chaves.md](tiktok-chaves.md)**, conferido na documentação atual do TikTok. Mudanças em relação ao resumo abaixo: a **verificação do domínio é obrigatória** (termos, privacidade e site; vale também no Sandbox para o Content Posting API), então o item 6 voltou a valer (TXT no DNS ou arquivo de assinatura); o Sandbox exige cadastrar a conta do Respawnou em "Target users"; ícone 1024 pronto em `docs/tiktok/icone-app-1024.png`. Resumo antigo:
 1. No celular, criar a conta do TikTok do Respawnou (pergunta 1: Business recomendado; @ igual ao do Instagram se
    estiver livre). Foto = logo, bio curta, site `https://respawnou.com.br/links` (Business permite já).
 2. Em `developers.tiktok.com`, entrar com essa conta → Manage apps → **Connect an app** (tipo Web). Nome "Respawnou",
