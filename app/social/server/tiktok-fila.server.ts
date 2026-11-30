@@ -465,9 +465,9 @@ export async function salvarLegendaTikTok(id: number, texto: string): Promise<st
   return r.affected ? "Legenda salva." : "Esta linha já foi enviada: a legenda não muda mais.";
 }
 
-/** Lista do painel: "fila" (ainda não publicadas) ou "enviados" (inbox e publicados). Traz título, capa e duração do vídeo. */
+/** Lista do painel: "fila" (ainda não publicadas, inclusive as que esperam no app) ou "enviados" (inbox e publicados). Traz título, capa e duração do vídeo. */
 export async function listarTikTok(aba: "fila" | "enviados" = "fila", limite = 50): Promise<LinhaTikTok[]> {
-  const filtro = aba === "enviados" ? "s.status IN ('inbox','published')" : "s.status IN ('pending','preview','sending','failed','skipped')";
+  const filtro = aba === "enviados" ? "s.status IN ('inbox','published')" : "s.status IN ('inbox','pending','preview','sending','failed','skipped')";
   const ordem = aba === "enviados" ? "s.published_at DESC" : "s.priority DESC, s.created_at DESC";
   return query<LinhaTikTok>(
     `SELECT ${COLUNAS}, p.title, v.cover, v.duration_s FROM social_posts s

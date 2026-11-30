@@ -69,6 +69,7 @@ export default [
     route("visitas", "routes/admin/visitas.tsx"),
     route("instagram", "routes/admin/instagram.tsx"),
     route("instagram/previa/:id", "routes/admin/instagram-previa.ts"),
+    route("tiktok", "routes/admin/tiktok.tsx"),
     route("tiktok/conectar", "routes/admin/tiktok-conectar.ts"),
     route("tiktok/callback", "routes/admin/tiktok-callback.ts"),
     route("videos", "routes/admin/videos.tsx"),

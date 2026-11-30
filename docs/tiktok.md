@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT10 no código (sem teste com banco); próximo: TT11. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT11 no código (sem teste com banco); próximo: TT12. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -374,7 +374,7 @@ estiver `pending`/`preview`/`failed`/`skipped` (o vídeo novo entra de novo ao f
 Response.json(await tickTikTok(), { headers })`. Pronto quando: um vídeo pronto local cria a linha (com conta em modo de
 teste) e `/api/cron/tiktok?token=...` devolve a ação.
 
-**TT11 (G) Painel `/admin/tiktok`** — ver "Direção visual" abaixo. Ações (`intent`): `salvar`, `testar`, `desconectar`,
+✅ **FEITO NO CÓDIGO (2026-11-29).** `app/routes/admin/tiktok.tsx` + item no menu + rótulos `inbox` ("NO APP"), `pending`, `preview`, `sending`, `expired` no `Pill`. Sem banco local, o visual foi conferido com `scripts/tiktok/previa-painel.tsx` (desenha o painel com dados de mentira em 3 cenários e grava HTML; capturas em 1440 e 375 px — o Edge sem janela não desce de 492 px, então os 375 px vão num iframe). A fila (aba Vídeos) mostra também os que estão no app, com "Já postei". Desvios: o "Precisa de você" conta todos os `inbox` e o número grande mostra os das últimas 24 h; "failed" aparece como "erro". Falta conferir com a conta real (TT14). **TT11 (G) Painel `/admin/tiktok`** — ver "Direção visual" abaixo. Ações (`intent`): `salvar`, `testar`, `desconectar`,
 `postar`, `direto` (fase B), `pular`, `postei`, `conferir`, `legenda`, `rodar` (com a corrida de 25 s do Instagram).
 Item "TikTok" no `NAV` de `admin-ui.tsx` depois de "Vídeos"; `PILL`/`PILL_LABEL` ganham `inbox` → "NO APP" (fundo
 `acc`, texto `ink`). Pronto quando: os critérios de pronto da direção visual batem em 1440 e 375 px.

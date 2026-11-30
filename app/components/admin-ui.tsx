@@ -10,6 +10,7 @@ const NAV = [
   { to: "/admin/visitas", label: "Visitas" },
   { to: "/admin/instagram", label: "Instagram" },
   { to: "/admin/videos", label: "Vídeos" },
+  { to: "/admin/tiktok", label: "TikTok" },
   { to: "/admin/materias", label: "Matérias" },
   { to: "/admin/patrocinado", label: "Patrocinado" },
   { to: "/admin/receita", label: "Receita" },
@@ -105,6 +106,12 @@ const PILL: Record<string, string> = {
   cancelado: "bg-line text-muted",
   recusado: "bg-warn/15 text-warn",
   patrocinado: "bg-acc/15 text-acc",
+  // Filas das redes (app/social): o TikTok tem "inbox" = na caixa de entrada do app, esperando o dono publicar.
+  inbox: "bg-acc text-ink",
+  pending: "bg-paper/10 text-paper",
+  preview: "bg-paper/10 text-paper",
+  sending: "bg-paper/10 text-paper",
+  expired: "bg-line text-muted",
 };
 
 const PILL_LABEL: Record<string, string> = {
@@ -129,6 +136,11 @@ const PILL_LABEL: Record<string, string> = {
   cancelado: "cancelado",
   recusado: "recusado",
   patrocinado: "patrocinado",
+  inbox: "no app",
+  pending: "na fila",
+  preview: "prévia",
+  sending: "enviando",
+  expired: "expirou",
 };
 
 export function Pill({ status }: { status: string }) {
