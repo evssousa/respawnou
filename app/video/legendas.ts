@@ -16,7 +16,7 @@ const cortar = (t: string, max: number) => (t.length <= max ? t : `${t.slice(0, 
 
 export function legendasDoVideo(e: EntradaSocial, modelo: Modelo, roteiro: Roteiro, urlMateria: string): LegendasVideo {
   const tags = hashtags(e, modelo);
-  const sufixo = " #Shorts";
+  const sufixo = " #shorts";
   return {
     instagram: montarLegenda(e, modelo, { pergunta: perguntaDoFechamento(roteiro) }),
     youtube: {

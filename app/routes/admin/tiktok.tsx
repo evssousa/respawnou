@@ -8,6 +8,7 @@ import { requireAdmin } from "~/lib/admin/auth.server";
 import { hasDatabase } from "~/lib/db.server";
 import { TIKTOK } from "~/social/config";
 import { MAX_LEGENDA, rotuloPrivacidade } from "~/social/core/tiktok";
+import { hashtagsMinusculas } from "~/social/core/texto";
 import { chaveOk } from "~/social/server/cripto.server";
 import { desconectarTikTok, getContaTikTok, normalizarOpcoes, salvarConfigTikTok, tokenTikTok } from "~/social/server/tiktok-conta.server";
 import { conferirTikTok, listarTikTok, marcarPostadoNoApp, postarAgoraTikTok, publicarDireto, pularTikTok, resumoTikTok, salvarLegendaTikTok, tickTikTok } from "~/social/server/tiktok-fila.server";
@@ -46,7 +47,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     title: l.title ?? "",
     status: l.status,
     origin: l.origin,
-    caption: l.caption ?? "",
+    caption: hashtagsMinusculas(l.caption ?? ""),
     error: l.error,
     container_id: l.container_id,
     permalink: l.permalink,

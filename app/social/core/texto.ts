@@ -49,6 +49,9 @@ export function paraHashtag(t: string): string {
 }
 
 /** Maiúsculas em português (mantém acentos). */
+/** Hashtags sempre em minúsculas (decisão do dono, 2026-11-29). Vale também para legendas já gravadas, aplicada na hora de usar. */
+export const hashtagsMinusculas = (t: string) => t.replace(/#[\p{L}\p{N}_]+/gu, (h) => h.toLocaleLowerCase("pt-BR"));
+
 export const maiusculasBR = (t: string) => t.toLocaleUpperCase("pt-BR");
 
 /** Comparação sem acento e sem caixa. */

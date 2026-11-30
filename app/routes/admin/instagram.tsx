@@ -14,6 +14,7 @@ import { aspectoDoSlot, ehFocoManual, foco as focoValido, FOCOS, lerOverrides, r
 import { AlinharImagem } from "~/components/AlinharImagem";
 import { extrairPontos } from "~/social/core/pontos";
 import { montarLegenda } from "~/social/core/legenda";
+import { hashtagsMinusculas } from "~/social/core/texto";
 import { lerEntrada, urlDaMateria } from "~/social/site.server";
 import type { Modelo } from "~/social/tipos";
 import { enfileirarRecentes, gerarDeNovo, imagensDe, contagemPorSecao, editarOverrides, gerarAgora, listarFila, listarPostados, marcarPostadoAMao, postarAgora, pular, repostar, resumo, tick, tirarDosPostados, zerarFila } from "~/social/server/fila.server";
@@ -92,7 +93,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     erro: url.searchParams.get("erro"),
     aviso: url.searchParams.get("aviso"),
     postados: postados.map((l) => ({ id: l.id, post_id: l.post_id, title: l.title ?? "", model: l.model, published_at: l.published_at, permalink: l.permalink, imagem: imagensDe(l.images)[0] ?? null })),
-    fila: fila.map((l) => ({ id: l.id, post_id: l.post_id, title: l.title ?? "", model: l.model, status: l.status, origin: l.origin, created_at: l.created_at, published_at: l.published_at, permalink: l.permalink, error: l.error, attempts: l.attempts, caption: l.caption, categoria: l.categoria, slides: l.slides, link: l.link, ov: l.ov, slots: l.slots, maxExtras: l.maxExtras, podeEditar: l.podeEditar, resumoOv: l.resumoOv, ovHash: l.ovHash, expires_at: l.expires_at ?? null, imagens: imagensDe(l.images) })),
+    fila: fila.map((l) => ({ id: l.id, post_id: l.post_id, title: l.title ?? "", model: l.model, status: l.status, origin: l.origin, created_at: l.created_at, published_at: l.published_at, permalink: l.permalink, error: l.error, attempts: l.attempts, caption: l.caption ? hashtagsMinusculas(l.caption) : l.caption, categoria: l.categoria, slides: l.slides, link: l.link, ov: l.ov, slots: l.slots, maxExtras: l.maxExtras, podeEditar: l.podeEditar, resumoOv: l.resumoOv, ovHash: l.ovHash, expires_at: l.expires_at ?? null, imagens: imagensDe(l.images) })),
   };
 }
 

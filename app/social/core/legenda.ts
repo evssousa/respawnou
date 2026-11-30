@@ -27,7 +27,7 @@ export function hashtags(e: EntradaSocial, m: Modelo, extra: string[] = []): str
   if (jogo && !extra.length) add(paraHashtag(jogo));
   if (e.plataformas.length >= 1 && e.plataformas.length <= 2) add(SOCIAL.hashtagsPlataforma[e.plataformas[0]]);
   add(SOCIAL.hashtagsBase[tipoBase(m)] ?? "games");
-  return lista.slice(0, 3).map((h) => `#${h}`);
+  return lista.slice(0, 3).map((h) => `#${h}`.toLocaleLowerCase("pt-BR"));
 }
 
 const escolher = (lista: string[], id: number) => lista[id % lista.length];

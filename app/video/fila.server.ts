@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { mediaDir } from "../../server-paths.mjs";
 import { horaBR } from "~/social/core/agenda";
+import { hashtagsMinusculas } from "~/social/core/texto";
 import { lerOverrides } from "~/social/core/overrides";
 import { MARCA } from "~/marca";
 import { SOCIAL } from "~/social/config";
@@ -74,13 +75,19 @@ const json = <T,>(v: unknown, fb: T): T => {
   return v as T;
 };
 
+/** Legendas gravadas antes de 2026-11-29 podiam ter hashtags com maiúsculas: corrige ao ler. */
+function minusculasNasLegendas(c: JobVideo["captions"]): JobVideo["captions"] {
+  if (!c) return c;
+  return { instagram: hashtagsMinusculas(c.instagram ?? ""), youtube: { title: hashtagsMinusculas(c.youtube?.title ?? ""), description: hashtagsMinusculas(c.youtube?.description ?? "") }, tiktok: hashtagsMinusculas(c.tiktok ?? "") };
+}
+
 function linha(r: Record<string, unknown>): JobVideo {
   return {
     ...(r as unknown as JobVideo),
     script: json<Roteiro | null>(r.script, null),
     images: json<Imagem[]>(r.images, []),
     focus: json<Record<string, Foco>>(r.focus, {}),
-    captions: json(r.captions, null),
+    captions: minusculasNasLegendas(json(r.captions, null)),
     facts: json(r.facts, null),
     duration_s: r.duration_s == null ? null : Number(r.duration_s),
   };

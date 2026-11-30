@@ -18,7 +18,7 @@ export function hashtagsTikTok(e: EntradaSocial, m: Modelo): string[] {
     if (lista.length >= TIKTOK.maxHashtags) break;
     lista.push(t);
   }
-  return lista.map((h) => `#${h}`);
+  return lista.map((h) => `#${h}`.toLocaleLowerCase("pt-BR"));
 }
 
 function perguntaPadrao(e: EntradaSocial, m: Modelo): string | null {

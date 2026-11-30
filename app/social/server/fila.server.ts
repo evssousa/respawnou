@@ -7,6 +7,7 @@ import { horaBR, podeEnviar } from "../core/agenda";
 import { lerOverrides } from "../core/overrides";
 import { extrairPontos } from "../core/pontos";
 import { montarLegenda } from "../core/legenda";
+import { hashtagsMinusculas } from "../core/texto";
 import { db, exec, hasDatabase, query } from "../db";
 import { gerarSlides, gerarStory } from "../render/slides.server";
 import { salvar } from "../render/render.server";
@@ -211,7 +212,7 @@ async function enviar(l: LinhaFila, conta: Conta, token: string): Promise<void> 
     const r =
       l.kind === "story"
         ? await publicarStory({ contaId: conta.account_id!, token, imagem: imgs[0], aoCriarContainer })
-        : await publicar({ contaId: conta.account_id!, token, imagens: imgs, legenda: l.caption!, aoCriarContainer });
+        : await publicar({ contaId: conta.account_id!, token, imagens: imgs, legenda: hashtagsMinusculas(l.caption!), aoCriarContainer });
     await exec("UPDATE social_posts SET status = 'published', media_id = ?, permalink = ?, published_at = UTC_TIMESTAMP(), locked_at = NULL, error = NULL WHERE id = ?", [r.mediaId, r.link, l.id]);
     console.log(`[social] publicado: linha ${l.id} (matéria ${l.post_id}, ${l.kind}) mídia ${r.mediaId}`);
   } catch (err) {

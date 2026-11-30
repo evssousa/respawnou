@@ -3,6 +3,14 @@
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
 
+
+## 2026-11-29 — Hashtags sempre em minúsculas (Instagram, YouTube, TikTok)
+
+- Pedido do dono. `hashtags()` (`app/social/core/legenda.ts`) e `hashtagsTikTok()` já geram em minúsculas; o título do
+  YouTube usa `#shorts`. Legendas gravadas antes (fila do Instagram, `video_jobs.captions`, fila do TikTok) passam por
+  `hashtagsMinusculas()` (`app/social/core/texto.ts`) na hora de mostrar no painel e de publicar, sem mexer no banco.
+  O texto fora das hashtags não muda.
+
 ## 2026-11-29 — Painel admin: menu vertical à esquerda
 
 - Pedido do dono: o menu horizontal do `/admin` estava com itens demais. Agora, a partir de `lg` (1024 px), o menu é uma

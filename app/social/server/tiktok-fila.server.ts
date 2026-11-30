@@ -8,6 +8,7 @@ import { perguntaDoFechamento, type Roteiro } from "../../video/roteiro";
 import { TIKTOK } from "../config";
 import { horaBR, podeEnviar } from "../core/agenda";
 import { classificarTikTok, decidirErro, decidirStatus, legendaTikTok, linkDoPost, linkTikTokValido, MAX_LEGENDA, podeMandarRascunho, validadeDaLinha } from "../core/tiktok";
+import { hashtagsMinusculas } from "../core/texto";
 import { db, exec, hasDatabase, query } from "../db";
 import { escolherModelo, lerEntrada } from "../site.server";
 import type { Modelo } from "../tipos";
@@ -217,7 +218,7 @@ async function enviarLinha(l: LinhaTikTok, conta: ContaTikTok, token: string, en
       }
       postInfo = {
         ...envio.postInfo,
-        title: (l.caption ?? "").slice(0, MAX_LEGENDA),
+        title: hashtagsMinusculas(l.caption ?? "").slice(0, MAX_LEGENDA),
         // Chave travada pela conta = desligada (diretrizes do TikTok).
         disable_comment: envio.postInfo.disable_comment || ci.comment_disabled,
         disable_duet: envio.postInfo.disable_duet || ci.duet_disabled,

@@ -2,6 +2,7 @@
 // Rodar de C:\ com letra maiúscula.
 import assert from "node:assert";
 import { TIKTOK } from "../config";
+import { hashtagsMinusculas } from "./texto";
 import type { EntradaSocial } from "../tipos";
 import { atrasoTentativa, classificarTikTok, decidirErro, decidirStatus, linkTikTokValido, validadeDaLinha, hashtagsTikTok, legendaTikTok, linkDoPost, MAX_LEGENDA, partesDoArquivo, podeMandarRascunho, rotuloPrivacidade } from "./tiktok";
 
@@ -153,5 +154,11 @@ assert.equal(linkTikTokValido("http://www.tiktok.com/x"), null);
 assert.equal(linkTikTokValido("https://tiktok.com.golpe.io/x"), null);
 assert.equal(linkTikTokValido("nada"), null);
 assert.equal(linkTikTokValido(""), null);
+
+// Hashtags sempre minúsculas (2026-11-29)
+assert.ok(hashtagsTikTok(base, "N").every((t) => t === t.toLowerCase()), "hashtags do TikTok em minúsculas");
+assert.ok(!/#[^\s]*[A-ZÀ-Ý]/.test(legendaTikTok(base, "N")), "nenhuma hashtag com maiúscula na legenda");
+assert.equal(hashtagsMinusculas("GTA 6 é DEMAIS #GTA6 #PS5 #JogosGrátis #Ação"), "GTA 6 é DEMAIS #gta6 #ps5 #jogosgrátis #ação");
+assert.equal(hashtagsMinusculas("sem hashtag"), "sem hashtag");
 
 console.log("ok");
