@@ -68,7 +68,7 @@ async function carregar(request: Request) {
   // TikTok (docs/tiktok.md): estado de cada vídeo pronto na fila do TikTok. Falha (ex.: migration 023 ausente) não derruba a tela.
   let tiktok: { conectado: boolean; linhas: Awaited<ReturnType<typeof estadoDosVideos>> } = { conectado: false, linhas: {} };
   try {
-    const [c, linhas] = await Promise.all([getContaTikTok(), estadoDosVideos(jobs.filter((j) => j.status === "pronto").map((j) => j.id))]);
+    const [c, linhas] = await Promise.all([getContaTikTok(), estadoDosVideos([...jobs.filter((j) => j.status === "pronto").map((j) => j.id), ...publicados.itens.map((j) => j.id)])]);
     tiktok = { conectado: c.hasToken && c.token_status === "ok", linhas };
   } catch {
     /* sem TikTok */
@@ -913,6 +913,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
                       <input type="hidden" name="id" value={j.id} /><Button name="intent" value="reabrir" disabled={busy}>Editar e refazer</Button>
                     </Form>
                   </div>
+                  <BlocoTikTok jobId={j.id} linha={d.tiktok.linhas[j.id]} conectado={d.tiktok.conectado} busy={busy} />
                   {j.captions && (
                     <div className="flex flex-col gap-3">
                       <Copiavel titulo="YouTube: título" texto={j.captions.youtube.title} />

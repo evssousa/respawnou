@@ -2,6 +2,13 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+
+## 2026-11-29 — Painel admin: menu vertical à esquerda
+
+- Pedido do dono: o menu horizontal do `/admin` estava com itens demais. Agora, a partir de `lg` (1024 px), o menu é uma
+  barra lateral fixa à esquerda (marca no topo, itens um embaixo do outro, e-mail e SAIR no pé), em `AdminShell`
+  (`app/components/admin-ui.tsx`). No celular e tablet continua a barra no topo com o menu rolando de lado.
+
 ## 2026-11-29 — TikTok automático: rascunho no app primeiro, direto depois da auditoria (`tiktok.md`)
 
 - **Dono:** integrar o TikTok para postar automaticamente, como no Instagram.

@@ -20,36 +20,54 @@ const NAV = [
   { to: "/admin/config", label: "Config." },
 ];
 
+const marca = (
+  <a href="/" className="font-display text-2xl uppercase leading-none text-paper hover:text-acc" title="Ver o site">
+    Respawnou<span className="text-acc">.</span>
+    <span className="ml-2 align-middle font-mono text-xs font-bold text-acc">ADMIN</span>
+  </a>
+);
+
+const itemNav = ({ isActive }: { isActive: boolean }) =>
+  cx("whitespace-nowrap px-3 py-2 font-mono text-xs font-bold uppercase", isActive ? "bg-acc text-ink" : "text-body hover:text-acc");
+
+/** Casca do painel: menu vertical fixo à esquerda no computador (lg+); no celular, barra no topo com o menu rolando de lado. */
 export function AdminShell({ email, children }: { email: string; children: ReactNode }) {
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-line bg-ink-2">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <a href="/" className="font-display text-2xl uppercase leading-none text-paper hover:text-acc" title="Ver o site">
-            Respawnou<span className="text-acc">.</span>
-            <span className="ml-2 align-middle font-mono text-xs font-bold text-acc">ADMIN</span>
-          </a>
-          <nav aria-label="Painel" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
+    <div className="min-h-screen lg:flex">
+      {/* Computador: barra lateral */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-56 lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-ink-2">
+        <div className="px-4 py-5">{marca}</div>
+        <nav aria-label="Painel" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2">
+          {NAV.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className={itemNav}>
+              {n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <Form method="post" action="/admin/sair" className="flex flex-col gap-2 border-t border-line px-4 py-4">
+          <span className="truncate font-mono text-[11px] text-muted" title={email}>{email}</span>
+          <button className="self-start font-mono text-xs font-bold text-body hover:text-warn">SAIR</button>
+        </Form>
+      </aside>
+
+      {/* Celular e tablet: barra no topo */}
+      <header className="border-b border-line bg-ink-2 lg:hidden">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+          {marca}
+          <Form method="post" action="/admin/sair" className="ml-auto">
+            <button className="font-mono text-xs font-bold text-body hover:text-warn">SAIR</button>
+          </Form>
+          <nav aria-label="Painel" className="-mx-1 flex w-full gap-1 overflow-x-auto">
             {NAV.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                end={n.end}
-                className={({ isActive }) =>
-                  cx("whitespace-nowrap px-3 py-2 font-mono text-xs font-bold uppercase", isActive ? "bg-acc text-ink" : "text-body hover:text-acc")
-                }
-              >
+              <NavLink key={n.to} to={n.to} end={n.end} className={itemNav}>
                 {n.label}
               </NavLink>
             ))}
           </nav>
-          <Form method="post" action="/admin/sair" className="ml-auto flex items-center gap-3">
-            <span className="hidden font-mono text-xs text-muted md:inline">{email}</span>
-            <button className="font-mono text-xs font-bold text-body hover:text-warn">SAIR</button>
-          </Form>
         </div>
       </header>
-      <main id="conteudo" className="mx-auto flex max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6">
+
+      <main id="conteudo" className="mx-auto flex w-full min-w-0 max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </main>
     </div>
