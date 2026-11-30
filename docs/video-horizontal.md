@@ -443,6 +443,21 @@ de `fixtures/steam/` e `saida/` ficam fora do git).
 
 ### VH1 (P–M) Ajustes da receita depois que o dono assistir
 
+🚧 **EM ANDAMENTO (2026-11-30).** O dono assistiu e aprovou a receita. Pedidos: mais animação e dinamismo, tom mais
+descontraído (gíria gamer leve, piada), e cuidado com o tempo de trailer na tela (YouTube). Respostas dadas: risco de
+Content ID e de "conteúdo reutilizado" no YPP é real; controle com teto de trailer, mais gráfico próprio, narração por
+cima o tempo todo e som original desligado em produção. Geração final será pelo painel (VH7/VH8, de madrugada).
+**Feito:** exemplo reescrito com gíria e uma piada por bloco (`resumo-exemplo.json`); trechos de trailer 3,5 s e imagem
+4,5 s; o teste usa `veryfast` por padrão (`--qualidade` para o `medium`). **Falta, na ordem:** (1) animações: transição
+"chicote" (whip pan) + flash de 2 quadros entre visuais, punch-in de zoom 4–6% nas batidas e quando a fala diz número,
+tremida curta no impacto do número e dos cartões de nota/preço, **palavra gigante** 1–2× por bloco ("ADIADO", "105 MIL",
+"GRÁTIS") com pop, cartões com mola (overshoot), Ken Burns mais rápido; (2) teto de trailer: ≤ 40% do tempo do vídeo e
+≤ 4 s seguidos (contar no `planoLongo` e trocar trailer por imagem/dividido quando passar), `respiro` desligado por padrão
+em produção; (3) `cropdetect` para tirar tarjas pretas embutidas nos trailers; (4) medir o tempo com `veryfast` (29 min
+com `medium` no PC) e, se preciso, cortes em 720p; (5) instrução de tom para o Gemini no VH5 (gíria leve, piada no fim do
+bloco, gancho em pergunta, sem palavrão) e testar o "estilo" mais animado da voz da ElevenLabs. Depois, gerar de novo e o
+dono assistir.
+
 1. Anotar aqui, numa seção "Retorno do dono (data)", tudo o que ele pedir (ritmo, tamanhos, cores, sons, prévias,
    respiro do trailer, tela final, miniaturas).
 2. Ajustar só constantes e quadros (`H`, `VIDEO.longo`, `quadros-h.tsx`) sempre que possível; rodar `--parte k` para

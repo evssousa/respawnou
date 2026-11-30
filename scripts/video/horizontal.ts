@@ -23,8 +23,9 @@ export const LONGO = {
   previaMinS: 2.5,
   vinhetaS: 4,
   telaFinalS: 12,
-  trailerS: 4,
-  imagemS: 5,
+  /** Trechos de trailer mais curtos (teto de material de terceiros; VH1). */
+  trailerS: 3.5,
+  imagemS: 4.5,
   visualMaxS: 6,
   visualMinS: 1.5,
   respiroS: 1.2,

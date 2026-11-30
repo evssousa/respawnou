@@ -3,7 +3,7 @@
 // sem painel e sem crédito. Rodar da raiz do projeto (PowerShell, com C: maiúsculo):
 //   $env:VIDEO_TESTE=1; npx tsx --tsconfig tsconfig.json scripts/video/baixar-steam.ts 4767480 1174180 1030300
 //   $env:VIDEO_TESTE=1; npx tsx --tsconfig tsconfig.json scripts/video/teste-horizontal.ts
-// Opções: --exemplo <json> · --voz windows|falsa (padrão windows) · --sem-respiro · --saida <pasta> · --rapido (preset rápido)
+// Opções: --exemplo <json> · --voz windows|falsa (padrão windows) · --sem-respiro · --saida <pasta> · --qualidade (preset medium, ~4× mais lento; padrão veryfast)
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { gerarLongo } from "~/video/longo/gerador-longo.server";
@@ -24,7 +24,7 @@ await rm(saida, { recursive: true, force: true });
 await mkdir(saida, { recursive: true });
 const ini = Date.now();
 const r = await gerarLongo(
-  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), leve: process.argv.includes("--rapido") },
+  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), leve: !process.argv.includes("--qualidade") },
   saida,
   { log: (m) => console.log(`  · ${m}`) },
 );
