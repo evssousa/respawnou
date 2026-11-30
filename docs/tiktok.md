@@ -1,6 +1,6 @@
 # TikTok automático (Content Posting API, dentro do módulo `app/social`)
 
-Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT12 no código (sem teste com banco); próximo: TT13. **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
+Status: 🚧 em execução (2026-11-29). TT1 a TT5 feitos, TT6 parte 1 (mock + teste do cliente); TT7 a TT13 no código (sem teste com banco); próximo: TT14 (produção em modo de teste, depende do TT0 do dono). **Decisão do dono (2026-11-29): no TikTok vão SÓ os vídeos; as matérias
 em imagem (carrossel de fotos) não são enviadas. A fase C (TT19) foi cancelada e o domínio não precisa ser verificado.**
 Executor: seguir TT1 a TT18 e TT20 na ordem, sem pular o "Pronto quando" de
 cada passo. Base obrigatória: `docs/instagram.md` (módulo `app/social`), `docs/modulo-video.md` (vídeos prontos) e as
@@ -385,7 +385,7 @@ Item "TikTok" no `NAV` de `admin-ui.tsx` depois de "Vídeos"; `PILL`/`PILL_LABEL
 estiver conectada, `Button` "Pôr na fila do TikTok" (`intent=tiktok_fila`, chama `enfileirarVideo(id, "manual")`). A
 `Copiavel` "Legenda do TikTok" continua. Pronto quando: os 4 estados aparecem com dados do mock.
 
-**TT13 (P) Textos legais.** `app/routes/privacy.tsx`: parágrafo "Integração com o TikTok": o site usa a API oficial só
+✅ **FEITO (2026-11-29).** Seção "Integração com o TikTok" (`#tiktok`) na `/privacidade` e frase no "O serviço" dos `/termos`; datas das duas páginas em 2026-11-29. URLs para o pedido do TikTok: `https://respawnou.com.br/privacidade#tiktok` e `https://respawnou.com.br/termos`. **TT13 (P) Textos legais.** `app/routes/privacy.tsx`: parágrafo "Integração com o TikTok": o site usa a API oficial só
 para publicar na conta do próprio Respawnou; guarda, criptografados, o token de acesso, o identificador, o nome e a foto
 dessa conta; não coleta dados de visitantes pelo TikTok; o dono pode revogar em TikTok → Configurações → Segurança →
 Apps. `app/routes/terms.tsx`: uma frase de que vídeos do site também são publicados no TikTok e seguem os termos do

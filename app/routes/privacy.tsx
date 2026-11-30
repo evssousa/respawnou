@@ -147,6 +147,24 @@ const sections: DocSection[] = [
     ),
   },
   {
+    id: "tiktok",
+    title: "Integração com o TikTok",
+    body: (
+      <>
+        <p>
+          O {SITE.name} usa a API oficial do TikTok (Content Posting API e Login Kit) só para publicar os vídeos do site na conta do próprio {SITE.name} no
+          TikTok. Nenhum visitante faz login com o TikTok aqui e não coletamos, pelo TikTok, nenhum dado de quem visita o site.
+        </p>
+        <p>
+          Para isso guardamos, criptografados, o token de acesso e o token de renovação da nossa conta, o identificador dela no TikTok, o nome de usuário e a
+          foto do perfil. Esses dados servem só para enviar os vídeos e mostrar no nosso painel qual conta está conectada. Eles são apagados quando a conta é
+          desconectada no painel; o acesso também pode ser revogado a qualquer momento no app do TikTok, em Configurações e privacidade → Segurança →
+          Apps e serviços.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "retencao",
     title: "Por quanto tempo guardamos",
     body: (

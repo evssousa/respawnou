@@ -23,7 +23,8 @@ const sections: DocSection[] = [
       <p>
         O {SITE.name} é um site gratuito e apenas informativo, com notícias, artigos, reviews e guias sobre jogos eletrônicos. Não vendemos produtos nem
         serviços, e não é preciso criar conta para ler o conteúdo. Podemos mudar, suspender ou encerrar qualquer parte do
-        site a qualquer momento, sem aviso prévio.
+        site a qualquer momento, sem aviso prévio. Os vídeos do {SITE.name} também são publicados nas nossas contas em redes sociais, como o TikTok; lá,
+        valem também os termos de uso de cada rede.
       </p>
     ),
   },
