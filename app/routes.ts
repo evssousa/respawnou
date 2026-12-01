@@ -73,6 +73,8 @@ export default [
     route("tiktok/conectar", "routes/admin/tiktok-conectar.ts"),
     route("tiktok/callback", "routes/admin/tiktok-callback.ts"),
     route("videos", "routes/admin/videos.tsx"),
+    route("videos/longos", "routes/admin/videos-longos.tsx", { id: "admin-videos-longos" }),
+    route("videos/longos/:id", "routes/admin/videos-longos.tsx", { id: "admin-videos-longo" }),
     route("videos/capa/:id/:img?/:v?", "routes/admin/videos-capa.ts"),
     route("videos/cartao/:id", "routes/admin/videos-cartao.ts"),
     route("config", "routes/admin/settings.tsx"),

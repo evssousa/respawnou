@@ -1,0 +1,103 @@
+// NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
+// Editor do vídeo longo (docs/video-horizontal.md, VH8), puro: aplica o formulário do painel ao roteiro salvo e reordena
+// os blocos. Vale no navegador e no servidor.
+import { LIMITES_LONGO, rotuloDaPosicao, type BlocoLongo, type ClimaBloco, type RoteiroLongo, type TipoCartaoLongo, type VisualCena } from "./roteiro-longo";
+
+const CLIMAS: ClimaBloco[] = ["energia", "tensao", "aventura"];
+const VISUAIS: VisualCena[] = ["trailer", "imagem", "dividido"];
+export const CARTOES_LONGO: TipoCartaoLongo[] = ["preco", "lancamento", "nota", "requisitos", "gratis", "plataformas", "status", "citacao"];
+
+/** Posição e rótulo de cada bloco pela ordem de exibição: Resumo = contagem regressiva (o último é o nº 1); Lista = 1..N. */
+export function numerarBlocos(r: RoteiroLongo): RoteiroLongo {
+  const n = r.blocos.length;
+  return { ...r, blocos: r.blocos.map((b, i) => ({ ...b, posicao: r.tipo === "resumo" ? n - i : i + 1, rotulo: rotuloDaPosicao(r.tipo === "resumo" ? n - i : i + 1) })) };
+}
+
+/** Move o bloco `i` uma casa para cima (-1) ou para baixo (+1) e renumera. As prévias continuam no mesmo lugar. */
+export function moverBloco(r: RoteiroLongo, i: number, dir: -1 | 1): RoteiroLongo {
+  const j = i + dir;
+  if (i < 0 || j < 0 || i >= r.blocos.length || j >= r.blocos.length) return r;
+  const blocos = [...r.blocos];
+  [blocos[i], blocos[j]] = [blocos[j], blocos[i]];
+  return numerarBlocos({ ...r, blocos });
+}
+
+const limpa = (v: string | null | undefined, max = 600) => (v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const palavras = (v: string | null | undefined) =>
+  limpa(v, 200)
+    .split(/[\s,]+/)
+    .map((x) => x.toUpperCase())
+    .filter(Boolean);
+
+/** "105 mil, 75%" → ["105 MIL", "75%"] (os destaques podem ter espaço). */
+const porVirgula = (v: string | null | undefined) =>
+  limpa(v, 200)
+    .split(",")
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+
+/**
+ * Aplica os campos do formulário do editor ao roteiro salvo. Campo ausente = mantém o que havia (o formulário pode mandar só
+ * uma parte). Cena com fala vazia é removida (mínimo 1 por bloco).
+ */
+export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | null): RoteiroLongo {
+  const tem = (k: string) => get(k) !== null;
+  const blocos: BlocoLongo[] = r.blocos.map((b, i) => {
+    const p = `b${i}_`;
+    const status = get(`${p}status`);
+    const clima = get(`${p}clima`);
+    const cenas = b.cenas
+      .map((c, k) => {
+        const q = `${p}c${k}_`;
+        const visual = get(`${q}visual`);
+        const cartao = get(`${q}cartao`);
+        const out = { ...c, fala: tem(`${q}fala`) ? limpa(get(`${q}fala`), 400) : c.fala };
+        if (visual !== null) {
+          if (VISUAIS.includes(visual as VisualCena)) out.visual = visual as VisualCena;
+          else delete out.visual;
+        }
+        if (cartao !== null) {
+          if (CARTOES_LONGO.includes(cartao as TipoCartaoLongo)) out.cartao = cartao as TipoCartaoLongo;
+          else delete out.cartao;
+        }
+        return out;
+      })
+      .filter((c) => c.fala);
+    const fatos = { ...(b.fatos ?? {}) };
+    const novoStatus = status === "confirmado" || status === "rumor" ? status : status === "" ? null : b.status ?? null;
+    if (fatos.status && novoStatus) fatos.status = { ...fatos.status, valor: novoStatus };
+    if (!novoStatus) delete fatos.status;
+    return {
+      ...b,
+      titulo_curto: tem(`${p}titulo`) ? limpa(get(`${p}titulo`), LIMITES_LONGO.tituloCurto) : b.titulo_curto,
+      status: novoStatus,
+      clima: clima && CLIMAS.includes(clima as ClimaBloco) ? (clima as ClimaBloco) : b.clima,
+      gancho: tem(`${p}gancho`) ? limpa(get(`${p}gancho`), 300) : b.gancho,
+      cenas: cenas.length ? cenas : b.cenas.slice(0, 1),
+      destaques: tem(`${p}destaques`) ? porVirgula(get(`${p}destaques`)).slice(0, 2) : b.destaques,
+      fatos,
+    };
+  });
+  const previas = r.previas.map((pv, k) => ({ ...pv, fala: tem(`previa_${k}`) ? limpa(get(`previa_${k}`), 200) : pv.fala })).filter((pv) => pv.fala);
+  const titulos = [0, 1].map((k) => (tem(`yt_titulo_${k}`) ? limpa(get(`yt_titulo_${k}`), 100) : (r.youtube.titulos[k] ?? ""))).filter(Boolean);
+  const miniA = tem("mini_a") ? palavras(get("mini_a")).slice(0, 3) : r.miniatura.a;
+  const dA = tem("mini_destaque") && get("mini_destaque") !== "" ? Number(get("mini_destaque")) : Number.NaN;
+  return {
+    ...r,
+    gancho: { fala: tem("gancho") ? limpa(get("gancho"), 300) : r.gancho.fala },
+    blocos,
+    previas,
+    pergunta: tem("pergunta") ? limpa(get("pergunta"), 90) : r.pergunta,
+    fechamento: tem("fechamento") ? limpa(get("fechamento"), 90) || r.fechamento : r.fechamento,
+    youtube: { titulos, resumo: tem("yt_resumo") ? limpa(get("yt_resumo"), 500) : r.youtube.resumo },
+    miniatura: {
+      a: miniA,
+      destaqueA: Number.isInteger(dA) && dA >= 0 && dA < miniA.length ? dA : Math.min(r.miniatura.destaqueA, Math.max(0, miniA.length - 1)),
+      b: tem("mini_b") ? palavras(get("mini_b")).slice(0, 2) : r.miniatura.b,
+    },
+  };
+}
+
+/** Todas as falas do roteiro (para estimar os créditos da voz: 1 crédito por caractere). */
+export const falasDoLongo = (r: RoteiroLongo) => [r.gancho.fala, ...r.previas.map((p) => p.fala), `${r.pergunta} ${r.fechamento}`, ...r.blocos.flatMap((b) => [b.rotulo, b.gancho, ...b.cenas.map((c) => c.fala)])];
+export const caracteresDoLongo = (r: RoteiroLongo) => falasDoLongo(r).join(" ").length;

@@ -345,7 +345,7 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   const ultimo = r.blocos[r.blocos.length - 1];
   const arteRel = ultimo.materiais?.arte ?? ultimo.materiais?.imagens[0];
   const arte = arteRel && existsSync(mat(arteRel)) ? await readFile(mat(arteRel)) : await readFile(join(dir, "fundo-grade.png"));
-  const mini = await miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip: `RESUMO #${r.edicao}` });
+  const mini = await miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip: r.tipo === "resumo" ? `RESUMO #${r.edicao}` : `TOP ${r.blocos.length}` });
   await writeFile(join(dir, "miniatura-a.jpg"), mini.a);
   await writeFile(join(dir, "miniatura-b.jpg"), mini.b);
   const yt = textoYoutube(r, caps, { avisoVoz: MARCA.video.avisoVoz, hashtags: ["games", "noticiasdegames", "gamesbr"] });

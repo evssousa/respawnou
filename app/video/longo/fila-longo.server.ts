@@ -17,6 +17,7 @@ import { imagensDisponiveis } from "../roteiro.server";
 import { pegarVez, soltarVez } from "../vez.server";
 import { gerarLongo } from "./gerador-longo.server";
 import { gerarRoteiroLongo, materiaLongaDoPost } from "./roteiro-longo.server";
+import type { MateriaLonga } from "./roteiro-longo";
 import { validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "./roteiro-longo";
 import { periodoDaSemana } from "./selecao";
 import { noticiasDaSemana } from "./site.server";
@@ -29,6 +30,8 @@ export interface ItemLongo {
   titulo: string;
   appid: number | null;
   views: number;
+  /** Na Lista: o jogo do item (intertítulo). */
+  jogo?: string | null;
 }
 
 export interface Longo {
@@ -134,6 +137,68 @@ export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; per
   return { id: r.insertId };
 }
 
+/**
+ * Cria um Artigo-lista a partir de uma matéria com intertítulos (3 a 7 itens). O appid de cada item vem da busca da Steam
+ * pelo nome exato do jogo (sem achar, o item sai só com as imagens da matéria).
+ */
+export async function criarLista(postId: number, origem: "auto" | "manual" = "manual"): Promise<{ id: number } | { erro: string }> {
+  if (!hasDatabase()) return { erro: "sem banco" };
+  const { itensDaLista } = await import("./site.server");
+  const lista = (await itensDaLista(postId)).slice(0, 7);
+  if (lista.length < 3) return { erro: "essa matéria não tem pelo menos 3 itens (intertítulos com texto)" };
+  const { steamGame } = await import("~/lib/robot/enrich.server");
+  const itens: ItemLongo[] = [];
+  for (const it of lista) itens.push({ postId, titulo: it.titulo, jogo: it.jogo, views: 0, appid: (await steamGame(it.jogo).catch(() => null))?.appId ?? null });
+  const hoje = horaBR(new Date()).dia;
+  const [u] = await query<{ n: number | null }>("SELECT MAX(edicao) AS n FROM video_longos WHERE tipo = 'lista'");
+  const r = await exec("INSERT INTO video_longos (tipo, edicao, periodo_ini, periodo_fim, origin, itens, progress, locked_at) VALUES ('lista', ?, ?, ?, ?, ?, 'roteiro', UTC_TIMESTAMP())", [
+    Number(u?.n ?? 0) + 1,
+    hoje,
+    hoje,
+    origem,
+    JSON.stringify(itens),
+  ]);
+  void gerarRoteiroDoLongo(r.insertId).catch((e) => console.error("[longo] roteiro:", String((e as Error)?.message ?? e).slice(0, 200)));
+  return { id: r.insertId };
+}
+
+/** Matérias de entrada do Gemini: no Resumo, uma por notícia; na Lista, um item por intertítulo da mesma matéria. */
+async function materiasDoLongo(l: Longo): Promise<MateriaLonga[]> {
+  if (l.tipo === "resumo") {
+    const ms = await Promise.all(l.itens.map((i) => materiaLongaDoPost(i.postId).catch(() => null)));
+    if (ms.some((m) => !m)) throw new Error("uma das matérias escolhidas não está mais publicada; crie o vídeo de novo");
+    return ms as MateriaLonga[];
+  }
+  const base = await materiaLongaDoPost(l.itens[0].postId);
+  if (!base) throw new Error("a matéria da lista não está mais publicada");
+  const { itensDaLista } = await import("./site.server");
+  const lista = await itensDaLista(l.itens[0].postId);
+  return l.itens.map((it, k) => {
+    const item = lista.find((x) => x.titulo === it.titulo) ?? lista[k];
+    return { ...base, titulo: item?.titulo ?? it.titulo, texto: item?.texto ?? "", jogo: it.jogo ?? item?.jogo ?? null, appid: it.appid, fatos: { jogo: it.jogo ?? null }, rumor: false };
+  });
+}
+
+/** Cancelamentos pedidos pelo dono: a montagem para no fim da parte em andamento (as prontas ficam guardadas). */
+const cancelados = new Set<number>();
+export async function cancelarLongo(id: number): Promise<boolean> {
+  const l = await obterLongo(id);
+  if (!l) return false;
+  if (l.status === "aprovado") {
+    await exec("UPDATE video_longos SET status = 'aguardando', progress = NULL WHERE id = ? AND status = 'aprovado'", [id]);
+    return true;
+  }
+  if (l.status !== "gerando") return false;
+  cancelados.add(id);
+  return true;
+}
+
+/** Caracteres de voz gastos pelos longos prontos neste mês (somam com os do vertical no limite mensal). */
+export async function creditosLongosMes(): Promise<number> {
+  const [m] = await query<{ c: number | null }>("SELECT SUM(chars) AS c FROM video_longos WHERE status = 'pronto' AND rendered_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')").catch(() => [{ c: 0 }]);
+  return Number(m?.c ?? 0);
+}
+
 /** (Re)escreve o roteiro pelo Gemini (1 correção automática). Só em rascunho. */
 export async function gerarRoteiroDoLongo(id: number): Promise<string> {
   const l = await obterLongo(id);
@@ -141,10 +206,11 @@ export async function gerarRoteiroDoLongo(id: number): Promise<string> {
   if (l.status !== "aguardando" && l.status !== "falhou") return "Este vídeo já foi aprovado ou gerado.";
   await exec("UPDATE video_longos SET progress = 'roteiro', locked_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
   try {
-    const materias = (await Promise.all(l.itens.map((i) => materiaLongaDoPost(i.postId).catch(() => null)))).filter((m) => m !== null);
-    if (materias.length !== l.itens.length) throw new Error("uma das matérias escolhidas não está mais publicada; crie o vídeo de novo");
+    const materias = await materiasDoLongo(l);
     const g = await gerarRoteiroLongo({ tipo: l.tipo, edicao: l.edicao, periodo: { ini: l.periodo_ini, fim: l.periodo_fim }, materias });
-    await exec("UPDATE video_longos SET script = ?, status = 'aguardando', progress = NULL, error = NULL, locked_at = NULL WHERE id = ?", [JSON.stringify(g.roteiro), id]);
+    // Matéria de origem de cada bloco: não muda quando o dono reordena (os materiais seguem o bloco).
+    const roteiro = { ...g.roteiro, blocos: g.roteiro.blocos.map((b) => ({ ...b, postId: l.itens[b.posicao - 1]?.postId })) };
+    await exec("UPDATE video_longos SET script = ?, status = 'aguardando', progress = NULL, error = NULL, locked_at = NULL WHERE id = ?", [JSON.stringify(roteiro), id]);
     console.log(`[longo] #${id}: roteiro pronto (${g.modelo}${g.correcao ? ", com 1 correção" : ""})`);
     return "ok";
   } catch (e) {
@@ -191,7 +257,7 @@ async function materiaisDosBlocos(l: Longo, r: RoteiroLongo): Promise<RoteiroLon
   const { materiaisSteam } = await import("../fontes/steam.server");
   const blocos: BlocoLongo[] = [];
   for (const b of r.blocos) {
-    const item = l.itens[b.posicao - 1];
+    const item = (l.tipo === "resumo" ? l.itens.find((i) => i.postId === b.postId) : undefined) ?? l.itens[b.posicao - 1];
     const appid = b.appid ?? item?.appid ?? null;
     const m = appid ? await materiaisSteam(appid) : null;
     let imagens = m?.imagens ?? [];
@@ -250,6 +316,7 @@ async function montarLongo(l: Longo): Promise<void> {
 
     let gravadoEm = 0;
     const progresso = (pct: number, rotulo: string, feitas?: number[], total?: number) => {
+      if (cancelados.has(l.id)) throw new Error("CANCELADO");
       const agora = Date.now();
       if (agora - gravadoEm < 5000 && pct < 99 && !feitas) return;
       gravadoEm = agora;
@@ -280,6 +347,11 @@ async function montarLongo(l: Longo): Promise<void> {
     console.log(`[longo] #${l.id}: pronto em ${((Date.now() - t0) / 60000).toFixed(1)} min (${out.duracao.toFixed(0)} s de vídeo, ${out.caracteres} caracteres novos de voz)`);
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 900);
+    if (cancelados.delete(l.id) || msg === "CANCELADO") {
+      await exec("UPDATE video_longos SET status = 'aguardando', progress = NULL, error = NULL, locked_at = NULL WHERE id = ?", [l.id]);
+      console.log(`[longo] #${l.id}: montagem cancelada pelo dono (as partes prontas ficam guardadas)`);
+      return;
+    }
     console.error(`[longo] #${l.id} falhou: ${msg.slice(0, 200)}`);
     // As partes prontas ficam na pasta: "Aprovar" de novo retoma de onde parou.
     await exec("UPDATE video_longos SET status = 'falhou', progress = NULL, error = ?, locked_at = NULL WHERE id = ?", [msg, l.id]);

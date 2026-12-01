@@ -648,7 +648,22 @@ sem prazo.
 **Pronto quando:** na VPS, um Resumo criado à mão (3 blocos) passa de `aprovado` a `pronto`; matar o processo no meio e
 rodar de novo retoma da parte seguinte; o vertical normal continua funcionando.
 
-### VH8 (G) Painel do horizontal (`/admin/videos/longos`, aba "Longos" em `/admin/videos`)
+### VH8 (G) Painel do horizontal (`/admin/videos/longos`, aba "Longos" em `/admin/videos`) ✅ (2026-12-01; falta o dono usar no ar)
+
+Feito: rota `app/routes/admin/videos-longos.tsx` (lista + `:id`), aba "Longos (YouTube)" em `/admin/videos` (o bloco
+provisório do VH7 na Configuração saiu). Lista com "+ Novo resumo" (3/5/7 notícias) e "+ Nova lista" (artigos dos últimos
+120 dias; `criarLista` checa 3 a 7 intertítulos e acha o appid de cada item pela Steam). Editor: cabeçalho com gasto
+estimado × sobra do mês (âmbar se passar), aviso do validador, abertura, um cartão por bloco (número grande, ↑/↓ que
+renumeram, título curto, status, clima, gancho, cenas com visual e cartão, destaques, contador de palavras ao vivo, selo
+"SEM TRAILER: SÓ IMAGENS"), prévias, pergunta, fechamento, títulos/resumo do YouTube e palavras das miniaturas; barra fixa
+"Salvar" / "Aprovar e montar". Montando: barra + partes com ✓ + "Cancelar" (para no fim da parte; as prontas ficam).
+Pronto: player 16:9, "Baixar MP4", miniaturas A/B na lateral, títulos e descrição com "Copiar" (vira "COPIADO" 2 s).
+Puro: `app/video/longo/editor-longo.ts` (`aplicarFormulario`, `moverBloco`, `numerarBlocos`, `caracteresDoLongo`) com teste
+`scripts/video/testes/editor-longo.teste.ts`; `BlocoLongo.postId` guarda a matéria de cada bloco (os materiais seguem o
+bloco ao reordenar). Prévia visual sem banco: `scripts/video/previa-longos.tsx` (conferido em 1440 e 375 px).
+**Ficou para depois** (não bloqueia o uso): trocar a notícia de um bloco e refazer só ele pelo Gemini; "Ouvir este bloco"
+/ "Gerar o áudio"; escolher os trechos do trailer (`ss`) à mão (hoje automáticos); lista dos cortes (VH10).
+
 
 Reusar `Card`, `Field`, `Button`, `Pill`, `Notice`, `inputCls`, `EscolherImagem`, o bloco de quadros de `ss` do
 `CenaLinha` e o player de prévia de voz por parte. Nada importa `*.server.ts` (tipos puros em `roteiro-longo.ts`).

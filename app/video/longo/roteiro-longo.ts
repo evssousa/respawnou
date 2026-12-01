@@ -40,6 +40,8 @@ export interface BlocoLongo {
   jogo?: string;
   appid?: number;
   url?: string;
+  /** Matéria de origem (gravada pelo servidor; não muda ao reordenar os blocos). */
+  postId?: number;
   /** Materiais já baixados (caminhos locais no teste; no servidor, /media/...). */
   materiais?: { trailer?: string; imagens: string[]; arte?: string; credito?: string };
 }
