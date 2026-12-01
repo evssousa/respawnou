@@ -98,6 +98,10 @@ interface ExtraRodar {
 /** Cancelamento do vídeo que está sendo gerado agora (a geração roda um por vez). */
 let cancelamentoAtual: (() => boolean) | null = null;
 export const ERRO_CANCELADO = "geração cancelada";
+/** O vídeo longo (outra montagem, também um por vez) liga o mesmo cancelamento: o ffmpeg em andamento é encerrado na hora. */
+export function definirCancelamento(fn: (() => boolean) | null): void {
+  cancelamentoAtual = fn;
+}
 
 export async function rodar(cmd: string, args: string[], cwd: string, extra: ExtraRodar = {}): Promise<string> {
   if (cancelamentoAtual?.()) throw new Error(ERRO_CANCELADO);

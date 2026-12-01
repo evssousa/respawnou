@@ -16,6 +16,7 @@ import { dicionarioCompleto } from "../pronuncia.server";
 import { imagensDisponiveis } from "../roteiro.server";
 import { pegarVez, soltarVez } from "../vez.server";
 import { aplicarFormulario, indiceNumeroUm, opcoesArte } from "./editor-longo";
+import { definirCancelamento } from "../gerador.server";
 import { gerarLongo } from "./gerador-longo.server";
 import { gerarRoteiroLongo, materiaLongaDoPost } from "./roteiro-longo.server";
 import type { MateriaLonga, PedidoLongo } from "./roteiro-longo";
@@ -202,7 +203,9 @@ export async function cancelarLongo(id: number): Promise<boolean> {
     return true;
   }
   if (l.status !== "gerando") return false;
-  cancelados.add(id);
+  cancelados.add(id); // o ffmpeg em andamento é encerrado em ~1 s (definirCancelamento) e a montagem para
+  // O painel já volta para rascunho (como no vertical); a montagem termina de parar em instantes.
+  await exec("UPDATE video_longos SET status = 'aguardando', progress = NULL, locked_at = NULL, error = 'Montagem cancelada por você. O roteiro e as partes já prontas estão guardados: aprove de novo quando quiser.' WHERE id = ? AND status = 'gerando'", [id]);
   return true;
 }
 
@@ -384,6 +387,7 @@ export async function processarLongos(): Promise<void> {
 async function montarLongo(l: Longo): Promise<void> {
   const t0 = Date.now();
   const dir = dirTrabalho(l.id);
+  cancelados.delete(l.id); // um pedido antigo (que chegou tarde demais) não vale para esta montagem
   try {
     if (!l.script) throw new Error("sem roteiro");
     const cfg = await lerConfig();
@@ -414,6 +418,7 @@ async function montarLongo(l: Longo): Promise<void> {
     // Voz usada: os cortes verticais (VH10) usam a mesma, para achar as falas no cache.
     await exec("UPDATE video_longos SET voice_id = ?, voice_model = ? WHERE id = ?", [voz, cfg.model, l.id]);
     const energia = ENERGIA_VOZ[cfg.energia];
+    definirCancelamento(() => cancelados.has(l.id));
     const out = await gerarLongo(
       {
         roteiro,
@@ -434,13 +439,15 @@ async function montarLongo(l: Longo): Promise<void> {
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 900);
     if (cancelados.delete(l.id) || msg === "CANCELADO") {
-      await exec("UPDATE video_longos SET status = 'aguardando', progress = NULL, error = NULL, locked_at = NULL WHERE id = ?", [l.id]);
+      // O status já voltou para rascunho em cancelarLongo (não mexer: o dono pode já ter aprovado de novo).
       console.log(`[longo] #${l.id}: montagem cancelada pelo dono (as partes prontas ficam guardadas)`);
       return;
     }
     console.error(`[longo] #${l.id} falhou: ${msg.slice(0, 200)}`);
     // As partes prontas ficam na pasta: "Aprovar" de novo retoma de onde parou.
     await exec("UPDATE video_longos SET status = 'falhou', progress = NULL, error = ?, locked_at = NULL WHERE id = ?", [msg, l.id]);
+  } finally {
+    definirCancelamento(null);
   }
 }
 
