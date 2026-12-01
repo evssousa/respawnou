@@ -113,13 +113,13 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
 | 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | ✅ fase A no ar (2026-11-29): TT0 a TT15; vídeos vão para a caixa de entrada do app e o dono publica público (funciona sem auditoria). Fase B (publicar direto, TT16–TT18) é opcional; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
-| 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | 🚧 VH0 feito (2026-11-30): protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (2:39); **VH0 e VH1 feitos** (animações aprovadas; montagem de 37 → 12 min no PC); **VH2 feito** (2026-12-01: Guias, Promoções e Lançamentos fora da escolha automática; séries grátis/lançamentos escondidas); **VH3 feito** (2026-12-01: `app/video/fontes/steam.server.ts`, trailer + imagens + arte com cache de 7 dias e análise do trailer guardada); **VH4 feito** (2026-12-01: o 1º roteiro de um vídeo vertical busca sozinho o trailer da Steam e liga a tela dividida; painel com "Outro trailer" e "Buscar trailer na Steam"); **VH5 feito no código** (2026-12-01: roteiro longo pelo Gemini com montagem, validação e 1 correção; falta 1 rodada com a chave real); **VH6 feito no código** (2026-12-01: seleção das mais lidas, prévia em Vídeos → Configuração); **próximo: VH7** (migration 024, fila e geração no servidor) |
+| 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | 🚧 VH0 feito (2026-11-30): protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (2:39); **VH0 e VH1 feitos** (animações aprovadas; montagem de 37 → 12 min no PC); **VH2 feito** (2026-12-01: Guias, Promoções e Lançamentos fora da escolha automática; séries grátis/lançamentos escondidas); **VH3 feito** (2026-12-01: `app/video/fontes/steam.server.ts`, trailer + imagens + arte com cache de 7 dias e análise do trailer guardada); **VH4 feito** (2026-12-01: o 1º roteiro de um vídeo vertical busca sozinho o trailer da Steam e liga a tela dividida; painel com "Outro trailer" e "Buscar trailer na Steam"); **VH5 feito no código** (2026-12-01: roteiro longo pelo Gemini com montagem, validação e 1 correção; falta 1 rodada com a chave real); **VH6 feito no código** (2026-12-01: seleção das mais lidas, prévia em Vídeos → Configuração); **VH7 feito no código** (2026-12-01: migration 024, fila do longo com retomada, voz da ElevenLabs com cache, painel provisório em Vídeos → Configuração); **próximo: VH8** (painel do horizontal) |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
 
-- **Vídeo horizontal:** VH0 a VH6 feitos (2026-12-01; VH5 sem rodada real do Gemini e VH6 sem conferência no ar, ver Pendências suas). Conferir no próximo vídeo vertical de matéria com jogo ligado
-  se o trailer entrou sozinho (selo "TRAILER AUTOMÁTICO (STEAM)"). Próximo: **VH7** (migration 024, fila e geração no servidor por partes), VH8–VH9 (painel, pacote do YouTube), VH10 (cortes), VH11–VH13,
+- **Vídeo horizontal:** VH0 a VH7 feitos no código (2026-12-01); falta a 1ª montagem na VPS (ver Pendências suas). Conferir no próximo vídeo vertical de matéria com jogo ligado
+  se o trailer entrou sozinho (selo "TRAILER AUTOMÁTICO (STEAM)"). Próximo: **VH8** (painel do horizontal), VH9 (pacote do YouTube), VH10 (cortes), VH11–VH13,
   VH14 opcional, VH15 animeprofile. Plano em [video-horizontal.md](video-horizontal.md).
 - **Instagram, limite da Meta (2026-11-29):** desde 26/11 nenhum feed aparece como publicado na `/links`. Conferir no banco
   as linhas das matérias 92 e 93 (`status`, `container_id`, `error`) e o perfil; se não saíram, "Postar agora" no painel.
@@ -182,6 +182,10 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
+- **Vídeo horizontal, 1º vídeo longo no servidor (VH7, 2026-12-01):** depois do deploy, em Vídeos → Configuração →
+  "VÍDEO LONGO (YOUTUBE) · TESTE": "Criar Resumo de teste" com 3 notícias, esperar o roteiro, ler, e "Aprovar e montar"
+  (~2.300 créditos da ElevenLabs). Me dizer quanto tempo levou (aparece no log do Coolify como `[longo] #N: pronto em X min`)
+  e o que achou do vídeo. É também a 1ª prova real do roteiro do Gemini (VH5) e da seleção (VH6).
 - **Vídeo horizontal, seleção da semana (VH6, 2026-12-01):** depois do deploy, abrir `/admin/videos?aba=config`, clicar em
   "RESUMO DA SEMANA · PRÉVIA DA SELEÇÃO" e dizer se as 7 notícias fazem sentido (ou se aparecer erro, mandar o texto).
 - **Vídeo horizontal, roteiro pelo Gemini (VH5, 2026-12-01, opcional):** para ver um roteiro de verdade antes do painel,

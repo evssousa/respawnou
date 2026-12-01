@@ -3,6 +3,8 @@
 // screenshots com movimento, quadros, uma parte por vez (cada uma em uma passada), junção sem recodificar, áudio global
 // (voz, respiros do trailer, trilha por bloco com abaixamento, efeitos), miniaturas e o texto do YouTube.
 // Protótipo: os materiais vêm do disco (scripts/video/fixtures/steam); no servidor (VH7) virão de /media.
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import sharp from "sharp";
@@ -11,6 +13,8 @@ import { classificar, gerarAss, palavrasDoAlinhamento, type Palavra } from "../.
 import { comandoEfeitos, somDoCartao, type EventoEfeito } from "../../../scripts/video/efeitos";
 import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTrilhaParte, definirThreads, comandoVozGlobal, H, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
 import { ESTILOS } from "../../../scripts/video/musica";
+import { sintetizar } from "../../../scripts/video/elevenlabs";
+import { montarFala, type ItemPronuncia } from "../../../scripts/video/falar";
 import { alinhamentoEscalado, vozWindows } from "../../../scripts/video/voz-windows";
 import { VIDEO } from "../config";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
@@ -23,12 +27,22 @@ export interface PacoteLongo {
   roteiro: RoteiroLongo;
   /** Pasta onde os caminhos relativos de `materiais` são resolvidos. */
   baseMateriais: string;
-  voz: "falsa" | "windows";
+  voz: "falsa" | "windows" | "eleven";
+  /** Voz da ElevenLabs (no servidor). Cada fala tem cache próprio em `cacheDir` (os cortes do VH10 reaproveitam). */
+  eleven?: { chave: string; voz: string; modelo: string; velocidade: number; estabilidade?: number; estilo?: number; dic: ItemPronuncia[]; pausa: number; cacheDir: string };
   respiro: boolean;
   leve: boolean;
   /** Threads do x264: 1 na VPS (padrão), 0 = todos os núcleos (teste local). */
   threads?: number;
+  /** Pula as partes já montadas (`parteK.ok` na pasta): retoma depois de o servidor cair no meio. */
+  retomar?: boolean;
+  /** Quadros PNG de conferência no fim (teste local; o servidor não precisa). Padrão: true. */
+  conferencia?: boolean;
 }
+
+/** Chave de cache de uma fala: mesmo texto falado, mesma voz e mesmos ajustes = mesmo áudio. */
+export const chaveVozLonga = (falado: string, e: NonNullable<PacoteLongo["eleven"]>) =>
+  createHash("sha1").update(JSON.stringify([falado, e.voz, e.modelo, e.velocidade, e.estabilidade ?? null, e.estilo ?? null])).digest("hex").slice(0, 20);
 
 export interface ResultadoLongo {
   mp4: string;
@@ -47,7 +61,7 @@ const periodoExtenso = (ini: string, fim: string) => {
   return mi === mf ? `${di} A ${df} DE ${NOMES_MES[mf - 1]}` : `${di} DE ${NOMES_MES[mi - 1]} A ${df} DE ${NOMES_MES[mf - 1]}`;
 };
 
-export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: string) => void } = {}): Promise<ResultadoLongo> {
+export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: string) => void; progresso?: (pct: number, rotulo: string, feitas?: number[], total?: number) => void } = {}): Promise<ResultadoLongo> {
   const r = p.roteiro;
   const log = o.log ?? (() => undefined);
   const tempos: Record<string, number> = {};
@@ -73,7 +87,30 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   r.previas.forEach((pv, k) => falas.push({ id: `previa${k}`, texto: pv.fala }));
   falas.push({ id: "fechamento", texto: `${r.pergunta} ${r.fechamento}` });
   const vozes = new Map<string, { arquivo: string; dur: number }>();
-  for (const f of falas) {
+  o.progresso?.(2, "Gerando a narração");
+  // ElevenLabs: o texto falado passa pela pronúncia (siglas, números por extenso); cada fala tem cache próprio.
+  const e = p.voz === "eleven" ? p.eleven : undefined;
+  if (p.voz === "eleven" && !e) throw new Error("voz da ElevenLabs sem configuração");
+  const falados = e ? montarFala(falas.map((f) => f.texto), e.dic, e.pausa).falados : [];
+  let caracteresEleven = 0;
+  for (const [i, f] of falas.entries()) {
+    if (e) {
+      const falado = falados[i] ?? f.texto;
+      const chave = chaveVozLonga(falado, e);
+      const noCache = join(e.cacheDir, `${chave}.mp3`);
+      let mp3: Buffer | null = await readFile(noCache).catch(() => null);
+      if (!mp3) {
+        const sint = await sintetizar({ chave: e.chave, voz: e.voz, modelo: e.modelo, velocidade: e.velocidade, estabilidade: e.estabilidade, estilo: e.estilo, texto: falado, antes: falados[i - 1]?.slice(-300), depois: falados[i + 1]?.slice(0, 300) });
+        mp3 = sint.mp3 as Buffer;
+        await mkdir(e.cacheDir, { recursive: true });
+        await writeFile(noCache, mp3);
+        caracteresEleven += falado.length;
+      }
+      await writeFile(join(dir, `voz-${f.id}.mp3`), mp3);
+      // O mp3 da ElevenLabs é CBR de 128 kbps: a duração sai do tamanho.
+      vozes.set(f.id, { arquivo: `voz-${f.id}.mp3`, dur: (mp3.length * 8) / 128_000 });
+      continue;
+    }
     const w = p.voz === "windows" ? await vozWindows(f.texto, dir, `voz-${f.id}`) : null;
     if (w) vozes.set(f.id, { arquivo: basename(w.arquivo), dur: w.dur });
     else {
@@ -82,7 +119,8 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
       vozes.set(f.id, { arquivo: `voz-${f.id}.wav`, dur });
     }
   }
-  const caracteres = falas.reduce((a, f) => a + f.texto.length, 0);
+  // Caracteres: na ElevenLabs, só o que foi gerado agora (o cache não gasta crédito); nos outros, o texto todo.
+  const caracteres = e ? caracteresEleven : falas.reduce((a, f) => a + f.texto.length, 0);
   const dv = (id: string) => vozes.get(id)?.dur ?? 0;
   const d: DuracoesVoz = {
     gancho: dv("gancho"),
@@ -151,32 +189,36 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   const partesMp4: string[] = [];
   const eventos: EventoEfeito[] = [];
   let nMov = 0;
+  const feitas: number[] = [];
   for (const [k, parte] of plano.partes.entries()) {
     const t0 = Date.now();
     const b = parte.bloco !== undefined ? r.blocos[parte.bloco] : undefined;
+    // Parte já montada numa tentativa anterior: os quadros e eventos são refeitos (rápido), o ffmpeg não.
+    const pronta = !!p.retomar && existsSync(join(dir, `parte${k}.ok`)) && existsSync(join(dir, `parte${k}.mp4`));
+    const ffParte = pronta ? async () => "" : ff1;
     const clips: string[] = [];
     const creditos: { ini: number; fim: number; texto: string }[] = [];
     for (const [j, v] of parte.visuais.entries()) {
       const saida = `p${k}-v${j}.mp4`;
       const bv = r.blocos[v.bloco];
       if (v.tipo === "trailer" && pontos[v.bloco]?.arquivo) {
-        await ff1(comandoCorteH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, saida, leve: p.leve, tarjas: pontos[v.bloco].tarjas, soco: parte.tipo !== "previa" }));
+        await ffParte(comandoCorteH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, saida, leve: p.leve, tarjas: pontos[v.bloco].tarjas, soco: parte.tipo !== "previa" }));
         if (bv.materiais?.credito && parte.tipo === "bloco") creditos.push({ ini: v.ini, fim: v.ini + v.dur, texto: bv.materiais.credito });
       } else if (v.tipo === "dividido" && pontos[v.bloco]?.arquivo) {
         const c = parte.cartoes[v.cartao ?? 0];
         const cartao = c ? await pngCartaoH(c.tipo, bv.fatos ?? {}, H.dividido.escalaCartao) : null;
         await salvarPng(`painel-${k}-${j}.png`, await pngPainelDividido(cartao));
-        await ff1(comandoDivididoH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, painel: `painel-${k}-${j}.png`, saida, leve: p.leve, tarjas: pontos[v.bloco].tarjas }));
+        await ffParte(comandoDivididoH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, painel: `painel-${k}-${j}.png`, saida, leve: p.leve, tarjas: pontos[v.bloco].tarjas }));
       } else if (v.tipo === "imagem" || ((v.tipo === "trailer" || v.tipo === "dividido") && !pontos[v.bloco]?.arquivo)) {
         const imgs = bv.materiais?.imagens ?? [];
         const img = imgs.length ? await imagemKB(mat(imgs[v.ordem % imgs.length])) : "fundo-grade.png";
-        await ff1(comandoImagemH({ arquivo: img, dur: v.dur, movimento: nMov++, saida, leve: p.leve }));
+        await ffParte(comandoImagemH({ arquivo: img, dur: v.dur, movimento: nMov++, saida, leve: p.leve }));
       } else if (v.tipo === "mosaico") {
         const imgs = await Promise.all(r.blocos.flatMap((x) => (x.materiais?.imagens ?? []).slice(0, 2)).slice(0, 4).map((x) => readFile(mat(x))));
         await writeFile(join(dir, "mosaico.jpg"), await jpgMosaico(imgs));
-        await ff1(comandoImagemH({ arquivo: "mosaico.jpg", dur: v.dur, movimento: 0, saida, leve: p.leve }));
+        await ffParte(comandoImagemH({ arquivo: "mosaico.jpg", dur: v.dur, movimento: 0, saida, leve: p.leve }));
       } else {
-        await ff1(comandoFundoH({ arquivo: parte.tipo === "telaFinal" ? "tela-final.png" : "fundo-grade.png", dur: v.dur, saida, leve: p.leve }));
+        await ffParte(comandoFundoH({ arquivo: parte.tipo === "telaFinal" ? "tela-final.png" : "fundo-grade.png", dur: v.dur, saida, leve: p.leve }));
       }
       clips.push(saida);
     }
@@ -243,20 +285,24 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
     }
     const comTrilho = parte.tipo === "vinheta" || parte.tipo === "bloco" || parte.tipo === "previa";
     const saidaParte = `parte${k}.mp4`;
-    await ff1(
+    await ffParte(
       comandoParte({ clips, dur: parte.dur, camadas, previa: parte.tipo === "previa", faixaVinheta: parte.tipo === "vinheta", trilho: comTrilho ? { fundo: "trilho-fundo.png", fendas: "trilho-fendas.png", iniGlobal: parte.ini, total: plano.total } : undefined, ass, camera: { tremidas, socos }, flashes, saida: saidaParte, leve: p.leve }),
       parte.dur,
     );
     for (const c of clips) await rm(join(dir, c), { force: true });
+    if (!pronta) await writeFile(join(dir, `parte${k}.ok`), "ok");
+    feitas.push(k);
+    o.progresso?.(8 + (80 * (k + 1)) / plano.partes.length, `Parte ${k + 1} de ${plano.partes.length}`, feitas, plano.partes.length);
     partesMp4.push(saidaParte);
     eventosDaParte(parte, eventos);
     const seg = (Date.now() - t0) / 1000;
     tempos[`parte ${k} (${parte.tipo})`] = seg;
-    log(`parte ${k + 1}/${plano.partes.length} (${parte.tipo}, ${parte.dur.toFixed(1)} s): ${seg.toFixed(1)} s`);
+    log(`parte ${k + 1}/${plano.partes.length} (${parte.tipo}, ${parte.dur.toFixed(1)} s): ${pronta ? "já estava pronta" : `${seg.toFixed(1)} s`}`);
   }
   marco = Date.now();
 
   // 6) Junta as partes.
+  o.progresso?.(90, "Juntando as partes e o áudio", feitas, plano.partes.length);
   await writeFile(join(dir, "partes.txt"), partesMp4.map((x) => `file '${x}'`).join("\n"));
   await ff1(comandoJuntarH("partes.txt", "video.mp4"));
   fase("junção");
@@ -297,15 +343,16 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
 
   // 8) Miniaturas e texto do YouTube.
   const ultimo = r.blocos[r.blocos.length - 1];
-  const arte = await readFile(mat(ultimo.materiais?.arte ?? ultimo.materiais?.imagens[0]));
+  const arteRel = ultimo.materiais?.arte ?? ultimo.materiais?.imagens[0];
+  const arte = arteRel && existsSync(mat(arteRel)) ? await readFile(mat(arteRel)) : await readFile(join(dir, "fundo-grade.png"));
   const mini = await miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip: `RESUMO #${r.edicao}` });
   await writeFile(join(dir, "miniatura-a.jpg"), mini.a);
   await writeFile(join(dir, "miniatura-b.jpg"), mini.b);
   const yt = textoYoutube(r, caps, { avisoVoz: MARCA.video.avisoVoz, hashtags: ["games", "noticiasdegames", "gamesbr"] });
   await writeFile(join(dir, "youtube.txt"), `TÍTULOS (escolha um):\n${yt.titulos.map((t, i) => `${i + 1}. ${t}`).join("\n")}\n\nDESCRIÇÃO:\n${yt.descricao}\n`, "utf8");
 
-  // 9) Quadros de conferência (meio de cada parte e 0,5 s de cada bloco).
-  for (const [k, x] of plano.partes.entries()) {
+  // 9) Quadros de conferência (meio de cada parte e 0,5 s de cada bloco). Só no teste local.
+  for (const [k, x] of p.conferencia === false ? [] : plano.partes.entries()) {
     await ff1(["-y", "-hide_banner", "-loglevel", "error", "-ss", (x.ini + x.dur / 2).toFixed(2), "-i", "resumo.mp4", "-frames:v", "1", `quadro_${k}_${x.tipo}.png`]);
     if (x.tipo === "bloco") await ff1(["-y", "-hide_banner", "-loglevel", "error", "-ss", (x.ini + 0.5).toFixed(2), "-i", "resumo.mp4", "-frames:v", "1", `quadro_numero_${x.bloco}.png`]);
   }

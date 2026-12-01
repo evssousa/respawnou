@@ -227,6 +227,13 @@ export async function rodarVideoDoDia() {
     if (/^job/.test(r)) console.log(`[video] ${r}`);
     await limparVideos();
     void processarFilaNoServidor();
+    // Vídeo longo (docs/video-horizontal.md, VH7): limpeza e a fila (só monta quando o vertical não está montando).
+    void import("../../video/longo/fila-longo.server.ts")
+      .then(async (m) => {
+        await m.limparLongos();
+        await m.processarLongos();
+      })
+      .catch((e) => console.error(`[longo] ciclo falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`));
   } catch (e) {
     console.error(`[video] rotina diária falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
   }

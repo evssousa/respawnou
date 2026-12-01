@@ -16,6 +16,7 @@ import type { Foco } from "~/social/tipos";
 import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../scripts/video/videoclip";
 import { VIDEO, vozDaSecao, ENERGIA_VOZ, rankVideoAuto } from "./config";
 import { ehVideoSrc } from "./layout";
+import { pegarVez, soltarVez } from "./vez.server";
 import { lerConfig } from "./config.server";
 import { exec, hasDatabase, query } from "./db";
 import { gerarVideo, SAIDA_SEM_MUSICA, textoDaFala, vozPorPartes } from "./gerador.server";
@@ -468,11 +469,14 @@ const esperasDeProcesso = new Map<number, number>();
 /** Gera, aqui no servidor, o próximo vídeo aprovado (um por vez; em segundo plano). O que sobrar fica `aprovado` e sai na próxima chamada. */
 export async function processarFilaNoServidor(): Promise<void> {
   if (gerandoAgora || !hasDatabase()) return;
+  if (!pegarVez("vertical")) return; // o longo está montando: este sai quando ele terminar
   gerandoAgora = true;
+  let fez = 0;
   try {
     for (let n = 0, parar = false; n < 5 && !parar; n++) {
       const pacote = await proximo();
       if (!pacote) break;
+      fez++;
       cancelados.delete(pacote.id);
       const dir = await mkdtemp(join(tmpdir(), "video-"));
       try {
@@ -520,6 +524,9 @@ export async function processarFilaNoServidor(): Promise<void> {
     }
   } finally {
     gerandoAgora = false;
+    soltarVez("vertical");
+    // Um longo aprovado que esperou a vez pode montar agora.
+    if (fez) void import("./longo/fila-longo.server").then((m) => m.processarLongos()).catch(() => undefined);
   }
 }
 

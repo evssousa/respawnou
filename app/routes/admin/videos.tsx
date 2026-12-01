@@ -28,6 +28,7 @@ import { enfileirarVideo, estadoDosVideos } from "~/social/server/tiktok-fila.se
 import { adicionarImagem, adicionarVideo, analisarVideoEnviado, trailerAutomatico, aprovar, cancelarGeracao, descartar, lerPrevia, obterJob, listarJobs, listarPublicados, pedirPreviaVoz, pedirRoteiro, publicarReel, reabrir, resumoMes, salvarRoteiro } from "~/video/fila.server";
 import { periodoDaSemana } from "~/video/longo/selecao";
 import { noticiasDaSemana } from "~/video/longo/site.server";
+import { aprovarLongo, criarLongo, descartarLongo, gerarRoteiroDoLongo, listarLongos, type Longo } from "~/video/longo/fila-longo.server";
 import { horaBR } from "~/social/core/agenda";
 import { caracteresDoRoteiro, palavrasDoRoteiro, textoFalado } from "~/video/roteiro";
 
@@ -78,7 +79,9 @@ async function carregar(request: Request) {
   }
   // Vídeo longo (VH6): prévia das notícias que entrariam no Resumo desta semana. Só na aba Configuração; falha não derruba a tela.
   let semana: { ini: string; fim: string; itens: Awaited<ReturnType<typeof noticiasDaSemana>>; erro?: string } | null = null;
+  let longos: Longo[] = [];
   if (aba === "config") {
+    longos = await listarLongos(5).catch(() => []); // sem a migration 024 ainda: lista vazia
     const p = periodoDaSemana(horaBR(new Date()).dia);
     semana = await noticiasDaSemana(p.ini, p.fim, 7).then((itens) => ({ ...p, itens }), (e) => ({ ...p, itens: [], erro: String((e as Error)?.message ?? e).slice(0, 200) }));
   }
@@ -89,6 +92,7 @@ async function carregar(request: Request) {
     aba,
     previas,
     semana,
+    longos,
     jobs,
     publicados,
     pronunciaDono,
@@ -123,6 +127,23 @@ export async function action({ request }: Route.ActionArgs) {
   const abaAtual: Aba = intent === "salvar_config" ? "config" : intent === "salvar_pronuncia" ? "pronuncia" : intent === "reabrir" ? "fila" : abaDe(new URL(request.url).searchParams.get("aba"));
   const back = (q: string) => redirect(`/admin/videos?${q}${abaAtual !== "fila" ? `&aba=${abaAtual}` : ""}`);
   try {
+    // Vídeo longo (VH7; o painel completo é o VH8). Volta sempre para a aba Configuração.
+    if (intent.startsWith("longo_")) {
+      const voltar = (q: string) => redirect(`/admin/videos?${q}&aba=config#longos`);
+      if (intent === "longo_criar") {
+        const r = await criarLongo({ origem: "manual", n: Number(f.get("n")) || 3 });
+        return "erro" in r ? voltar(`erro=${encodeURIComponent(r.erro)}`) : voltar("ok=longo_criado");
+      }
+      if (intent === "longo_roteiro") {
+        void gerarRoteiroDoLongo(id);
+        return voltar("ok=longo_roteiro");
+      }
+      if (intent === "longo_aprovar") {
+        const m = await aprovarLongo(id);
+        return m === "ok" ? voltar("ok=longo_aprovado") : voltar(`erro=${encodeURIComponent(m)}`);
+      }
+      if (intent === "longo_descartar") return (await descartarLongo(id)) ? voltar("ok=descartado") : voltar(`erro=${encodeURIComponent("Não dá para excluir um vídeo que está sendo montado agora.")}`);
+    }
     if (intent === "salvar_config") {
       const num = (n: string, min: number, max: number, pad: number) => {
         const v = Number(String(f.get(n)).replace(",", "."));
@@ -292,6 +313,9 @@ const MSG: Record<string, string> = {
   tiktok: "Vídeo na fila do TikTok. Envie pelo painel do TikTok (ou espere o ciclo automático, se estiver ligado).",
   reaberto: "Vídeo reaberto: mexa no roteiro, nas imagens e no enquadramento e clique em Aprovar e gerar quando quiser.",
   aprovado: "Aprovado. O vídeo fica pronto em alguns minutos: recarregue a página.",
+  longo_criado: "Resumo criado: o Gemini está escrevendo o roteiro (até 3 min). A tela atualiza sozinha.",
+  longo_roteiro: "Pedindo outro roteiro ao Gemini (até 3 min). A tela atualiza sozinha.",
+  longo_aprovado: "Aprovado: o servidor monta o vídeo longo em segundo plano (pode levar bem mais que o vertical). A barra mostra o andamento.",
 };
 const ROTULO_STATUS: Record<string, string> = { aguardando: "aguardando você", aprovado: "aprovado, na fila do gerador", gerando: "gerando", pronto: "pronto", falhou: "falhou" };
 
@@ -456,6 +480,82 @@ function CapaEscolha({ j, dividido, topo, enqTopo, ssCena1 }: { j: Job; dividido
     {alinhando === "baixo" && imagemReal && <AlinharImagem src={real!} aspecto={ASPECTO_BAIXO} inicial={focoB} titulo="PARTE DE BAIXO · enquadramento (1080×960)" onSalvar={(f) => { setFocoB(f); setAlinhando(null); }} onFechar={() => setAlinhando(null)} />}
     {alinhando === "capa" && imagemReal && <AlinharImagem src={real!} aspecto={9 / 16} inicial={foco} titulo={dividido ? "CAPA DO REEL · enquadramento (9:16)" : "CAPA E ABERTURA · enquadramento (9:16)"} onSalvar={(f) => { setFoco(f); setAlinhando(null); }} onFechar={() => setAlinhando(null)} />}
     </>
+  );
+}
+
+/** Vídeos longos (VH7): criar um Resumo de teste, aprovar e assistir. O editor completo do roteiro é o VH8. */
+function LongosTeste({ longos, busy }: { longos: Longo[]; busy: boolean }) {
+  const andamento = (p: string | null) => /^g:(\d+):(.*)$/.exec(p ?? "");
+  return (
+    <details id="longos" className="mt-2 border border-line p-3" open={longos.some((l) => l.status === "gerando" || l.progress === "roteiro")}>
+      <summary className="cursor-pointer font-mono text-xs font-bold text-acc">VÍDEO LONGO (YOUTUBE) · TESTE</summary>
+      <p className="mt-2 text-xs text-muted">Cria um "Resumo da semana" com as notícias da prévia acima, o Gemini escreve o roteiro e, ao aprovar, o servidor monta o vídeo horizontal (voz da ElevenLabs: cerca de 750 créditos por notícia). O editor do roteiro, a agenda e o envio ao YouTube vêm nas próximas etapas.</p>
+      <Form method="post" className="mt-2 flex flex-wrap items-center gap-2">
+        <select name="n" defaultValue="3" aria-label="Quantas notícias" className="min-h-9 border border-line bg-ink px-2 text-xs text-paper">
+          {[3, 5, 7].map((n) => <option key={n} value={n}>{n} notícias</option>)}
+        </select>
+        <Button name="intent" value="longo_criar" disabled={busy}>Criar Resumo de teste</Button>
+      </Form>
+      <div className="mt-3 flex flex-col gap-3">
+        {longos.map((l) => {
+          const g = andamento(l.progress);
+          const chars = l.script ? [l.script.gancho.fala, ...l.script.previas.map((p) => p.fala), `${l.script.pergunta} ${l.script.fechamento}`, ...l.script.blocos.flatMap((b) => [b.rotulo, b.gancho, ...b.cenas.map((c) => c.fala)])].join(" ").length : 0;
+          return (
+            <div key={l.id} className="flex flex-col gap-2 border border-line-soft p-2 text-sm">
+              <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+                <span className="font-bold text-paper">RESUMO #{l.edicao}</span>
+                <span>· {l.periodo_ini.split("-").reverse().join("/")} a {l.periodo_fim.split("-").reverse().join("/")}</span>
+                <span>· {ROTULO_STATUS[l.status] ?? l.status}</span>
+                {l.duration_s != null && <span>· {Math.floor(l.duration_s / 60)}:{String(Math.round(l.duration_s % 60)).padStart(2, "0")}</span>}
+              </p>
+              {l.progress === "roteiro" && <p className="animate-pulse font-mono text-xs font-bold text-acc">GERANDO O ROTEIRO… ATÉ 3 MIN</p>}
+              {g && (
+                <div className="h-2 w-full bg-ink" role="progressbar" aria-label="Andamento da montagem" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number(g[1])}>
+                  <div className="h-2 bg-acc" style={{ width: `${g[1]}%` }} />
+                </div>
+              )}
+              {g && <p className="font-mono text-xs text-muted">{g[1]}% · {g[2]}</p>}
+              {l.error && l.status === "falhou" && <Notice tone="warn">{l.error}</Notice>}
+              {l.script && (
+                <details>
+                  <summary className="cursor-pointer text-xs text-paper">Roteiro: {l.script.blocos.map((b) => `#${b.posicao} ${b.titulo_curto}`).join(" · ")}</summary>
+                  <div className="mt-2 flex flex-col gap-2 text-xs text-body">
+                    <p><b className="text-paper">Abertura:</b> {l.script.gancho.fala}</p>
+                    {l.script.blocos.map((b) => (
+                      <div key={b.posicao}>
+                        <p className="font-bold text-paper">#{b.posicao} {b.titulo_curto}{b.status ? ` · ${b.status}` : ""}</p>
+                        <p>{b.gancho}</p>
+                        {b.cenas.map((c, i) => <p key={i}>– {c.fala}{c.cartao ? ` [${c.cartao}]` : ""}</p>)}
+                      </div>
+                    ))}
+                    <p><b className="text-paper">Fim:</b> {l.script.pergunta} {l.script.fechamento}</p>
+                    <p><b className="text-paper">Títulos:</b> {l.script.youtube.titulos.join(" / ")}</p>
+                  </div>
+                </details>
+              )}
+              {l.status === "pronto" && l.video && (
+                <div className="flex flex-col gap-2">
+                  <video controls playsInline preload="metadata" poster={l.covers[0]} className="aspect-video w-full max-w-[640px] bg-ink">
+                    <source src={l.video} type="video/mp4" />
+                  </video>
+                  <p className="flex flex-wrap gap-3 text-xs">
+                    <a href={l.video} download className="text-acc underline">Baixar o vídeo</a>
+                    {l.covers.map((c, i) => <a key={c} href={c} download className="text-acc underline">Miniatura {i === 0 ? "A" : "B"}</a>)}
+                  </p>
+                  {l.captions && <textarea readOnly rows={8} className="w-full border border-line bg-ink p-2 font-mono text-xs text-body" defaultValue={`${l.captions.titulos.join("\n")}\n\n${l.captions.descricao}`} />}
+                </div>
+              )}
+              <Form method="post" className="flex flex-wrap gap-2">
+                <input type="hidden" name="id" value={l.id} />
+                {(l.status === "aguardando" || l.status === "falhou") && l.script && <Button tone="primary" name="intent" value="longo_aprovar" disabled={busy}>{l.status === "falhou" && l.partes?.feitas.length ? "Tentar de novo (retoma)" : `Aprovar e montar (~${chars.toLocaleString("pt-BR")} créditos)`}</Button>}
+                {(l.status === "aguardando" || l.status === "falhou") && l.progress !== "roteiro" && <Button name="intent" value="longo_roteiro" disabled={busy}>Outro roteiro (Gemini)</Button>}
+                {l.status !== "gerando" && <Button name="intent" value="longo_descartar" disabled={busy}>Excluir</Button>}
+              </Form>
+            </div>
+          );
+        })}
+      </div>
+    </details>
   );
 }
 
@@ -902,7 +1002,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   // Enquanto algo está sendo gerado ou enviado ao Instagram, a tela se atualiza sozinha a cada 8 s.
   const revalidador = useRevalidator();
-  const ativo = !d.semBanco && d.jobs.some((j) => j.ig_status === "enviando" || j.status === "gerando" || j.status === "aprovado" || (j.status === "falhou" && /tentando de novo/.test(j.error ?? "")) || j.progress === "roteiro" || j.progress === "voz" || j.progress === "trailer" || j.images.some((x) => /\.(mp4|webm)$/i.test(x.src) && x.duracao != null && !x.trechos));
+  const ativo = !d.semBanco && ((d.longos ?? []).some((l) => l.status === "gerando" || l.status === "aprovado" || l.progress === "roteiro") || d.jobs.some((j) => j.ig_status === "enviando" || j.status === "gerando" || j.status === "aprovado" || (j.status === "falhou" && /tentando de novo/.test(j.error ?? "")) || j.progress === "roteiro" || j.progress === "voz" || j.progress === "trailer" || j.images.some((x) => /\.(mp4|webm)$/i.test(x.src) && x.duracao != null && !x.trechos)));
   useEffect(() => {
     if (!ativo) return;
     const t = setInterval(() => revalidador.revalidate(), 4000);
@@ -1058,6 +1158,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
       </details>
       )}
       {d.aba === "config" && d.semana && <PreviaSemana s={d.semana} />}
+      {d.aba === "config" && <LongosTeste longos={d.longos ?? []} busy={busy} />}
     </>
   );
 }

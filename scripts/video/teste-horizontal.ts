@@ -4,6 +4,7 @@
 //   $env:VIDEO_TESTE=1; npx tsx --tsconfig tsconfig.json scripts/video/baixar-steam.ts 4767480 1174180 1030300
 //   $env:VIDEO_TESTE=1; npx tsx --tsconfig tsconfig.json scripts/video/teste-horizontal.ts
 // Roteiro pelo Gemini (VH5): --gemini [--materias <json>] [--so-roteiro] (precisa de GEMINI_API_KEY no terminal ou no .env).
+// Retomar (VH7): --retomar não apaga a pasta e pula as partes já montadas.
 // Opções: --exemplo <json> · --voz windows|falsa (padrão windows) · --sem-respiro · --saida <pasta> · --qualidade (preset medium, ~4× mais lento; padrão veryfast)
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -52,11 +53,11 @@ if (process.argv.includes("--gemini")) {
 const erros = validarRoteiroLongo(roteiro);
 if (erros.length) console.warn(`Avisos do roteiro: ${erros.join("; ")}`);
 
-await rm(saida, { recursive: true, force: true });
+if (!process.argv.includes("--retomar")) await rm(saida, { recursive: true, force: true });
 await mkdir(saida, { recursive: true });
 const ini = Date.now();
 const r = await gerarLongo(
-  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), leve: !process.argv.includes("--qualidade"), threads: Number(arg("threads") ?? 0) },
+  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), leve: !process.argv.includes("--qualidade"), threads: Number(arg("threads") ?? 0), retomar: process.argv.includes("--retomar") },
   saida,
   { log: (m) => console.log(`  · ${m}`) },
 );

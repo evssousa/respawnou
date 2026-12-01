@@ -577,7 +577,27 @@ imagens; empate → mais recente. `itensDaLista(postId)`: itens de um artigo-lis
 cada um).
 **Pronto quando:** consulta na VPS da semana passada devolve 7 matérias plausíveis (o dono confere a lista no painel).
 
-### VH7 (G) Migration 024, fila e geração no servidor por partes
+### VH7 (G) Migration 024, fila e geração no servidor por partes ✅ código (2026-12-01; falta a 1ª montagem na VPS)
+
+Feito:
+- `db/migrations/024_video_longo.sql` (idempotente, aplica sozinha no próximo início do app). **Desvio do plano:** sem
+  mexer na chave única de `video_jobs`; os cortes do VH10 usam `serie = 'corte-l<id>'` (a chave `(post_id, serie)` da
+  017 continua valendo e o vertical normal tem `serie = ''`), então não há consulta por `post_id` a auditar. Só
+  `longo_id`/`bloco` + índice, sem FK (o descarte apaga em código).
+- `app/video/longo/fila-longo.server.ts`: `criarLongo` (seleção do VH6 + roteiro do VH5 em segundo plano), `gerarRoteiroDoLongo`,
+  `salvarLongo`, `aprovarLongo`, `descartarLongo`, `processarLongos` (1 por vez), `recuperarPresosLongos` (15 min sem sinal
+  → volta a `aprovado` e retoma; 3 tentativas), `materiaisDosBlocos` (Steam do VH3 ou imagens da matéria), `concluirLongo`
+  (`/media/video/AAAA/MM/l{id}-{hash}.mp4` + miniaturas A/B + `captions` com títulos e descrição com capítulos),
+  `limparLongos` (voz 14 dias; pastas de trabalho órfãs).
+- `app/video/vez.server.ts`: a vez do ffmpeg (vertical e longo nunca montam juntos; quem termina chama o outro).
+- `gerador-longo.server.ts`: voz `"eleven"` com cache por fala (`media/video/longos/voz/`, pronúncia do site, contexto
+  antes/depois), `retomar` (pula `parteK.mp4` com `parteK.ok`), `progresso` (painel), miniatura sem arte usa o fundo,
+  `conferencia: false` no servidor. Pasta de trabalho `media/video/longos/trabalho/l{id}/` (apagada se o roteiro mudar).
+- Robô: `rodarVideoDoDia` chama `limparLongos` + `processarLongos`.
+- Painel provisório: Vídeos → Configuração → "VÍDEO LONGO (YOUTUBE) · TESTE" (criar com 3/5/7 notícias, ver o roteiro,
+  aprovar, barra de andamento, assistir/baixar, títulos e descrição). O editor completo é o VH8.
+- Teste da retomada no PC: `teste-horizontal.ts --retomar --saida <pasta>`, matar no meio e rodar de novo.
+
 
 `db/migrations/024_video_longo.sql`:
 ```sql
