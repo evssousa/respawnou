@@ -197,7 +197,7 @@ function Lista({
           </Form>
         </div>
       </Card>
-      {!longos.length && <p className="text-sm text-muted">Nenhum vídeo longo ainda. Clique em + Novo resumo (a criação automática no sábado vem numa próxima etapa).</p>}
+      {!longos.length && <p className="text-sm text-muted">Nenhum vídeo longo ainda. O robô cria o rascunho do Resumo no sábado e o da Lista na quarta (nas semanas com Lista); ou clique em + Novo resumo / + Nova lista.</p>}
       <div className="flex flex-col divide-y divide-line border border-line">
         {longos.map((l) => {
           const g = andamento(l.progress);
