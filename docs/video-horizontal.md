@@ -517,7 +517,18 @@ sem isso, `steamGame(nome do jogo)` (só aceita nome igual, como hoje). Crédito
 **Pronto quando:** teste com 3 appids reais grava trailer + imagens e um 2º chamado usa o cache; appid inexistente
 devolve `null` sem erro.
 
-### VH4 (M) Tela dividida automática no vertical (fim do passo manual)
+### VH4 (M) Tela dividida automática no vertical (fim do passo manual) ✅ (2026-12-01)
+
+Feito: `trailerAutomatico(id, outro?)` em `fila.server.ts`, chamado ao fim do **1º** roteiro (`gerarRoteiroDoJob` com
+`job.script` vazio): `appidDoPost` → `trailerSteam(appid, n, destino)` copia o trailer para `video/uploads/` (some junto
+com o job, não com a limpeza de 7 dias das fontes) e passa pelo mesmo `anexarVideo` do envio manual (liga
+`layout: "dividido"`, análise dos trechos). Item da lista ganha `steam: { appid, filme, total }`. Painel: selo
+"TRAILER AUTOMÁTICO (STEAM)", "Outro trailer" (próximo da lista do jogo, troca o arquivo) e, sem vídeo,
+"Buscar trailer na Steam" (em segundo plano, `progress = 'trailer'`); falha aparece no próprio bloco (`error` "Trailer: …").
+"Tirar o trailer" = escolher "Tela cheia" em Formato da tela (já existia). Desvio do plano: em vez de listar os trailers,
+"Outro trailer" passa para o próximo (mais simples no celular). Sem jogo ligado à matéria (`posts.game_id`), sai em tela
+cheia como antes. **Falta ver em produção** com uma matéria real.
+
 
 Em `criarJob`/`gerarRoteiroDoJob`: se a matéria tem appid e o job não tem vídeo, `materiaisSteam` → acrescenta o
 trailer como vídeo do job (mesmo caminho interno de `adicionarVideo`, com o crédito), o que já liga `layout:

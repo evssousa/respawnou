@@ -25,7 +25,7 @@ import { lerConfig, salvarConfig } from "~/video/config.server";
 import { ErroUpload } from "~/social/server/uploads.server";
 import { getContaTikTok } from "~/social/server/tiktok-conta.server";
 import { enfileirarVideo, estadoDosVideos } from "~/social/server/tiktok-fila.server";
-import { adicionarImagem, adicionarVideo, analisarVideoEnviado, aprovar, cancelarGeracao, descartar, lerPrevia, obterJob, listarJobs, listarPublicados, pedirPreviaVoz, pedirRoteiro, publicarReel, reabrir, resumoMes, salvarRoteiro } from "~/video/fila.server";
+import { adicionarImagem, adicionarVideo, analisarVideoEnviado, trailerAutomatico, aprovar, cancelarGeracao, descartar, lerPrevia, obterJob, listarJobs, listarPublicados, pedirPreviaVoz, pedirRoteiro, publicarReel, reabrir, resumoMes, salvarRoteiro } from "~/video/fila.server";
 import { caracteresDoRoteiro, palavrasDoRoteiro, textoFalado } from "~/video/roteiro";
 
 export const meta = () => adminMeta("Vídeos");
@@ -169,7 +169,7 @@ export async function action({ request }: Route.ActionArgs) {
       return r.ok ? back("ok=tiktok") : back(`erro=${encodeURIComponent(`TikTok: ${r.motivo ?? "não entrou na fila"}`)}`);
     }
     if (intent === "reabrir") return (await reabrir(id)) ? back("ok=reaberto") : back(`erro=${encodeURIComponent("Este vídeo não pode ser reaberto agora.")}`);
-    if (intent === "salvar" || intent === "ouvir" || intent === "aprovar" || intent === "refazer" || intent === "img_add" || intent === "vid_add") {
+    if (intent === "salvar" || intent === "ouvir" || intent === "aprovar" || intent === "refazer" || intent === "img_add" || intent === "vid_add" || intent === "trailer_steam") {
       if (intent !== "refazer") {
         const cenas: { fala: string; imagem: number; cartao?: string; item?: number | null; ss?: number; baixo?: number }[] = [];
         const json = <T,>(v: FormDataEntryValue | null, fb: T): T => {
@@ -243,6 +243,11 @@ export async function action({ request }: Route.ActionArgs) {
         const r = await adicionarVideo(id, file, String(f.get("credito") ?? ""));
         return r === "ok" ? back("ok=video") : r === "ok_dividido" ? back("ok=video_dividido") : back(`erro=${encodeURIComponent(r)}`);
       }
+      if (intent === "trailer_steam") {
+        // Baixar o trailer leva até ~1 min: roda em segundo plano e a tela se atualiza sozinha.
+        void trailerAutomatico(id, true);
+        return back("ok=trailer");
+      }
       if (intent === "salvar") return back("ok=salvo");
       if (intent === "ouvir") {
         // Salva o texto da tela (com as suas edições) e gera a voz em segundo plano: o áudio fica guardado e a geração do vídeo o reaproveita.
@@ -271,6 +276,7 @@ const MSG: Record<string, string> = {
   imagem: "Imagem acrescentada (e o roteiro salvo). Escolha-a numa cena, ou como capa.",
   video: "Vídeo acrescentado (e o roteiro salvo). Escolha-o numa cena: o sistema recorta os melhores trechos sozinho.",
   video_dividido: "Vídeo acrescentado (e o roteiro salvo). O vídeo vertical passou para tela dividida: o vídeo em cima, a imagem da matéria embaixo. Dá para voltar à tela cheia em Formato da tela.",
+  trailer: "Buscando o trailer na Steam (até 1 min). A tela atualiza sozinha; no 1º trailer o vídeo passa para tela dividida.",
   pronuncia: "Pronúncias salvas. Valem para os próximos vídeos (não mudam a legenda).",
   reel: "Enviando ao Instagram… o vídeo leva alguns minutos para processar. Esta tela atualiza sozinha.",
   tiktok: "Vídeo na fila do TikTok. Envie pelo painel do TikTok (ou espere o ciclo automático, se estiver ligado).",
@@ -440,6 +446,30 @@ function CapaEscolha({ j, dividido, topo, enqTopo, ssCena1 }: { j: Job; dividido
     {alinhando === "baixo" && imagemReal && <AlinharImagem src={real!} aspecto={ASPECTO_BAIXO} inicial={focoB} titulo="PARTE DE BAIXO · enquadramento (1080×960)" onSalvar={(f) => { setFocoB(f); setAlinhando(null); }} onFechar={() => setAlinhando(null)} />}
     {alinhando === "capa" && imagemReal && <AlinharImagem src={real!} aspecto={9 / 16} inicial={foco} titulo={dividido ? "CAPA DO REEL · enquadramento (9:16)" : "CAPA E ABERTURA · enquadramento (9:16)"} onSalvar={(f) => { setFoco(f); setAlinhando(null); }} onFechar={() => setAlinhando(null)} />}
     </>
+  );
+}
+
+/** Trailer automático da Steam (VH4): selo, "Outro trailer" e, sem vídeo no job, "Buscar trailer na Steam". */
+function TrailerSteam({ j, busy }: { j: Job; busy: boolean }) {
+  const item = j.images.find((x) => x.steam);
+  const temVideo = j.images.some((x) => ehVideoSrc(x.src));
+  if (!item && temVideo) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 border border-line-soft p-2 text-xs text-muted">
+      {item?.steam ? (
+        <>
+          <span className="border border-acc px-2 py-0.5 font-mono text-[11px] font-bold text-acc">TRAILER AUTOMÁTICO (STEAM)</span>
+          <span>{item.alt.replace(/^Vídeo:\s*/, "")} · trailer {item.steam.filme + 1} de {item.steam.total}</span>
+          {item.steam.total > 1 && <Button name="intent" value="trailer_steam" disabled={busy || j.progress === "trailer"}>Outro trailer (salva o roteiro)</Button>}
+          <span className="w-full">Para tirar o trailer, escolha “Tela cheia” em Formato da tela.</span>
+        </>
+      ) : (
+        <>
+          <span>{j.error?.startsWith("Trailer: ") ? j.error : "Sem trailer neste vídeo."}</span>
+          <Button name="intent" value="trailer_steam" disabled={busy || j.progress === "trailer"}>Buscar trailer na Steam (salva o roteiro)</Button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -724,6 +754,7 @@ function CartaoJob({ j, cfg, busy, dicionario, previa, tiktok }: { j: Job; cfg: 
               {capa && <img src={capa} alt="" className="h-full w-full object-cover" loading="lazy" />}
               <div className="absolute inset-x-0 bottom-0 bg-ink/80 p-2 text-xs font-bold text-paper">{j.title}</div>
               {j.status === "gerando" && <ProgressoGeracao progress={j.progress} />}
+              {j.progress === "trailer" && <div className="absolute inset-x-0 top-0 animate-pulse bg-acc px-2 py-1 font-mono text-xs font-bold text-ink">BUSCANDO O TRAILER NA STEAM…</div>}
               {j.progress === "roteiro" && <div className="absolute inset-x-0 top-0 animate-pulse bg-acc px-2 py-1 font-mono text-xs font-bold text-ink">GERANDO O ROTEIRO… ATÉ 2 MIN</div>}
             </div>
           )}
@@ -751,6 +782,7 @@ function CartaoJob({ j, cfg, busy, dicionario, previa, tiktok }: { j: Job; cfg: 
               ) : (
                 <input type="hidden" name="layout" value={r.layout ?? ""} />
               )}
+              <TrailerSteam j={j} busy={busy} />
               <CapaEscolha j={j} dividido={dividido} topo={topo} enqTopo={enqTopo} ssCena1={r.cenas[0]?.ss ?? null} />
               <CenasEditor j={j} r={r} max={perfil.cena} previa={previa} busy={busy} dividido={dividido} topo={topo} />
               <div className="flex flex-wrap items-center gap-2 border border-dashed border-line-soft p-2">
@@ -838,7 +870,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   // Enquanto algo está sendo gerado ou enviado ao Instagram, a tela se atualiza sozinha a cada 8 s.
   const revalidador = useRevalidator();
-  const ativo = !d.semBanco && d.jobs.some((j) => j.ig_status === "enviando" || j.status === "gerando" || j.status === "aprovado" || (j.status === "falhou" && /tentando de novo/.test(j.error ?? "")) || j.progress === "roteiro" || j.progress === "voz" || j.images.some((x) => /\.(mp4|webm)$/i.test(x.src) && x.duracao != null && !x.trechos));
+  const ativo = !d.semBanco && d.jobs.some((j) => j.ig_status === "enviando" || j.status === "gerando" || j.status === "aprovado" || (j.status === "falhou" && /tentando de novo/.test(j.error ?? "")) || j.progress === "roteiro" || j.progress === "voz" || j.progress === "trailer" || j.images.some((x) => /\.(mp4|webm)$/i.test(x.src) && x.duracao != null && !x.trechos));
   useEffect(() => {
     if (!ativo) return;
     const t = setInterval(() => revalidador.revalidate(), 4000);

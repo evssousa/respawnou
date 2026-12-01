@@ -15,6 +15,7 @@ import { escolherModelo, lerEntrada, urlDaMateria } from "~/social/site.server";
 import type { Foco } from "~/social/tipos";
 import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../scripts/video/videoclip";
 import { VIDEO, vozDaSecao, ENERGIA_VOZ, rankVideoAuto } from "./config";
+import { ehVideoSrc } from "./layout";
 import { lerConfig } from "./config.server";
 import { exec, hasDatabase, query } from "./db";
 import { gerarVideo, SAIDA_SEM_MUSICA, textoDaFala, vozPorPartes } from "./gerador.server";
@@ -150,6 +151,11 @@ export async function gerarRoteiroDoJob(id: number): Promise<string> {
     if (job.script?.topo != null) roteiro.topo = job.script.topo;
     await exec("UPDATE video_jobs SET script = ?, facts = ?, status = 'aguardando', error = NULL, progress = NULL WHERE id = ?", [JSON.stringify(roteiro), JSON.stringify(fatosVideo), id]);
     tentativasGemini.delete(id);
+    // 1º roteiro: trailer automático da Steam (VH4), que liga a tela dividida. Sem jogo na Steam, segue em tela cheia.
+    if (!job.script) {
+      const t = await trailerAutomatico(id);
+      if (t.startsWith("ok")) console.log(`[video] job ${id}: trailer da Steam na tela dividida`);
+    }
     return "ok";
   } catch (err) {
     const bruto = String((err as Error)?.message ?? err);
@@ -221,15 +227,26 @@ export async function adicionarVideo(id: number, file: File, credito: string): P
   const ext = file.type === "video/mp4" ? "mp4" : file.type === "video/webm" ? "webm" : "";
   if (!ext) return "Formato não aceito: use MP4 ou WebM.";
   const buf = Buffer.from(await file.arrayBuffer());
-  const d = new Date();
-  const rel = `video/uploads/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-  const nome = `v${id}-${createHash("sha1").update(buf).digest("hex").slice(0, 8)}.${ext}`;
+  const { rel, nome } = pastaUploads(id, `${createHash("sha1").update(buf).digest("hex").slice(0, 8)}.${ext}`);
   await mkdir(join(mediaDir(), rel), { recursive: true });
+  await writeFile(join(mediaDir(), rel, nome), buf);
+  return anexarVideo(id, job, rel, nome, cred);
+}
+
+/** Pasta e nome de um vídeo do job em `video/uploads/AAAA/MM/` (os enviados e os trailers automáticos). */
+function pastaUploads(id: number, sufixo: string) {
+  const d = new Date();
+  return { rel: `video/uploads/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`, nome: `v${id}-${sufixo}` };
+}
+
+/**
+ * Põe na lista do job um vídeo já gravado em `rel/nome`: confere se o ffmpeg abre (arquivo ruim é apagado), liga a tela dividida
+ * no 1º vídeo de um roteiro sem formato escolhido e tira os quadros dos trechos em segundo plano. `trocar` = índice de um vídeo
+ * que este substitui (o arquivo antigo é apagado).
+ */
+async function anexarVideo(id: number, job: JobVideo, rel: string, nome: string, cred: string, extra: Partial<Imagem> = {}, trocar?: number): Promise<string> {
   const caminho = join(mediaDir(), rel, nome);
-  await writeFile(caminho, buf);
-  // Confere se o ffmpeg consegue abrir (e a duração): arquivo ruim é apagado na hora.
   const { caminhoFfmpeg } = await import("./gerador.server");
-  const { spawn } = await import("node:child_process");
   const binario = await caminhoFfmpeg();
   const info = await new Promise<string>((ok) => {
     const p = spawn(binario, ["-hide_banner", "-threads", "1", "-i", caminho], { stdio: ["ignore", "ignore", "pipe"] });
@@ -244,7 +261,16 @@ export async function adicionarVideo(id: number, file: File, credito: string): P
     return "Não deu para ler esse vídeo (ou ele tem menos de 4 segundos).";
   }
   const srcNovo = `/media/${rel}/${nome}`;
-  const imagensNovas = [...job.images, { src: srcNovo, alt: `Vídeo: ${cred}`, duracao: Number(dur.toFixed(1)) }];
+  const item: Imagem = { src: srcNovo, alt: `Vídeo: ${cred}`, duracao: Number(dur.toFixed(1)), ...extra };
+  if (trocar != null && job.images[trocar]) {
+    const antigo = job.images[trocar].src;
+    const imagens = job.images.map((x, i) => (i === trocar ? item : x));
+    await exec("UPDATE video_jobs SET images = ? WHERE id = ?", [JSON.stringify(imagens), id]);
+    if (antigo !== srcNovo && /^\/media\/video\/uploads\/\d{4}\/\d{2}\/[\w.-]+$/.test(antigo)) await rm(join(mediaDir(), antigo.slice("/media/".length)), { force: true }).catch(() => undefined);
+    void analisarVideoEnviado(id, srcNovo).catch((e) => console.error("[video] análise do vídeo enviado:", String((e as Error)?.message ?? e).slice(0, 160)));
+    return "ok";
+  }
+  const imagensNovas = [...job.images, item];
   // 1º vídeo de um roteiro que ainda não escolheu formato: liga a tela dividida (vídeo em cima, imagem embaixo).
   const ligaDividido = !!job.script && job.script.layout === undefined;
   if (ligaDividido) await exec("UPDATE video_jobs SET images = ?, script = ? WHERE id = ?", [JSON.stringify(imagensNovas), JSON.stringify({ ...job.script, layout: "dividido", topo: job.images.length }), id]);
@@ -252,6 +278,46 @@ export async function adicionarVideo(id: number, file: File, credito: string): P
   // Os quadros dos trechos (para escolher de onde cada cena começa) saem em segundo plano; a tela se atualiza sozinha.
   void analisarVideoEnviado(id, srcNovo).catch((e) => console.error("[video] análise do vídeo enviado:", String((e as Error)?.message ?? e).slice(0, 160)));
   return ligaDividido ? "ok_dividido" : "ok";
+}
+
+/** Pedido pelo dono ("Buscar/Outro trailer"): o motivo da falha fica no job (`error` com "Trailer: ") para o painel mostrar. */
+async function avisoTrailer(id: number, outro: boolean, msg: string): Promise<string> {
+  if (outro) await exec("UPDATE video_jobs SET error = ? WHERE id = ? AND status = 'aguardando'", [`Trailer: ${msg}`, id]).catch(() => undefined);
+  return msg;
+}
+
+/**
+ * Trailer automático da Steam (docs/video-horizontal.md, VH4). Sem `outro`: só no 1º roteiro, quando a matéria tem jogo na Steam,
+ * o job ainda não tem vídeo e o dono não escolheu tela cheia; liga a tela dividida. Com `outro`: troca o trailer automático
+ * atual pelo próximo da lista do jogo (ou acrescenta o 1º, se não houver). Nunca lança erro.
+ */
+export async function trailerAutomatico(id: number, outro = false): Promise<string> {
+  try {
+    const [j] = await query<Record<string, unknown>>("SELECT * FROM video_jobs WHERE id = ?", [id]);
+    if (!j) return "Job não encontrado.";
+    const job = linha(j);
+    if (job.status !== "aguardando" && job.status !== "falhou") return "Só dá para trocar o trailer enquanto o vídeo está em rascunho.";
+    const atual = job.images.findIndex((x) => x.steam);
+    if (!outro && (job.images.some((x) => ehVideoSrc(x.src)) || job.script?.layout === "cheio")) return "já tem vídeo";
+    if (atual < 0 && job.images.length >= MAX_IMAGENS) return `Limite de ${MAX_IMAGENS} itens por vídeo.`;
+    const { appidDoPost, trailerSteam } = await import("./fontes/steam.server");
+    const appid = atual >= 0 ? job.images[atual].steam!.appid : await appidDoPost(job.post_id);
+    if (!appid) return await avisoTrailer(id, outro, "esta matéria não tem jogo ligado na Steam (ligue o jogo na matéria ou envie o vídeo abaixo).");
+    const n = atual >= 0 ? job.images[atual].steam!.filme + 1 : 0;
+    const { rel, nome } = pastaUploads(id, `steam${appid}-${n}-${Date.now().toString(36)}.mp4`);
+    await mkdir(join(mediaDir(), rel), { recursive: true });
+    // "Buscando o trailer" no painel enquanto baixa (até ~1 min no HLS).
+    await exec("UPDATE video_jobs SET progress = 'trailer', locked_at = UTC_TIMESTAMP() WHERE id = ? AND progress IS NULL", [id]);
+    const t = await trailerSteam(appid, n, join(mediaDir(), rel, nome)).finally(() => exec("UPDATE video_jobs SET progress = NULL WHERE id = ? AND progress = 'trailer'", [id]).catch(() => undefined));
+    if (!t) return await avisoTrailer(id, outro, "A Steam não tem trailer para este jogo (ou não respondeu agora).");
+    const cred = t.credito.replace(/^Trailer:\s*/, "").slice(0, 60);
+    const r = await anexarVideo(id, job, rel, nome, cred, { steam: { appid, filme: t.filme, total: t.total } }, atual >= 0 ? atual : undefined);
+    if (r.startsWith("ok")) await exec("UPDATE video_jobs SET error = NULL WHERE id = ? AND error LIKE 'Trailer: %'", [id]);
+    return r.startsWith("ok") ? r : await avisoTrailer(id, outro, r);
+  } catch (e) {
+    console.warn(`[video] trailer automático do job ${id}: ${String((e as Error)?.message ?? e).slice(0, 160)}`);
+    return "Não deu para buscar o trailer agora.";
+  }
 }
 
 /** Roda o ffmpeg e devolve o stderr (nunca lança): serve para ler duração e cortes e para tirar quadros. */
@@ -765,7 +831,7 @@ export async function obterJob(id: number): Promise<(JobVideo & { titulo_post: s
 
 /** Vídeos em andamento e prontos ainda não publicados (os já publicados vão para a lista recolhida). */
 export async function listarJobs(limite = 10): Promise<JobVideo[]> {
-  await exec("UPDATE video_jobs SET progress = NULL WHERE (progress IN ('roteiro','voz') AND (locked_at IS NULL OR locked_at < UTC_TIMESTAMP() - INTERVAL 10 MINUTE)) OR (progress LIKE 'g:%' AND status <> 'gerando')").catch(() => undefined);
+  await exec("UPDATE video_jobs SET progress = NULL WHERE (progress IN ('roteiro','voz','trailer') AND (locked_at IS NULL OR locked_at < UTC_TIMESTAMP() - INTERVAL 10 MINUTE)) OR (progress LIKE 'g:%' AND status <> 'gerando')").catch(() => undefined);
   const rows = await query<Record<string, unknown>>(
     "SELECT j.*, p.title, p.section, p.image_url AS post_image FROM video_jobs j JOIN posts p ON p.id = j.post_id WHERE j.status <> 'descartado' AND (j.ig_status IS NULL OR j.ig_status <> 'publicado') ORDER BY j.created_at DESC, j.id DESC LIMIT ?",
     [limite],

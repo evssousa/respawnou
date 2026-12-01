@@ -2,8 +2,8 @@
 // Fonte Steam do vídeo (docs/video-horizontal.md, VH3): trailer oficial, screenshots e arte de um jogo, baixados para
 // MEDIA_DIR/video/fontes/<appid>/ com cache de 7 dias. Um download por vez. Nunca lança erro: sem material = null.
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { mediaDir } from "../../../server-paths.mjs";
 import { MARCA } from "~/marca";
 import { steamGame } from "~/lib/robot/enrich.server";
@@ -11,7 +11,7 @@ import { comandoTarjas, lerTarjas } from "../../../scripts/video/horizontal";
 import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../../scripts/video/videoclip";
 import { query } from "../db";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
-import { cacheValido, comandoBaixarHls, creditoTrailer, escolherFilme, origemDoFilme, STEAM_FONTE, type FilmeSteam } from "./steam";
+import { cacheValido, comandoBaixarHls, creditoTrailer, escolherFilme, ordenarFilmes, origemDoFilme, STEAM_FONTE, type FilmeSteam } from "./steam";
 
 export interface MateriaisSteam {
   appid: number;
@@ -74,7 +74,8 @@ async function lerCache(appid: number): Promise<MateriaisSteam | null> {
   }
 }
 
-async function baixar(appid: number): Promise<MateriaisSteam | null> {
+/** Ficha do jogo na appdetails (null: sem dados, não é jogo ou falha de rede). */
+async function dadosApp(appid: number): Promise<Record<string, unknown> | null> {
   const r = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=brazilian&cc=BR`, {
     headers: { "User-Agent": ua() },
     signal: AbortSignal.timeout(20_000),
@@ -82,27 +83,32 @@ async function baixar(appid: number): Promise<MateriaisSteam | null> {
   if (!r?.ok) return null;
   const j = (await r.json().catch(() => null)) as Record<string, { success: boolean; data?: Record<string, unknown> }> | null;
   const d = j?.[String(appid)]?.data;
-  if (!d || (d.type && d.type !== "game")) return null;
+  return !d || (d.type && d.type !== "game") ? null : d;
+}
+
+/** Baixa um trailer para `destino` (direto ou HLS, até 90 s e 120 MB). */
+async function baixarFilme(filme: FilmeSteam, destino: string): Promise<boolean> {
+  const origem = origemDoFilme(filme);
+  if (!origem) return false;
+  if (origem.tipo === "direto") return baixarArquivo(origem.url, destino, STEAM_FONTE.maxBytes);
+  const ok = await rodar(await caminhoFfmpeg(), comandoBaixarHls(origem.url, destino, ua()), dirname(destino)).then(
+    () => true,
+    () => false,
+  );
+  if (ok && existsSync(destino) && (await stat(destino)).size <= STEAM_FONTE.maxBytes) return true;
+  await rm(destino, { force: true });
+  return false;
+}
+
+async function baixar(appid: number): Promise<MateriaisSteam | null> {
+  const d = await dadosApp(appid);
+  if (!d) return null;
   const pasta = join(dirFontes(), String(appid));
   await rm(pasta, { recursive: true, force: true });
   await mkdir(pasta, { recursive: true });
 
-  let trailer: string | null = null;
   const filme = escolherFilme(d.movies as FilmeSteam[] | undefined);
-  const origem = filme ? origemDoFilme(filme) : null;
-  if (origem) {
-    const destino = join(pasta, "trailer.mp4");
-    if (origem.tipo === "direto") {
-      if (await baixarArquivo(origem.url, destino, STEAM_FONTE.maxBytes)) trailer = destino;
-    } else {
-      const ok = await rodar(await caminhoFfmpeg(), comandoBaixarHls(origem.url, destino, ua()), pasta).then(
-        () => true,
-        () => false,
-      );
-      if (ok && existsSync(destino) && (await stat(destino)).size <= STEAM_FONTE.maxBytes) trailer = destino;
-      else await rm(destino, { force: true });
-    }
-  }
+  const trailer = filme && (await baixarFilme(filme, join(pasta, "trailer.mp4"))) ? join(pasta, "trailer.mp4") : null;
   const imagens: string[] = [];
   const shots = ((d.screenshots as { path_full: string }[] | undefined) ?? []).slice(0, STEAM_FONTE.maxScreenshots);
   for (const s of shots) {
@@ -129,6 +135,7 @@ async function baixar(appid: number): Promise<MateriaisSteam | null> {
     baixadoEm: Date.now(),
   };
   await writeFile(join(pasta, "info.json"), JSON.stringify(m, null, 2));
+  await writeFile(join(pasta, "total.txt"), String(ordenarFilmes(d.movies as FilmeSteam[] | undefined).length));
   return m;
 }
 
@@ -138,6 +145,31 @@ export async function materiaisSteam(appid: number): Promise<MateriaisSteam | nu
   const c = await lerCache(appid);
   if (c) return c;
   return umPorVez(async () => (await lerCache(appid)) ?? (await baixar(appid).catch(() => null)));
+}
+
+/**
+ * Trailer nº `n` do jogo (0 = o em destaque, o mesmo do cache; passa do fim = volta ao 1º) gravado em `destino`.
+ * Para o vídeo vertical (VH4): o arquivo fica junto dos vídeos do job e não some com a limpeza de 7 dias das fontes.
+ */
+export async function trailerSteam(appid: number, n: number, destino: string): Promise<{ filme: number; total: number; credito: string } | null> {
+  if (MARCA.video.longo.fonteVideo !== "steam" || !Number.isInteger(appid) || appid <= 0) return null;
+  return umPorVez(async () => {
+    if (n === 0) {
+      const c = await lerCache(appid);
+      if (c?.trailer) {
+        await copyFile(c.trailer, destino);
+        const total = Number((await readFile(join(dirFontes(), String(appid), "total.txt"), "utf8").catch(() => "1")) || 1);
+        return { filme: 0, total, credito: c.credito };
+      }
+    }
+    const d = await dadosApp(appid).catch(() => null);
+    if (!d) return null;
+    const filmes = ordenarFilmes(d.movies as FilmeSteam[] | undefined);
+    if (!filmes.length) return null;
+    const k = ((n % filmes.length) + filmes.length) % filmes.length;
+    if (!(await baixarFilme(filmes[k], destino))) return null;
+    return { filme: k, total: filmes.length, credito: creditoTrailer((d.publishers as string[] | undefined) ?? []) };
+  });
 }
 
 /** Cortes de cena e tarjas do trailer, lidos de `<trailer>.analise.json` quando já existem para esse arquivo. */

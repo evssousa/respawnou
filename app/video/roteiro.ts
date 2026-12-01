@@ -11,6 +11,8 @@ export interface Imagem {
   /** Só para vídeos enviados: duração (s) e quadros de trechos candidatos (o dono escolhe de onde cada cena começa). */
   duracao?: number;
   trechos?: { ss: number; thumb: string }[];
+  /** Trailer automático da Steam (VH4): jogo e nº do trailer na lista do jogo ("Outro trailer" passa para o próximo). */
+  steam?: { appid: number; filme: number; total: number };
 }
 export interface CenaRoteiro {
   fala: string;

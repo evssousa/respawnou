@@ -28,11 +28,14 @@ export function origemDoFilme(f: FilmeSteam): { tipo: "direto" | "hls"; url: str
   return null;
 }
 
-/** O trailer em destaque (ou o 1º), pulando os que não têm nenhum formato que dê para baixar. */
-export function escolherFilme(filmes: FilmeSteam[] | undefined): FilmeSteam | null {
+/** Trailers que dá para baixar, os em destaque primeiro (ordem estável: o nº serve para "outro trailer"). */
+export function ordenarFilmes(filmes: FilmeSteam[] | undefined): FilmeSteam[] {
   const ok = (filmes ?? []).filter((f) => origemDoFilme(f));
-  return ok.find((f) => f.highlight) ?? ok[0] ?? null;
+  return [...ok.filter((f) => f.highlight), ...ok.filter((f) => !f.highlight)];
 }
+
+/** O trailer em destaque (ou o 1º), pulando os que não têm nenhum formato que dê para baixar. */
+export const escolherFilme = (filmes: FilmeSteam[] | undefined): FilmeSteam | null => ordenarFilmes(filmes)[0] ?? null;
 
 /** O que foi baixado em `baixadoEm` (ms) ainda vale em `agora`? */
 export const cacheValido = (baixadoEm: number | undefined, agora: number) => !!baixadoEm && agora - baixadoEm < STEAM_FONTE.cacheDias * 86400_000;
