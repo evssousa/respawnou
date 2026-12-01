@@ -24,7 +24,7 @@ await rm(saida, { recursive: true, force: true });
 await mkdir(saida, { recursive: true });
 const ini = Date.now();
 const r = await gerarLongo(
-  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), leve: !process.argv.includes("--qualidade") },
+  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), leve: !process.argv.includes("--qualidade"), threads: Number(arg("threads") ?? 0) },
   saida,
   { log: (m) => console.log(`  · ${m}`) },
 );

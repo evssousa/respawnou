@@ -443,7 +443,19 @@ de `fixtures/steam/` e `saida/` ficam fora do git).
 
 ### VH1 (P–M) Ajustes da receita depois que o dono assistir
 
-🚧 **EM ANDAMENTO (2026-11-30).** O dono assistiu e aprovou a receita. Pedidos: mais animação e dinamismo, tom mais
+✅ **FEITO (2026-12-01).** Animações aprovadas pelo dono ("ficou bom"). **Tempo de montagem: de 37 para 12 min** no PC do
+dono (notebook Intel i3-1005G1, 4 threads a 1,2 GHz; não representa a VPS). Medições (`scripts/video/bench-horizontal.ts`):
+(1) PNG com `-loop 1` era decodificado a cada quadro → lido uma vez (sem fade: o overlay repete o quadro; com fade: filtro
+`loop`); (2) câmera por `zoompan` (d=1) em todos os quadros → tremida por `scale` 3% + `crop` com x/y por quadro (os socos
+de zoom ficaram só no começo dos trechos de trailer); (3) soco de zoom só nos 9 primeiros quadros do trecho
+(`split`/`trim`/`concat`); (4) screenshots preparados em 2304×1296; (5) trechos intermediários em `ultrafast` CRF 14
+(temporários); (6) passada final em `superfast` CRF 19 (~2× o `veryfast`; arquivo ~180 MB para 2:51, o YouTube
+recomprime); (7) threads do x264 por opção: 1 na VPS (padrão do gerador), todos os núcleos no teste (`--threads 0`, padrão
+do `teste-horizontal.ts`). Ainda pesam: a análise dos trailers (cortes de cena + tarjas, ~140 s para 3 trailers; guardar em
+cache por trailer no VH3) e a passada final de cada bloco (~2,5 min por bloco de 45 s no notebook). Medir na VPS no VH7. O
+tom para o Gemini (gíria leve, piada no fim do bloco) entra no VH5.
+
+Histórico: o dono assistiu e aprovou a receita. Pedidos: mais animação e dinamismo, tom mais
 descontraído (gíria gamer leve, piada), e cuidado com o tempo de trailer na tela (YouTube). Respostas dadas: risco de
 Content ID e de "conteúdo reutilizado" no YPP é real; controle com teto de trailer, mais gráfico próprio, narração por
 cima o tempo todo e som original desligado em produção. Geração final será pelo painel (VH7/VH8, de madrugada).

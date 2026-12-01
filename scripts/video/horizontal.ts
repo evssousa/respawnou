@@ -275,9 +275,24 @@ export function segmentosTrilho(caps: { t: number }[], total: number, largura = 
 const s3 = (n: number) => n.toFixed(3);
 const quadros = (dur: number) => Math.max(1, Math.round(dur * FPS_H));
 /** Parâmetros de codificação iguais em todos os pedaços (para juntar sem recodificar). */
+/** Threads do x264: 1 na VPS (1 vCPU; ver `definirThreads`), 0 = automático (todos os núcleos) no teste local. */
+let threadsH = 1;
+export const definirThreads = (n: number) => {
+  threadsH = Math.max(0, Math.round(n));
+};
+const threads = () => (threadsH ? ["-threads", String(threadsH)] : []);
+/**
+ * Codificação final das partes: igual em todas (juntadas sem recodificar). Rápido = "superfast" CRF 19 (~2× o "veryfast";
+ * o arquivo sai maior, mas o YouTube recomprime tudo); qualidade = "medium".
+ */
 const codificacao = (leve: boolean, crf = 20) => [
-  "-c:v", "libx264", "-preset", leve ? "veryfast" : "medium", ...(leve ? ["-threads", "1"] : []), "-crf", String(crf), "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS_H), "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+  "-c:v", "libx264", "-preset", leve ? "superfast" : "medium", ...threads(), "-crf", String(leve ? 19 : crf), "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS_H), "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
 ];
+/**
+ * Trechos intermediários (cortes, screenshots, dividido): só são lidos de novo na passada da parte e apagados. "ultrafast"
+ * com qualidade alta comprime ~3× mais rápido (arquivo maior, mas temporário). Medido em 2026-12-01: era metade do tempo.
+ */
+const intermediario = () => ["-c:v", "libx264", "-preset", "ultrafast", ...threads(), "-crf", "14", "-pix_fmt", "yuv420p", "-r", String(FPS_H)];
 
 /** Analisa 12 s do meio do trailer para achar tarjas pretas embutidas (letterbox). A resposta sai no stderr. */
 export const comandoTarjas = (arquivo: string, ss: number): string[] => ["-hide_banner", "-nostats", "-ss", s3(ss), "-t", "12", "-i", arquivo, "-an", "-vf", "fps=4,cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"];
@@ -302,8 +317,16 @@ export function comandoCorteH(o: { arquivo: string; ss: number; dur: number; sai
   const w = o.largura ?? H.largura;
   return [
     "-y", "-hide_banner", "-loglevel", "error", "-ss", s3(o.ss), "-i", o.arquivo, "-an",
-    "-vf", `fps=${FPS_H},${o.tarjas ? `crop=${o.tarjas},` : ""}scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},${o.soco === false ? "" : `${socoDeZoom(w, H.altura)},`}setsar=1,format=yuv420p`,
-    "-frames:v", String(quadros(o.dur)), ...codificacao(o.leve, 18), o.saida,
+    ...(o.soco === false || quadros(o.dur) <= 12
+      ? ["-vf", `fps=${FPS_H},${o.tarjas ? `crop=${o.tarjas},` : ""}scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},setsar=1,format=yuv420p`]
+      : [
+          // O soco (zoompan) só nos 9 primeiros quadros; o resto passa direto.
+          "-filter_complex",
+          `[0:v]fps=${FPS_H},${o.tarjas ? `crop=${o.tarjas},` : ""}scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},setsar=1,split[s1][s2];` +
+            `[s1]trim=end_frame=9,${socoDeZoom(w, H.altura)},setsar=1[a];[s2]trim=start_frame=9,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0,format=yuv420p[v]`,
+          "-map", "[v]",
+        ]),
+    "-frames:v", String(quadros(o.dur)), ...intermediario(), o.saida,
   ];
 }
 
@@ -319,7 +342,7 @@ export function comandoImagemH(o: { arquivo: string; dur: number; movimento: num
   return [
     "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", String(FPS_H), "-i", o.arquivo,
     "-vf", `zoompan=z='${z}':x='${x}':y='ih/2-(ih/zoom/2)':d=${q}:s=${H.largura}x${H.altura}:fps=${FPS_H},setsar=1,format=yuv420p`,
-    "-frames:v", String(q), ...codificacao(o.leve, 18), o.saida,
+    "-frames:v", String(q), ...intermediario(), o.saida,
   ];
 }
 
@@ -327,11 +350,11 @@ export function comandoImagemH(o: { arquivo: string; dur: number; movimento: num
 export function comandoDivididoH(o: { arquivo: string; ss: number; dur: number; painel: string; saida: string; leve: boolean; tarjas?: string | null }): string[] {
   const w = H.dividido.trailerLargura;
   return [
-    "-y", "-hide_banner", "-loglevel", "error", "-ss", s3(o.ss), "-i", o.arquivo, "-loop", "1", "-framerate", String(FPS_H), "-i", o.painel,
+    "-y", "-hide_banner", "-loglevel", "error", "-ss", s3(o.ss), "-i", o.arquivo, "-i", o.painel,
     "-filter_complex",
     `[0:v]fps=${FPS_H},${o.tarjas ? `crop=${o.tarjas},` : ""}scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},setsar=1,pad=${H.largura}:${H.altura}:0:0:color=0x060807[t];` +
-      `[1:v]format=rgba,fade=t=in:st=0:d=0.3:alpha=1[p];[t][p]overlay=x='240*pow(1-min(t/0.35,1),3)':y=0:shortest=1,format=yuv420p[v]`,
-    "-map", "[v]", "-an", "-frames:v", String(quadros(o.dur)), ...codificacao(o.leve, 18), o.saida,
+      `[1:v]loop=loop=${quadros(o.dur) + 15}:size=1:start=0,setpts=N/${FPS_H}/TB,format=rgba,fade=t=in:st=0:d=0.3:alpha=1[p];[t][p]overlay=x='240*pow(1-min(t/0.35,1),3)':y=0:shortest=1,format=yuv420p[v]`,
+    "-map", "[v]", "-an", "-frames:v", String(quadros(o.dur)), ...intermediario(), o.saida,
   ];
 }
 
@@ -339,7 +362,7 @@ export function comandoDivididoH(o: { arquivo: string; ss: number; dur: number; 
 export function comandoFundoH(o: { arquivo: string; dur: number; saida: string; leve: boolean; zoom?: boolean }): string[] {
   const q = quadros(o.dur);
   const vf = o.zoom ? `zoompan=z='1+0.04*on/${q}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${q}:s=${H.largura}x${H.altura}:fps=${FPS_H}` : `fps=${FPS_H},scale=${H.largura}:${H.altura}`;
-  return ["-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", String(FPS_H), "-i", o.arquivo, "-vf", `${vf},setsar=1,format=yuv420p`, "-frames:v", String(q), ...codificacao(o.leve, 18), o.saida];
+  return ["-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", String(FPS_H), "-i", o.arquivo, "-vf", `${vf},setsar=1,format=yuv420p`, "-frames:v", String(q), ...intermediario(), o.saida];
 }
 
 export interface CamadaPng {
@@ -378,8 +401,11 @@ export function comandoParte(o: {
   for (const c of o.clips) args.push("-i", c);
   const nClips = o.clips.length;
   const pngs: string[] = [];
+  // Cada PNG é lido UMA vez (o "-loop 1" do image2 decodificava o arquivo a cada quadro): sem animação, o overlay repete o
+  // último quadro sozinho; com fade, o filtro loop guarda o quadro na memória.
+  const laco = `loop=loop=${quadros(o.dur) + 15}:size=1:start=0,setpts=N/${FPS_H}/TB`;
   const addPng = (arquivo: string) => {
-    args.push("-loop", "1", "-framerate", String(FPS_H), "-t", s3(o.dur + 0.5), "-i", arquivo);
+    args.push("-i", arquivo);
     pngs.push(arquivo);
     return nClips + pngs.length - 1;
   };
@@ -387,14 +413,12 @@ export function comandoParte(o: {
   f.push(`${o.clips.map((_, i) => `[${i}:v]`).join("")}concat=n=${nClips}:v=1:a=0,setsar=1[base]`);
   let atual = "base";
   const tr = (o.camera?.tremidas ?? []).filter((t) => t >= 0 && t < o.dur);
-  const sc = (o.camera?.socos ?? []).filter((t) => t >= 0 && t < o.dur);
-  if (tr.length || sc.length) {
-    // Câmera: aumenta 3% (margem para tremer) + socos que decaem em 0,35 s; a tremida é um seno curto dentro da janela.
-    // zoompan com d=1 (um quadro de saída por quadro de entrada): tamanho fixo; o tempo é in/FPS.
-    const T = `(in/${FPS_H})`;
-    const z = sc.length ? `1.03+${sc.map((t) => `0.06*max(0,1-(${T}-${s3(t)})/0.35)*gte(${T},${s3(t)})`).join("+")}` : "1.03";
-    const jan = tr.length ? tr.map((t) => `between(${T},${s3(t)},${s3(t + 0.3)})`).join("+") : "0";
-    f.push(`[${atual}]zoompan=z='${z}':x='iw/2-(iw/zoom/2)+(${jan})*14*sin(${T}*95)':y='ih/2-(ih/zoom/2)+(${jan})*9*cos(${T}*83)':d=1:s=${H.largura}x${H.altura}:fps=${FPS_H}[cam]`);
+  if (tr.length) {
+    // Tremida: imagem 3% maior (margem) e recorte que balança dentro das janelas de 0,3 s. O crop avalia x/y por quadro e é
+    // barato (o zoompan por quadro custava ~12× a duração). Os socos de zoom ficam no começo dos trechos de trailer.
+    const jan = tr.map((t) => `between(t,${s3(t)},${s3(t + 0.3)})`).join("+");
+    const [w2, h2] = [Math.round(H.largura * 1.03 / 2) * 2, Math.round(H.altura * 1.03 / 2) * 2];
+    f.push(`[${atual}]scale=${w2}:${h2},crop=${H.largura}:${H.altura}:x='(in_w-out_w)/2+(${jan})*14*sin(t*95)':y='(in_h-out_h)/2+(${jan})*9*cos(t*83)'[cam]`);
     atual = "cam";
   }
   const fl = (o.flashes ?? []).filter((t) => t > 0.05 && t < o.dur - 0.05);
@@ -415,7 +439,7 @@ export function comandoParte(o: {
     const ini = c.ini ?? 0;
     const fim = c.fim ?? o.dur + 1;
     const fades = [c.fadeIn ? `fade=t=in:st=${s3(ini)}:d=${s3(c.fadeIn)}:alpha=1` : "", c.fadeOut ? `fade=t=out:st=${s3(Math.max(ini, fim - c.fadeOut))}:d=${s3(c.fadeOut)}:alpha=1` : ""].filter(Boolean);
-    f.push(`[${idx}:v]format=rgba${fades.length ? `,${fades.join(",")}` : ""}[p${k}]`);
+    f.push(`[${idx}:v]${fades.length ? `${laco},` : ""}format=rgba${fades.length ? `,${fades.join(",")}` : ""}[p${k}]`);
     const enable = c.ini !== undefined || c.fim !== undefined ? `:enable='between(t,${s3(ini)},${s3(fim)})'` : "";
     f.push(`[${atual}][p${k}]overlay=x='${c.x ?? 0}':y='${c.y ?? 0}':eval=frame${enable}[c${k}]`);
     atual = `c${k}`;

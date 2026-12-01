@@ -60,8 +60,8 @@ export async function jpgMosaico(imagens: Buffer[]): Promise<Buffer> {
     .toBuffer();
 }
 
-/** Screenshot preparado para o Ken Burns: 2880×1620, recorte cobrindo. */
-export const jpgKenBurns = (b: Buffer) => sharp(b).resize(2880, 1620, { fit: "cover", position: sharp.strategy.attention }).jpeg({ quality: 90 }).toBuffer();
+/** Screenshot preparado para o Ken Burns: 2304×1296 (1,2× o vídeo, basta para o zoom de 1,14), recorte cobrindo. */
+export const jpgKenBurns = (b: Buffer) => sharp(b).resize(2304, 1296, { fit: "cover", position: sharp.strategy.attention }).jpeg({ quality: 90 }).toBuffer();
 
 /** Cartão do horizontal (os do vertical + status e citação), já na escala pedida. */
 export async function pngCartaoH(tipo: TipoCartaoLongo, f: FatosLongo, escala: number): Promise<{ png: Buffer; largura: number; altura: number } | null> {

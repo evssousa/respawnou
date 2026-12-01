@@ -9,7 +9,7 @@ import sharp from "sharp";
 import { MARCA } from "~/marca";
 import { classificar, gerarAss, palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
 import { comandoEfeitos, somDoCartao, type EventoEfeito } from "../../../scripts/video/efeitos";
-import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTarjas, comandoTrilhaParte, comandoVozGlobal, H, lerTarjas, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
+import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTarjas, comandoTrilhaParte, definirThreads, comandoVozGlobal, H, lerTarjas, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
 import { ESTILOS } from "../../../scripts/video/musica";
 import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../../scripts/video/videoclip";
 import { alinhamentoEscalado, vozWindows } from "../../../scripts/video/voz-windows";
@@ -26,6 +26,8 @@ export interface PacoteLongo {
   voz: "falsa" | "windows";
   respiro: boolean;
   leve: boolean;
+  /** Threads do x264: 1 na VPS (padrão), 0 = todos os núcleos (teste local). */
+  threads?: number;
 }
 
 export interface ResultadoLongo {
@@ -55,6 +57,7 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
     marco = Date.now();
   };
   const ff = await caminhoFfmpeg();
+  definirThreads(p.threads ?? 1);
   await mkdir(join(dir, "fonts"), { recursive: true });
   await copyFile(join(process.cwd(), MARCA.fontes.legenda.ttf), join(dir, "fonts", basename(MARCA.fontes.legenda.ttf)));
   const mat = (rel?: string) => (rel ? join(p.baseMateriais, rel) : "");
