@@ -1,7 +1,7 @@
 // NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
 // Roteiro do vídeo horizontal longo (docs/video-horizontal.md): "Resumo da semana" (contagem regressiva) e "Artigo-lista".
-// Tipos e validação, puros (sem rede, sem disco).
-import type { FatosVideo, TipoCartao } from "../cartoes";
+// Tipos, montagem a partir da resposta do Gemini e validação, puros (sem rede, sem disco).
+import { cartoesDisponiveis, type FatosVideo, type TipoCartao } from "../cartoes";
 
 export type ClimaBloco = "energia" | "tensao" | "aventura";
 export type VisualCena = "trailer" | "imagem" | "dividido";
@@ -63,18 +63,202 @@ export interface RoteiroLongo {
 
 export const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
+/** Limites do roteiro longo (o prompt pede o miolo; o validador aceita uma folga). */
+export const LIMITES_LONGO = {
+  palavrasBloco: [70, 115] as const,
+  palavrasBlocoAceito: [60, 130] as const,
+  palavrasGancho: 26,
+  palavrasPrevia: 16,
+  titulo: 60,
+  tituloCurto: 34,
+  cenas: [2, 4] as const,
+  cartoesPorBloco: 2,
+};
+
+/** Frases que denunciam roteiro de robô (o validador recusa e o Gemini corrige). */
+export const PROIBIDAS_LONGO = ["nesta matéria", "neste vídeo", "no vídeo de hoje", "vamos ver", "olá", "fala, galera", "fala galera", "e aí, galera", "sejam bem-vindos", "bem-vindos"];
+
+const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** Contém a frase como palavras inteiras (sem acento): "olá" não casa dentro de "coláveis". */
+const contem = (texto: string, frase: string) => {
+  const f = semAcento(frase).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${f}($|[^a-z0-9])`).test(semAcento(texto));
+};
+const NUMEROS = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez"];
+/** "Número três." (parte de voz separada antes do bloco). */
+export const rotuloDaPosicao = (n: number) => `Número ${NUMEROS[n] ?? n}.`;
+
+/** Uma matéria de entrada do roteiro longo (texto já limpo e os fatos do vertical). */
+export interface MateriaLonga {
+  titulo: string;
+  excerpt: string;
+  secao: string;
+  /** Os primeiros parágrafos, sem links. */
+  texto: string;
+  url: string;
+  jogo?: string | null;
+  appid?: number | null;
+  fatos: FatosVideo;
+  /** Título ou tags falam em rumor/vazamento: o status nunca sai "confirmado". */
+  rumor?: boolean;
+}
+
+/** Pedido do roteiro: no Resumo, `materias[0]` é a nº 1 da semana (a última a aparecer); na Lista, a ordem da lista. */
+export interface PedidoLongo {
+  tipo: "resumo" | "lista";
+  edicao: number;
+  periodo: { ini: string; fim: string };
+  materias: MateriaLonga[];
+}
+
+/** O que o Gemini devolve (esquema em roteiro-longo.server.ts). */
+export interface RespostaLonga {
+  gancho?: string;
+  blocos?: {
+    materia?: number;
+    titulo_curto?: string;
+    clima?: string;
+    gancho?: string;
+    status?: { valor?: string; fonte?: string } | null;
+    citacao?: { texto?: string; fonte?: string } | null;
+    cenas?: { fala?: string; visual?: string; cartao?: string }[];
+    destaques?: string[];
+  }[];
+  previas?: { depoisDoBloco?: number; fala?: string }[];
+  pergunta?: string;
+  titulos?: string[];
+  resumo?: string;
+  miniatura?: { a?: string[]; destaqueA?: number; b?: string[] };
+}
+
+const txt = (v: unknown, max = 600) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const CLIMAS: ClimaBloco[] = ["energia", "tensao", "aventura"];
+const VISUAIS: VisualCena[] = ["trailer", "imagem", "dividido"];
+
+/**
+ * Monta o RoteiroLongo a partir da resposta do Gemini e das matérias. O que é dado vem do código, não do Gemini: posição,
+ * rótulo, jogo, appid, link, fatos. Cartão sem dado, destaque que não está na fala, citação de fonte que a matéria não cita e
+ * "confirmado" em rumor são descartados aqui, sem recusar. Erro só quando falta o essencial (gancho, bloco de uma matéria, cenas).
+ */
+export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { ok: true; roteiro: RoteiroLongo } | { ok: false; erro: string } {
+  const n = pedido.materias.length;
+  const gancho = txt(resp?.gancho, 300);
+  if (!gancho) return { ok: false, erro: "faltou o gancho de abertura" };
+  type BlocoResp = NonNullable<RespostaLonga["blocos"]>[number];
+  const porMateria = new Map<number, BlocoResp>();
+  (resp.blocos ?? []).forEach((b, i) => {
+    const k = Number.isInteger(b?.materia) ? Number(b.materia) : i;
+    if (k >= 0 && k < n && !porMateria.has(k)) porMateria.set(k, b);
+  });
+  const faltam = pedido.materias.map((_, k) => k).filter((k) => !porMateria.has(k));
+  if (faltam.length) return { ok: false, erro: `faltou o bloco da matéria ${faltam.join(", ")} (um bloco por matéria, com "materia" = o número dela)` };
+  // Resumo: contagem regressiva (a nº 1 por último). Lista: na ordem.
+  const ordem = pedido.tipo === "resumo" ? [...Array(n).keys()].reverse() : [...Array(n).keys()];
+  const blocos: BlocoLongo[] = [];
+  for (const k of ordem) {
+    const m = pedido.materias[k];
+    const b = porMateria.get(k)!;
+    const cenasBrutas = (b.cenas ?? []).map((c) => ({ fala: txt(c?.fala, 400), visual: c?.visual, cartao: c?.cartao })).filter((c) => c.fala);
+    if (!cenasBrutas.length) return { ok: false, erro: `o bloco da matéria ${k} veio sem cenas` };
+    const ganchoBloco = txt(b.gancho, 300);
+    if (!ganchoBloco) return { ok: false, erro: `o bloco da matéria ${k} veio sem gancho` };
+    let status: "confirmado" | "rumor" | null = b.status?.valor === "confirmado" || b.status?.valor === "rumor" ? b.status.valor : null;
+    if (m.rumor && status === "confirmado") status = "rumor";
+    const fonteStatus = txt(b.status?.fonte, 60);
+    const citTexto = txt(b.citacao?.texto, 160);
+    const citFonte = txt(b.citacao?.fonte, 80);
+    const fatos: FatosLongo = { ...m.fatos, jogo: m.fatos.jogo ?? m.jogo ?? null };
+    if (status && fonteStatus) fatos.status = { valor: status, fonte: fonteStatus };
+    // Citação só se quem disse aparece no texto da matéria (o Gemini não inventa a fonte).
+    const quem = citFonte.split(",")[0].trim();
+    if (citTexto && quem.length >= 3 && semAcento(m.texto).includes(semAcento(quem))) fatos.citacao = { texto: citTexto, fonte: citFonte };
+    const permitidos = new Set<string>([...cartoesDisponiveis(m.fatos), ...(fatos.status ? ["status"] : []), ...(fatos.citacao ? ["citacao"] : [])]);
+    const usados = new Set<string>();
+    const cenas: CenaLonga[] = cenasBrutas.map((c) => {
+      const out: CenaLonga = { fala: c.fala };
+      if (VISUAIS.includes(c.visual as VisualCena)) out.visual = c.visual as VisualCena;
+      if (c.cartao && permitidos.has(c.cartao) && !usados.has(c.cartao) && usados.size < LIMITES_LONGO.cartoesPorBloco) {
+        usados.add(c.cartao);
+        out.cartao = c.cartao as TipoCartaoLongo;
+      }
+      // Tela dividida sem cartão: o painel da direita ficaria vazio, vira o visual automático.
+      if (out.visual === "dividido" && !out.cartao) delete out.visual;
+      return out;
+    });
+    const falaToda = [ganchoBloco, ...cenas.map((c) => c.fala)].join(" ");
+    const destaques = (b.destaques ?? [])
+      .map((d) => txt(d, 24).toUpperCase())
+      .filter((d) => d && contem(falaToda, d))
+      .slice(0, 2);
+    blocos.push({
+      posicao: k + 1,
+      titulo_curto: txt(b.titulo_curto, LIMITES_LONGO.tituloCurto) || txt(m.titulo, LIMITES_LONGO.tituloCurto),
+      status,
+      clima: CLIMAS.includes(b.clima as ClimaBloco) ? (b.clima as ClimaBloco) : "energia",
+      rotulo: rotuloDaPosicao(k + 1),
+      gancho: ganchoBloco,
+      cenas,
+      fatos,
+      ...(destaques.length ? { destaques } : {}),
+      ...(m.jogo ? { jogo: m.jogo } : {}),
+      ...(m.appid ? { appid: m.appid } : {}),
+      url: m.url,
+    });
+  }
+  const previas = (resp.previas ?? [])
+    .map((p) => ({ depoisDoBloco: Number(p?.depoisDoBloco), fala: txt(p?.fala, 200) }))
+    .filter((p) => p.fala && Number.isInteger(p.depoisDoBloco) && p.depoisDoBloco >= 0 && p.depoisDoBloco <= n - 2)
+    .slice(0, Math.floor(n / 2));
+  const titulos = (resp.titulos ?? []).map((t) => txt(t, 200)).filter(Boolean).slice(0, 2);
+  const a = (resp.miniatura?.a ?? []).map((w) => txt(w, 20).toUpperCase()).filter(Boolean).slice(0, 3);
+  const bm = (resp.miniatura?.b ?? []).map((w) => txt(w, 20).toUpperCase()).filter(Boolean).slice(0, 2);
+  const dA = Number(resp.miniatura?.destaqueA);
+  const destaqueA = Number.isInteger(dA) && dA >= 0 && dA < a.length ? dA : Math.max(0, a.length - 1);
+  return {
+    ok: true,
+    roteiro: {
+      tipo: pedido.tipo,
+      edicao: pedido.edicao,
+      periodo: pedido.periodo,
+      gancho: { fala: gancho },
+      blocos,
+      previas,
+      pergunta: txt(resp.pergunta, 90),
+      fechamento: "Comenta aqui embaixo.",
+      youtube: { titulos, resumo: txt(resp.resumo, 500) },
+      miniatura: { a, destaqueA, b: bm },
+    },
+  };
+}
+
 /** Problemas do roteiro (lista vazia = ok). Limites de docs/video-horizontal.md. */
 export function validarRoteiroLongo(r: RoteiroLongo): string[] {
   const erros: string[] = [];
+  const L = LIMITES_LONGO;
   if (!r.blocos.length) erros.push("sem blocos");
-  if (contarPalavras(r.gancho.fala) > 26) erros.push(`gancho com ${contarPalavras(r.gancho.fala)} palavras (máx. 26)`);
+  if (contarPalavras(r.gancho.fala) > L.palavrasGancho) erros.push(`gancho com ${contarPalavras(r.gancho.fala)} palavras (máx. ${L.palavrasGancho})`);
   r.blocos.forEach((b, i) => {
     const n = contarPalavras(b.gancho) + b.cenas.reduce((a, c) => a + contarPalavras(c.fala), 0);
-    if (n < 40 || n > 140) erros.push(`bloco ${i + 1} com ${n} palavras (40 a 140)`);
-    if (b.titulo_curto.length > 34) erros.push(`bloco ${i + 1}: título curto com mais de 34 caracteres`);
-    if (b.cenas.length < 1 || b.cenas.length > 5) erros.push(`bloco ${i + 1}: ${b.cenas.length} cenas (1 a 5)`);
-    if (b.cenas.filter((c) => c.cartao).length > 2) erros.push(`bloco ${i + 1}: mais de 2 cartões`);
+    if (n < L.palavrasBlocoAceito[0] || n > L.palavrasBlocoAceito[1]) erros.push(`bloco ${i + 1} (${b.titulo_curto}) com ${n} palavras (precisa de ${L.palavrasBloco[0]} a ${L.palavrasBloco[1]})`);
+    if (b.titulo_curto.length > L.tituloCurto) erros.push(`bloco ${i + 1}: título curto com mais de ${L.tituloCurto} caracteres`);
+    if (b.cenas.length < 1 || b.cenas.length > 5) erros.push(`bloco ${i + 1}: ${b.cenas.length} cenas (${L.cenas[0]} a ${L.cenas[1]})`);
+    if (b.cenas.filter((c) => c.cartao).length > L.cartoesPorBloco) erros.push(`bloco ${i + 1}: mais de ${L.cartoesPorBloco} cartões`);
   });
-  for (const p of r.previas) if (contarPalavras(p.fala) > 16) erros.push(`prévia com ${contarPalavras(p.fala)} palavras (máx. 16)`);
+  for (const p of r.previas) if (contarPalavras(p.fala) > L.palavrasPrevia) erros.push(`prévia com ${contarPalavras(p.fala)} palavras (máx. ${L.palavrasPrevia})`);
+  // Frases de robô em qualquer fala.
+  const falas = [r.gancho.fala, ...r.previas.map((p) => p.fala), ...r.blocos.flatMap((b) => [b.gancho, ...b.cenas.map((c) => c.fala)])];
+  for (const f of PROIBIDAS_LONGO) if (falas.some((x) => contem(x, f))) erros.push(`não use "${f}"`);
+  // O gancho e as prévias do Resumo prometem o nº 1 sem dizer qual é.
+  const um = r.tipo === "resumo" ? r.blocos.find((b) => b.posicao === 1) : undefined;
+  const nomeUm = um?.jogo ?? um?.fatos?.jogo ?? "";
+  // "Hollow Knight: Silksong" → o nome todo, "Hollow Knight" e "Silksong".
+  const pedacos = [nomeUm, ...nomeUm.split(":")].map((x) => x.trim()).filter((x) => x.length >= 4);
+  if (pedacos.some((nome) => [r.gancho.fala, ...r.previas.map((p) => p.fala)].some((x) => contem(x, nome))))
+    erros.push(`o gancho e as prévias não podem dizer o nome do número 1 (${nomeUm}): prometa sem revelar`);
+  if (r.youtube.titulos.length < 1) erros.push("faltaram os títulos do YouTube");
+  r.youtube.titulos.forEach((t, i) => {
+    if (t.length > L.titulo) erros.push(`título ${i + 1} do YouTube com ${t.length} caracteres (máx. ${L.titulo})`);
+  });
+  if (!r.miniatura.a.length || !r.miniatura.b.length) erros.push("faltaram as palavras das miniaturas");
   return erros;
 }

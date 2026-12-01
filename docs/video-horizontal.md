@@ -538,7 +538,17 @@ trailer" (volta à tela cheia).
 **Pronto quando:** criar o vídeo de uma notícia com jogo na Steam sai em tela dividida sem envio manual; sem jogo na
 Steam, sai em tela cheia como hoje.
 
-### VH5 (M) Roteiro longo pelo Gemini
+### VH5 (M) Roteiro longo pelo Gemini ✅ código (2026-12-01; falta rodar com a chave real)
+
+Feito: `roteiro-longo.ts` ganhou `montarRoteiroLongo` (resposta do Gemini → RoteiroLongo: posição, rótulo, jogo, appid,
+link e fatos vêm do código; cartão sem dado, destaque fora da fala, citação de fonte que a matéria não cita e "confirmado"
+em rumor são descartados sem recusar), `LIMITES_LONGO`, `PROIBIDAS_LONGO` e o validador novo (palavras 60–130 por bloco,
+frases proibidas, gancho/prévia sem o nome do #1, títulos ≤ 60). `roteiro-longo.server.ts`: `systemLongo` (tom aprovado:
+gíria leve, piada curta no fim de cada bloco), `SCHEMA_LONGO`, `promptLongo`, `gerarRoteiroLongo` (1 correção automática),
+`materiaLongaDoPost` (banco) e `materiaLongaDaUrl` (página pública, só teste). Teste puro
+`scripts/video/testes/roteiro-longo.teste.ts`. Teste real: `teste-horizontal.ts --gemini [--so-roteiro]` com
+`GEMINI_API_KEY` no terminal (a chave só existe no Coolify; o dono roda). Ainda não é chamado pelo site (VH6–VH8).
+
 
 `roteiro-longo.server.ts`: prompt próprio (frases curtas, fato + por que importa + opinião curta por bloco; proibido
 "nesta matéria", "neste vídeo vamos ver", saudação; gancho promete sem revelar o #1; cada bloco 70–115 palavras com

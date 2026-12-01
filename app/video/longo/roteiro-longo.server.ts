@@ -1,0 +1,178 @@
+// NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
+// Roteiro do vídeo horizontal longo pelo Gemini (docs/video-horizontal.md, VH5): prompt, esquema, 1 correção automática.
+// Entrada: as matérias escolhidas (do banco, ou pela URL pública no teste local). Saída: RoteiroLongo validado.
+import { generateJson } from "~/lib/robot/gemini.server";
+import { MARCA } from "~/marca";
+import { limparLinks } from "~/social/core/texto";
+import { lerEntrada, urlDaMateria } from "~/social/site.server";
+import { cartoesDisponiveis, dadosDoPrompt } from "../cartoes";
+import { fatosDe } from "../fatos.server";
+import { dicaDoPost } from "../series.server";
+import { LIMITES_LONGO, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga, type RoteiroLongo } from "./roteiro-longo";
+
+const L = LIMITES_LONGO;
+
+/** Instruções fixas do roteiro longo (tom aprovado pelo dono no VH1: gíria gamer leve e uma piada curta por bloco). */
+export function systemLongo(tipo: PedidoLongo["tipo"]): string {
+  const formato =
+    tipo === "resumo"
+      ? `um "Resumo da semana" para o YouTube: contagem regressiva das notícias mais lidas da semana. As matérias vêm numeradas pela importância (matéria 0 = a número 1 da semana, que aparece por último).`
+      : `um vídeo "Artigo-lista" para o YouTube: os itens de uma lista, na ordem em que vêm (matéria 0 = item 1).`;
+  return `Você escreve o roteiro de ${formato} Canal do ${MARCA.site}, ${MARCA.descricao}. O texto será LIDO EM VOZ ALTA por um narrador, então escreva para o ouvido, em português do Brasil.
+
+TOM
+- Descontraído, de quem joga para quem joga, com gíria gamer leve e natural ("deu ruim", "tá on", "zerou", "bora", "hype", "parceiro"), no máximo 2 gírias por bloco. ${MARCA.tom}
+- Cada bloco termina com UMA piada ou comentário curto e espirituoso (até 15 palavras), ligado ao assunto, sem ofender ninguém.
+- Frases curtas, no máximo 18 palavras. Ritmo de apresentador animado, não de telejornal.
+- PROIBIDO: saudação ("olá", "fala, galera", "bem-vindos"), "nesta matéria", "neste vídeo", "no vídeo de hoje", "vamos ver", emoji, despedida e pedido para se inscrever (o fechamento é fixo).
+
+FATOS
+- Use SOMENTE o que está no texto das matérias e em DADOS. Não invente nome, número, data, preço, declaração nem fonte.
+- Rumor é dito como rumor ("segundo rumores", "ainda não foi confirmado"). status.valor "confirmado" só se o texto diz que é oficial ou anunciado pela empresa; senão "rumor"; se não couber, omita o status.
+- Números, preços e datas com ALGARISMOS, como no texto (R$ 74,97; 75%; 7 de dezembro; 2027). O sistema converte para a fala.
+
+ESTRUTURA
+- gancho: a abertura do vídeo, até ${L.palavrasGancho} palavras, sem "olá". ${tipo === "resumo" ? "Cita 2 ou 3 assuntos da semana e PROMETE o número 1 SEM dizer qual é (nunca escreva o nome do jogo da matéria 0 no gancho nem nas prévias)." : "Apresenta o tema da lista e promete o melhor item sem dizer qual é."}
+- blocos: EXATAMENTE um por matéria, com "materia" = o número dela. Cada bloco tem:
+  - gancho: a primeira frase forte do bloco (o fato principal, com o número ou o nome que importa).
+  - cenas: de ${L.cenas[0]} a ${L.cenas[1]}, cada uma com uma fala. Estrutura: fato, por que importa para quem joga, e a piada no fim da última cena.
+  - Soma de palavras do gancho do bloco + falas das cenas: entre ${L.palavrasBloco[0]} e ${L.palavrasBloco[1]}.
+  - titulo_curto: até ${L.tituloCurto} caracteres (vai no cartão do número e no capítulo do YouTube).
+  - clima: "energia" (anúncio, lançamento, novidade boa), "tensao" (adiamento, polêmica, problema) ou "aventura" (recorde, mundo aberto, nostalgia).
+  - cartao (opcional, no máximo 2 por bloco, cada tipo uma vez): só um dos tipos listados em CARTÕES da matéria e só na cena cuja fala cita o dado. "status" exige o campo status; "citacao" exige o campo citacao.
+  - visual (opcional): "dividido" (trailer à esquerda e o cartão num painel à direita; só em cena com cartão), "trailer" ou "imagem". Na dúvida, omita.
+  - citacao (opcional): uma frase dita por alguém que o texto cita pelo nome (texto até 120 caracteres, fonte = "Nome, cargo"). Não invente.
+  - destaques: 1 ou 2 palavras curtas que aparecem LITERALMENTE na fala do bloco e merecem pular na tela (ex.: "ADIADO", "105 MIL", "DE GRAÇA").
+- previas: ${tipo === "resumo" ? `uma a cada 2 blocos (no máximo metade do número de blocos): uma frase de até ${L.palavrasPrevia} palavras, com depoisDoBloco = índice do bloco na ORDEM DE EXIBIÇÃO (0 = o primeiro que aparece), lembrando que o número 1 ainda vem, sem dizer qual é.` : "nenhuma (deixe a lista vazia)."}
+- pergunta: pergunta de opinião para o fim, até 80 caracteres, que dê para responder com uma palavra.
+- titulos: 2 títulos para o YouTube, até ${L.titulo} caracteres cada, com 1 ou 2 palavras em MAIÚSCULAS e "| Resumo #N" no fim quando for Resumo (N = edição).
+- resumo: 1 ou 2 frases para a descrição do YouTube.
+- miniatura: "a" = até 3 palavras curtas de impacto (destaqueA = índice da que fica em destaque); "b" = 2 palavras (nome curto do jogo + a palavra forte).`;
+}
+
+const ENUM_CARTOES = ["preco", "lancamento", "nota", "requisitos", "gratis", "plataformas", "status", "citacao"];
+
+const SCHEMA_LONGO = {
+  type: "OBJECT",
+  properties: {
+    gancho: { type: "STRING" },
+    blocos: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          materia: { type: "INTEGER", description: "número da matéria (0 = a primeira da lista)" },
+          titulo_curto: { type: "STRING" },
+          clima: { type: "STRING", enum: ["energia", "tensao", "aventura"] },
+          gancho: { type: "STRING" },
+          status: { type: "OBJECT", properties: { valor: { type: "STRING", enum: ["confirmado", "rumor"] }, fonte: { type: "STRING" } } },
+          citacao: { type: "OBJECT", properties: { texto: { type: "STRING" }, fonte: { type: "STRING" } } },
+          cenas: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: { fala: { type: "STRING" }, visual: { type: "STRING", enum: ["trailer", "imagem", "dividido"] }, cartao: { type: "STRING", enum: ENUM_CARTOES } },
+              required: ["fala"],
+            },
+          },
+          destaques: { type: "ARRAY", items: { type: "STRING" } },
+        },
+        required: ["materia", "titulo_curto", "clima", "gancho", "cenas"],
+      },
+    },
+    previas: { type: "ARRAY", items: { type: "OBJECT", properties: { depoisDoBloco: { type: "INTEGER" }, fala: { type: "STRING" } }, required: ["depoisDoBloco", "fala"] } },
+    pergunta: { type: "STRING" },
+    titulos: { type: "ARRAY", items: { type: "STRING" } },
+    resumo: { type: "STRING" },
+    miniatura: { type: "OBJECT", properties: { a: { type: "ARRAY", items: { type: "STRING" } }, destaqueA: { type: "INTEGER" }, b: { type: "ARRAY", items: { type: "STRING" } } } },
+  },
+  required: ["gancho", "blocos", "pergunta", "titulos", "resumo", "miniatura"],
+};
+
+/** Texto do pedido: período, edição e as matérias com DADOS e CARTÕES de cada uma. */
+export function promptLongo(p: PedidoLongo): string {
+  const partes = p.materias.map((m, k) => {
+    const dados = dadosDoPrompt(m.fatos);
+    const cartoes = cartoesDisponiveis(m.fatos);
+    return `=== MATÉRIA ${k}${p.tipo === "resumo" ? ` (número ${k + 1} da semana)` : ` (item ${k + 1})`} · ${m.secao}${m.rumor ? " · RUMOR" : ""}
+Título: ${m.titulo}
+Linha fina: ${m.excerpt}
+${dados ? `DADOS\n${dados}\n` : ""}CARTÕES: ${[...cartoes, "status", "citacao"].join(", ")}
+TEXTO
+${m.texto}`;
+  });
+  return `${p.tipo === "resumo" ? `RESUMO DA SEMANA · edição ${p.edicao} · de ${p.periodo.ini} a ${p.periodo.fim}` : `ARTIGO-LISTA · edição ${p.edicao}`}
+
+${partes.join("\n\n")}`;
+}
+
+/** Modelos do vídeo (os mesmos do vertical): GEMINI_MODEL_VIDEO na frente, se existir. */
+const modelos = () => [process.env.GEMINI_MODEL_VIDEO, "gemini-3.5-flash-lite", "gemini-3.8-flash"].filter(Boolean) as string[];
+
+/**
+ * Pede o roteiro ao Gemini. Se a montagem ou a validação reprovar, devolve o motivo ao Gemini uma vez (mesmo padrão do vertical).
+ * Sobrecarga (503) já tem nova tentativa e troca de modelo dentro do `generateJson`. Lança erro com a razão se não passar.
+ */
+export async function gerarRoteiroLongo(p: PedidoLongo, o: { log?: (m: string) => void } = {}): Promise<{ roteiro: RoteiroLongo; modelo: string; correcao: boolean }> {
+  if (p.materias.length < 2) throw new Error("o roteiro longo precisa de pelo menos 2 matérias");
+  const system = systemLongo(p.tipo);
+  const prompt = promptLongo(p);
+  const tentar = async (texto: string, temperature: number) => {
+    const { data, model } = await generateJson<RespostaLonga>({ system, prompt: texto, schema: SCHEMA_LONGO, temperature, modelos: modelos() });
+    const m = montarRoteiroLongo(data, p);
+    const erros = m.ok ? validarRoteiroLongo(m.roteiro) : [m.erro];
+    return { m, erros, model };
+  };
+  let r = await tentar(prompt, 0.8);
+  let correcao = false;
+  if (r.erros.length) {
+    o.log?.(`1ª versão recusada: ${r.erros.join("; ")}`);
+    correcao = true;
+    r = await tentar(`${prompt}\n\nCORREÇÃO OBRIGATÓRIA: o roteiro que você mandou foi recusado por: ${r.erros.join("; ")}. Escreva de novo, corrigindo exatamente isso e mantendo todas as outras regras.`, 0.6);
+  }
+  if (!r.m.ok || r.erros.length) throw new Error(`roteiro longo inválido: ${r.erros.join("; ")}`);
+  return { roteiro: r.m.roteiro, modelo: r.model, correcao };
+}
+
+/** Os primeiros parágrafos (sem links), até ~2.500 caracteres: o bastante para fato + contexto sem estourar o pedido. */
+const primeiros = (paragrafos: string[], n = 4) => paragrafos.slice(0, n).join("\n").slice(0, 2500);
+
+/** Matéria do banco para o roteiro longo (null se não existir ou não estiver publicada). */
+export async function materiaLongaDoPost(postId: number): Promise<MateriaLonga | null> {
+  const e = await lerEntrada(postId, await dicaDoPost(postId));
+  if (!e?.publicada) return null;
+  const paragrafos = e.corpo.filter((b) => b.type === "p" || b.type === "quote").map((b) => limparLinks((b as { text: string }).text));
+  const { appidDoPost } = await import("../fontes/steam.server");
+  return {
+    titulo: e.titulo,
+    excerpt: e.excerpt,
+    secao: e.section,
+    texto: primeiros(paragrafos),
+    url: urlDaMateria(e),
+    jogo: e.jogoNome ?? null,
+    appid: await appidDoPost(postId).catch(() => null),
+    fatos: fatosDe(e),
+    rumor: /rumor|vazamento|vazou/i.test(`${e.titulo} ${e.tags.join(" ")}`),
+  };
+}
+
+const semTags = (h: string) =>
+  h
+    .replace(/<[^>]+>/g, "")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Só para o teste local (sem banco): lê título, linha fina e parágrafos da página pública da matéria. */
+export async function materiaLongaDaUrl(url: string, extra: { jogo?: string; appid?: number } = {}): Promise<MateriaLonga> {
+  const r = await fetch(url, { headers: { "User-Agent": `Mozilla/5.0 (${MARCA.video.userAgent})` }, signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  const html = await r.text();
+  const titulo = semTags(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? "");
+  const excerpt = semTags(/<meta name="description" content="([^"]*)"/.exec(html)?.[1] ?? "");
+  const paragrafos = [...html.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => semTags(m[1])).filter((t) => t.length > 60);
+  const secao = /https?:\/\/[^/]+\/([^/]+)\//.exec(url)?.[1] ?? "noticias";
+  return { titulo, excerpt, secao, texto: primeiros(paragrafos), url, jogo: extra.jogo ?? null, appid: extra.appid ?? null, fatos: { jogo: extra.jogo ?? null }, rumor: /rumor|vazamento|vazou/i.test(titulo) };
+}
