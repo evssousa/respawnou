@@ -52,6 +52,9 @@ export interface JobVideo {
   approved_at: string | null;
   rendered_at: string | null;
   serie?: string;
+  /** Corte de vídeo longo (VH10): o longo e o índice do bloco. */
+  longo_id?: number | null;
+  bloco?: number | null;
   model?: string | null;
   facts?: unknown;
   progress?: string | null;
@@ -292,7 +295,7 @@ async function avisoTrailer(id: number, outro: boolean, msg: string): Promise<st
  * o job ainda não tem vídeo e o dono não escolheu tela cheia; liga a tela dividida. Com `outro`: troca o trailer automático
  * atual pelo próximo da lista do jogo (ou acrescenta o 1º, se não houver). Nunca lança erro.
  */
-export async function trailerAutomatico(id: number, outro = false): Promise<string> {
+export async function trailerAutomatico(id: number, outro = false, appidForcado?: number): Promise<string> {
   try {
     const [j] = await query<Record<string, unknown>>("SELECT * FROM video_jobs WHERE id = ?", [id]);
     if (!j) return "Job não encontrado.";
@@ -302,7 +305,7 @@ export async function trailerAutomatico(id: number, outro = false): Promise<stri
     if (!outro && (job.images.some((x) => ehVideoSrc(x.src)) || job.script?.layout === "cheio")) return "já tem vídeo";
     if (atual < 0 && job.images.length >= MAX_IMAGENS) return `Limite de ${MAX_IMAGENS} itens por vídeo.`;
     const { appidDoPost, trailerSteam } = await import("./fontes/steam.server");
-    const appid = atual >= 0 ? job.images[atual].steam!.appid : await appidDoPost(job.post_id);
+    const appid = atual >= 0 ? job.images[atual].steam!.appid : (appidForcado ?? (await appidDoPost(job.post_id)));
     if (!appid) return await avisoTrailer(id, outro, "esta matéria não tem jogo ligado na Steam (ligue o jogo na matéria ou envie o vídeo abaixo).");
     const n = atual >= 0 ? job.images[atual].steam!.filme + 1 : 0;
     const { rel, nome } = pastaUploads(id, `steam${appid}-${n}-${Date.now().toString(36)}.mp4`);
@@ -492,7 +495,7 @@ export async function processarFilaNoServidor(): Promise<void> {
           void exec("UPDATE video_jobs SET progress = ?, locked_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'gerando'", [`g:${p}:${rotulo}`.slice(0, 60), pacote.id]).catch(() => undefined);
         };
         progresso(1, "Começando");
-        const out = await gerarVideo(pacote, dir, { qualidade: "leve", progresso, cacheVoz: dirPrevia(), cancelado: () => cancelados.has(pacote.id) });
+        const out = await gerarVideo(pacote, dir, { qualidade: "leve", progresso, cacheVoz: pacote.cacheVoz ?? dirPrevia(), cancelado: () => cancelados.has(pacote.id) });
         if (cancelados.has(pacote.id)) throw new Error("geração cancelada");
         const semMusica = await readFile(join(dir, SAIDA_SEM_MUSICA)).catch(() => undefined);
         await concluir(pacote.id, { video: await readFile(join(dir, "saida.mp4")), videoSemMusica: semMusica, capa: out.capa, chars: out.chars, duracao: out.duracao });
@@ -574,7 +577,7 @@ export async function reabrir(id: number): Promise<boolean> {
   // TikTok: tira da fila o vídeo antigo que ainda não saiu (o novo entra de novo quando ficar pronto).
   if (r.affected > 0)
     await exec(
-      "DELETE FROM social_posts WHERE network = 'tiktok' AND kind = 'reel' AND status IN ('pending','preview','failed','skipped') AND post_id = (SELECT post_id FROM video_jobs WHERE id = ?)",
+      "DELETE FROM social_posts WHERE network = 'tiktok' AND kind = 'reel' AND status IN ('pending','preview','failed','skipped') AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.videoJobId')) AS UNSIGNED) = ?",
       [id],
     ).catch(() => undefined);
   return r.affected > 0;
@@ -610,6 +613,8 @@ export interface PacoteWorker {
   pergunta: string | null;
   cta: string;
   baseUrl: string;
+  /** Pasta do cache da voz (o corte de vídeo longo usa a do longo: a voz do bloco já está lá). */
+  cacheVoz?: string;
 }
 
 /** Pega o job aprovado mais antigo (ou o pedido) e o marca como `gerando`. */
@@ -639,11 +644,14 @@ async function pacoteDoJob(job: JobVideo): Promise<PacoteWorker | null> {
   const arte1 = json<string[]>(feed?.images, [])[0] ?? null;
   const abs = (s: string) => (s === "arte:1" ? (arte1 ? `${SOCIAL.baseUrl}${arte1}` : s) : s.startsWith("http") || s.startsWith("arte:") || s.startsWith("yt:") ? s : `${SOCIAL.baseUrl}${s}`);
   const dic = await dicionarioCompleto();
+  // Corte de vídeo longo (VH10): chip "#3 DA SEMANA", trilha do clima do bloco e a voz do cache do longo.
+  const corte = job.longo_id ? await dadosDoCorte(job.longo_id, job.bloco ?? 0) : null;
   return {
     id: job.id,
     titulo: e.titulo,
-    secao: rotuloDaSerie(job.serie ?? "") || (SOCIAL.rotuloSecao[e.section] ?? e.section.toUpperCase()),
-    trilha: MARCA.video.series[job.serie ?? ""]?.trilha,
+    secao: corte?.chip || rotuloDaSerie(job.serie ?? "") || (SOCIAL.rotuloSecao[e.section] ?? e.section.toUpperCase()),
+    trilha: corte?.trilha ?? MARCA.video.series[job.serie ?? ""]?.trilha,
+    ...(corte ? { cacheVoz: dirVozDosLongos() } : {}),
     chaveSecao: e.section,
     roteiro: job.script,
     imagens: job.images.map((x, i) => ({ src: x.src, url: abs(x.src), foco: job.focus[String(i)] ?? "auto", alt: x.alt, focoBaixo: job.focus[`b:${i}`] ?? undefined, focoTopo: job.focus[`t:${i}`] ?? undefined })),
@@ -665,6 +673,18 @@ async function pacoteDoJob(job: JobVideo): Promise<PacoteWorker | null> {
     cta: VIDEO.ctaCartao,
     baseUrl: SOCIAL.baseUrl,
   };
+}
+
+/** Cache da voz dos longos (o mesmo de `dirVozLonga` em longo/fila-longo.server.ts, sem importar aquele módulo aqui). */
+const dirVozDosLongos = () => join(mediaDir(), "video", "longos", "voz");
+
+async function dadosDoCorte(longoId: number, bloco: number): Promise<{ chip: string; trilha: string } | null> {
+  const [l] = await query<{ tipo: "resumo" | "lista"; script: unknown }>("SELECT tipo, script FROM video_longos WHERE id = ?", [longoId]).catch(() => []);
+  const r = json<{ blocos?: { posicao: number; clima?: string }[] } | null>(l?.script, null);
+  const b = r?.blocos?.[bloco];
+  if (!l || !b) return null;
+  const { chipDoCorte } = await import("./longo/cortes");
+  return { chip: chipDoCorte({ tipo: l.tipo }, b), trilha: b.clima ?? "energia" };
 }
 
 // ───────────── Prévia da voz ("Ouvir a narração") ─────────────
@@ -721,10 +741,10 @@ async function gerarPreviaVoz(id: number): Promise<void> {
     const pacote = await pacoteDoJob(job);
     if (!pacote) throw new Error("sem roteiro ou matéria");
     const { fala } = textoDaFala(pacote);
-    const partes = await vozPorPartes(pacote, fala, { cacheDir: dirPrevia() });
+    const partes = await vozPorPartes(pacote, fala, { cacheDir: pacote.cacheVoz ?? dirPrevia() });
     const textos = partesDoRoteiro(job.script!);
     const previa: Omit<PreviaVoz, "validas"> = {
-      partes: partes.map((x, i) => ({ texto: textos[i] ?? "", url: `/media/video/previa/${x.chave}.mp3`, dur: Number(x.dur.toFixed(2)), chars: x.falado.length })),
+      partes: partes.map((x, i) => ({ texto: textos[i] ?? "", url: `/media/video/${pacote.cacheVoz ? "longos/voz" : "previa"}/${x.chave}.mp3`, dur: Number(x.dur.toFixed(2)), chars: x.falado.length })),
       chars: partes.reduce((n, x) => n + x.falado.length, 0),
     };
     await mkdir(dirPrevia(), { recursive: true });

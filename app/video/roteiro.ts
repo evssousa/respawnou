@@ -44,6 +44,8 @@ export interface Roteiro {
   layout?: "dividido" | "cheio";
   /** Tela dividida: índice (em images) do vídeo da metade de cima. */
   topo?: number | null;
+  /** Fechamento falado fixo (corte de vídeo longo, VH10: "Essa saiu no resumo da semana..."). Sem o campo, o de sempre. */
+  fechamento?: string;
 }
 
 export const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
@@ -54,6 +56,7 @@ export const perguntaDoFechamento = (r: Roteiro): string | null => (r.usarPergun
 
 /** Fechamento falado: com pergunta, "<pergunta> Responde aí nos comentários. Matéria completa no link do perfil."; sem, o fixo. */
 export const fechamentoFinal = (r: Roteiro) => {
+  if (r.fechamento?.trim()) return r.fechamento.trim();
   const p = perguntaDoFechamento(r);
   return p ? `${p} ${VIDEO.fechamentoPergunta}` : VIDEO.fechamento;
 };

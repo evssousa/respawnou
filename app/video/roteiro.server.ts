@@ -158,6 +158,9 @@ export function validarRoteiro(r: unknown, nImagens: number, secao = "", fatos: 
   // Formato da tela (tela dividida): vale para roteiro antigo e novo.
   if (o.layout === "dividido" || o.layout === "cheio") roteiro.layout = o.layout;
   if (typeof o.topo === "number" && Number.isInteger(o.topo) && o.topo >= 0 && o.topo < nImagens) roteiro.topo = o.topo;
+  // Corte de vídeo longo: o fechamento fixo continua quando o dono edita e salva.
+  const fechamento = texto(o.fechamento);
+  if (fechamento && fechamento.length <= 160) roteiro.fechamento = fechamento;
   if (novo) {
     roteiro.v = 2;
     roteiro.ganchos = ganchos;

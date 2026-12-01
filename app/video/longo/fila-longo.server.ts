@@ -281,6 +281,15 @@ async function materiaisDosBlocos(l: Longo, r: RoteiroLongo): Promise<RoteiroLon
   return { ...r, blocos };
 }
 
+/** Botão "Criar os cortes" de um longo pronto (ex.: feito antes do VH10, ou se a criação automática falhou). */
+export async function criarCortesDoLongo(id: number): Promise<string> {
+  const l = await obterLongo(id);
+  if (!l?.script || l.status !== "pronto") return "Só dá para criar os cortes de um vídeo pronto.";
+  const { criarCortes } = await import("./cortes.server");
+  const n = await criarCortes(l, await materiaisDosBlocos(l, l.script));
+  return n.length ? "ok" : "Nenhum corte novo (já existem ou faltaram imagens).";
+}
+
 /** URL pública de um arquivo em MEDIA_DIR (o painel mostra as candidatas a arte). */
 const urlMedia = (abs: string) => `/media/${relative(mediaDir(), abs).split(sep).join("/")}`;
 
@@ -389,6 +398,8 @@ async function montarLongo(l: Longo): Promise<void> {
       ]).catch(() => undefined);
     };
     progresso(1, "Começando");
+    // Voz usada: os cortes verticais (VH10) usam a mesma, para achar as falas no cache.
+    await exec("UPDATE video_longos SET voice_id = ?, voice_model = ? WHERE id = ?", [voz, cfg.model, l.id]);
     const energia = ENERGIA_VOZ[cfg.energia];
     const out = await gerarLongo(
       {
@@ -440,6 +451,9 @@ async function concluirLongo(l: Longo, roteiro: RoteiroLongo, dir: string, out: 
     [`/media/${rel}/${base}.mp4`, JSON.stringify(covers), JSON.stringify(yt), Math.round(out.caracteres), Math.round(out.duracao * 10) / 10, l.id],
   );
   await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  // Cortes verticais (VH10): entram na fila do vertical já aprovados; saem depois que este longo solta a vez do ffmpeg.
+  const { criarCortes } = await import("./cortes.server");
+  await criarCortes(l, roteiro).catch((e) => console.warn(`[longo] #${l.id}: cortes: ${String((e as Error)?.message ?? e).slice(0, 160)}`));
 }
 
 /** Limpeza diária: falas com mais de 14 dias e pastas de trabalho de longos que não estão mais na fila. */

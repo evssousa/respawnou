@@ -162,6 +162,10 @@ export const MARCA = {
       hashtags: ["games", "noticiasdegames", "gamesbr"],
       /** Tags fixas do YouTube (somadas aos nomes dos jogos). */
       tags: ["notícias de games", "resumo da semana", "games", "jogos", "Respawnou"],
+      /** Quantos blocos viram corte vertical (os primeiros do ranking: #1, #2, #3). */
+      cortes: 3,
+      /** Fechamento falado e na tela do corte vertical (gerado 1 vez; depois vem do cache). */
+      fechamentoCorte: "Essa saiu no resumo da semana. Vídeo completo no canal.",
     },
     /** Frase fixa do fechamento (falada) e texto do botão do cartão final. */
     fechamento: "Matéria completa no Respawnou. O link está no perfil.",

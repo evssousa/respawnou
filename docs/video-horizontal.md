@@ -708,7 +708,25 @@ Plano original:
 (escolha no painel entre 4 candidatas: `library_hero` e 3 screenshots) e edição do texto A/B.
 **Pronto quando:** colar a descrição no YouTube Studio mostra os capítulos (o dono confere no 1º envio).
 
-### VH10 (G) Cortes verticais (0 crédito)
+### VH10 (G) Cortes verticais (0 crédito) ✅ código (2026-12-01; falta o 1º longo real na VPS)
+
+Feito: `app/video/longo/cortes.ts` (puro: `blocosDoCorte` = os `MARCA.video.longo.cortes` (3) primeiros do ranking,
+`roteiroDoCorte` = gancho e cenas iguais aos do bloco, imagens em rodízio, cartões que o vertical tem dados para mostrar,
+destaques, `fechamento` fixo `MARCA.video.longo.fechamentoCorte`; `chipDoCorte` "#3 DA SEMANA"/"#3 DA LISTA";
+`serieDoCorte` = `corte-l<id>-<bloco>` (a Lista tem vários cortes da mesma matéria); `falasComId` e `faladosPorGrupo`).
+**Voz 0 crédito:** o longo agora monta o texto falado POR BLOCO (gancho + cenas juntos, como o corte; antes o teto de 4
+pausas era do vídeo inteiro e os blocos do fim falariam diferente) e grava o alinhamento (`<chave>.json`) ao lado do mp3
+em `media/video/longos/voz/`; o job do corte usa esse cache (`PacoteWorker.cacheVoz`) e a voz/modelo gravados no longo
+(`video_longos.voice_id/voice_model`). Teste: `scripts/video/testes/cortes.teste.ts` (texto falado e chave iguais).
+`cortes.server.ts`: `criarCortes` no fim do `concluirLongo` (imagens da matéria + screenshots da Steam copiadas para
+`video/uploads`; trailer do bloco via `trailerAutomatico(id, false, appid)` liga a tela dividida; `aprovar`), sem repetir;
+`cortesDoLongo` para o painel. `Roteiro.fechamento` (opcional) vale em `fechamentoFinal` e sobrevive ao `validarRoteiro`.
+Pacote do corte: chip no lugar da seção, trilha = clima do bloco. **Migration 025** (`social_posts.variante`, chave única
+`(post_id, network, kind, variante)`): o TikTok enfileira cada corte com `variante = id do vídeo`; "Editar e refazer" tira
+da fila só a linha daquele vídeo. Painel do longo pronto: card "Cortes verticais" (status, MP4, link) e "Criar os cortes"
+(para longo feito antes ou se a criação falhou). Calendário de saída: VH12.
+
+Plano original:
 
 `cortes.server.ts`: ao concluir um longo, cria 3–4 `video_jobs` (`origin='auto'`, `longo_id`, `bloco`, `post_id` do
 bloco) com roteiro vertical = `{ gancho: bloco.gancho, cenas: bloco.cenas (imagem = índice nas imagens do job),

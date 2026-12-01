@@ -1,0 +1,92 @@
+// NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
+// Cortes verticais de um vídeo longo (docs/video-horizontal.md, VH10), puro: quais blocos viram corte, o roteiro vertical de
+// cada um (mesmos textos do bloco = mesma voz no cache = 0 crédito), o chip e os fatos dos cartões.
+import { montarFala, type ItemPronuncia } from "../../../scripts/video/falar";
+import { cartoesDisponiveis, type FatosVideo, type TipoCartao } from "../cartoes";
+import type { Roteiro } from "../roteiro";
+import type { BlocoLongo, RoteiroLongo } from "./roteiro-longo";
+
+/** Série do corte em `video_jobs` (a chave única é `(post_id, serie)`; na Lista todos os cortes são da mesma matéria). */
+export const serieDoCorte = (longoId: number, bloco: number) => `corte-l${longoId}-${bloco}`;
+export const ehSerieDeCorte = (serie: string | null | undefined) => /^corte-l\d+-\d+$/.test(serie ?? "");
+
+/** Índices (na ordem de exibição) dos blocos que viram corte: os `n` primeiros do ranking (#1, #2, #3...). */
+export function blocosDoCorte(r: Pick<RoteiroLongo, "blocos">, n: number): number[] {
+  return r.blocos
+    .map((b, i) => ({ i, pos: b.posicao }))
+    .sort((a, b) => a.pos - b.pos)
+    .slice(0, Math.max(0, n))
+    .map((x) => x.i);
+}
+
+/** Chip da abertura e da moldura do corte: "#3 DA SEMANA" (Resumo) ou "#3 DA LISTA". O corte não fala o número. */
+export const chipDoCorte = (r: Pick<RoteiroLongo, "tipo">, b: Pick<BlocoLongo, "posicao">) => `#${b.posicao} ${r.tipo === "resumo" ? "DA SEMANA" : "DA LISTA"}`;
+
+/** Fatos do bloco que os cartões do vertical entendem (status e citação são só do horizontal). */
+export function fatosDoCorte(b: BlocoLongo): FatosVideo {
+  const { status: _s, citacao: _c, ...resto } = b.fatos ?? {};
+  return resto as FatosVideo;
+}
+
+/**
+ * Roteiro vertical do corte: gancho e cenas IGUAIS aos do bloco (a voz sai do cache do longo), imagem de cada cena em
+ * rodízio, cartões que o vertical tem dados para mostrar, destaques e o fechamento fixo. O formato da tela (dividido) é ligado
+ * quando o trailer entra no job.
+ */
+export function roteiroDoCorte(b: BlocoLongo, nImagens: number, fechamento: string): Roteiro {
+  const disp = cartoesDisponiveis(fatosDoCorte(b));
+  const usados = new Set<string>();
+  const cenas: Roteiro["cenas"] = b.cenas.map((c, k) => {
+    const cena: Roteiro["cenas"][number] = { fala: c.fala, imagem: nImagens ? k % nImagens : 0 };
+    const t = c.cartao as TipoCartao | undefined;
+    if (t && disp.includes(t) && !usados.has(t)) {
+      cena.cartao = t;
+      usados.add(t);
+    }
+    return cena;
+  });
+  const falas = cenas.map((c) => c.fala.toLocaleLowerCase("pt-BR")).join(" ");
+  return {
+    v: 2,
+    gancho: b.gancho,
+    ganchos: [b.gancho],
+    pergunta: null,
+    usarPergunta: false,
+    destaques: (b.destaques ?? []).filter((d) => falas.includes(d.toLocaleLowerCase("pt-BR"))),
+    cenas,
+    titulo_curto: b.titulo_curto,
+    fechamento,
+  };
+}
+
+/** Partes faladas do bloco no longo (gancho + cenas), na mesma ordem e no mesmo grupo que o corte vertical fala. */
+export const partesFaladasDoBloco = (b: Pick<BlocoLongo, "gancho" | "cenas">) => [b.gancho, ...b.cenas.map((c) => c.fala)];
+
+/**
+ * Texto falado de cada fala, montado POR GRUPO: o gancho e as cenas de um bloco juntos (exatamente como o corte vertical do
+ * bloco monta: as pausas antes de números têm teto por grupo, e o texto falado tem de bater para a voz vir do cache);
+ * rótulo, prévias, abertura e fechamento sozinhos.
+ */
+export function faladosPorGrupo(falas: { id: string; texto: string }[], dic: ItemPronuncia[], pausa: number): string[] {
+  const grupoDe = (id: string) => /^b(\d+)-(gancho|c\d+)$/.exec(id)?.[1] ?? id;
+  const grupos = new Map<string, number[]>();
+  falas.forEach((f, i) => grupos.set(grupoDe(f.id), [...(grupos.get(grupoDe(f.id)) ?? []), i]));
+  const out: string[] = new Array(falas.length).fill("");
+  for (const idx of grupos.values()) {
+    const m = montarFala(idx.map((i) => falas[i].texto), dic, pausa).falados;
+    idx.forEach((i, k) => (out[i] = m[k] ?? falas[i].texto));
+  }
+  return out;
+}
+
+/** Todas as falas do longo com o id da parte de voz (gancho, rótulo/gancho/cenas de cada bloco, prévias, fechamento). */
+export function falasComId(r: Pick<RoteiroLongo, "gancho" | "blocos" | "previas" | "pergunta" | "fechamento">): { id: string; texto: string }[] {
+  const falas: { id: string; texto: string }[] = [{ id: "gancho", texto: r.gancho.fala }];
+  r.blocos.forEach((b, i) => {
+    falas.push({ id: `b${i}-rotulo`, texto: b.rotulo }, { id: `b${i}-gancho`, texto: b.gancho });
+    b.cenas.forEach((c, k) => falas.push({ id: `b${i}-c${k}`, texto: c.fala }));
+  });
+  r.previas.forEach((pv, k) => falas.push({ id: `previa${k}`, texto: pv.fala }));
+  falas.push({ id: "fechamento", texto: `${r.pergunta} ${r.fechamento}` });
+  return falas;
+}

@@ -12,7 +12,8 @@ import { query } from "~/video/db";
 import { lerConfig } from "~/video/config.server";
 import { resumoMes } from "~/video/fila.server";
 import { aplicarFormulario, caracteresDoLongo, CARTOES_LONGO, moverBloco } from "~/video/longo/editor-longo";
-import { aprovarLongo, cancelarLongo, creditosLongosMes, criarLista, criarLongo, descartarLongo, gerarRoteiroDoLongo, listarLongos, obterLongo, opcoesArteDoLongo, refazerMiniaturas, salvarLongo, type Longo } from "~/video/longo/fila-longo.server";
+import { aprovarLongo, cancelarLongo, creditosLongosMes, criarCortesDoLongo, criarLista, criarLongo, descartarLongo, gerarRoteiroDoLongo, listarLongos, obterLongo, opcoesArteDoLongo, refazerMiniaturas, salvarLongo, type Longo } from "~/video/longo/fila-longo.server";
+import { cortesDoLongo, type CorteResumo } from "~/video/longo/cortes.server";
 import { contarPalavras, LIMITES_LONGO, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
 
 export const meta = () => adminMeta("Vídeos longos");
@@ -29,7 +30,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     if (!l) throw new Response("Vídeo longo não encontrado.", { status: 404 });
     // Candidatas à arte da miniatura (rascunho e pronto); montando, a tela recarrega a cada 5 s e não precisa delas.
     const artes = l.status === "aguardando" || l.status === "falhou" || l.status === "pronto" ? await opcoesArteDoLongo(l).catch(() => [] as string[]) : [];
-    return { ...base, modo: "editor" as const, l, artes, avisos: l.script ? validarRoteiroLongo(l.script) : [] };
+    const cortes = l.status === "pronto" ? await cortesDoLongo(l.id) : [];
+    return { ...base, modo: "editor" as const, l, artes, cortes, avisos: l.script ? validarRoteiroLongo(l.script) : [] };
   }
   const longos = await listarLongos(30).catch(() => [] as Longo[]);
   // Candidatas a Artigo-lista: artigos recentes (a checagem dos itens acontece ao criar).
@@ -62,6 +64,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   if (intent === "cancelar") return (await cancelarLongo(id)) ? voltar("ok=cancelado") : erro("Esse vídeo não está na fila nem montando.");
   if (intent === "descartar") return (await descartarLongo(id)) ? redirect("/admin/videos/longos?ok=descartado") : erro("Não dá para excluir um vídeo que está sendo montado.");
+  if (intent === "cortes") {
+    const s = await criarCortesDoLongo(id);
+    return s === "ok" ? voltar("ok=cortes") : erro(s);
+  }
   if (intent === "miniaturas") {
     const s = await refazerMiniaturas(id, (k) => (f.has(k) ? String(f.get(k)) : null));
     return s === "ok" ? voltar("ok=miniaturas") : erro(s);
@@ -101,6 +107,7 @@ const MSG: Record<string, string> = {
   aprovado: "Aprovado: o servidor monta o vídeo em segundo plano. A barra mostra o andamento; pode fechar a página.",
   cancelado: "Cancelado: a montagem para no fim da parte em andamento. As partes prontas ficam guardadas para a próxima vez.",
   descartado: "Vídeo excluído.",
+  cortes: "Cortes criados e aprovados: saem um por vez na fila dos vídeos verticais e entram no TikTok sozinhos.",
   miniaturas: "Miniaturas refeitas (o vídeo não mudou, 0 crédito).",
 };
 const ROTULO: Record<string, string> = { aguardando: "rascunho", aprovado: "na fila", gerando: "montando", pronto: "pronto", falhou: "falhou", descartado: "excluído" };
@@ -114,7 +121,7 @@ const andamento = (p: string | null) => /^g:(\d+):(.*)$/.exec(p ?? "");
 export default function VideosLongos({ loaderData: d }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   const revalidador = useRevalidator();
-  const ativo = !d.semBanco && (d.modo === "editor" ? d.l.status === "aprovado" || d.l.status === "gerando" || d.l.progress === "roteiro" : d.longos.some((l) => l.status === "aprovado" || l.status === "gerando" || l.progress === "roteiro"));
+  const ativo = !d.semBanco && (d.modo === "editor" ? d.l.status === "aprovado" || d.l.status === "gerando" || d.l.progress === "roteiro" || d.cortes.some((c) => c.status === "aprovado" || c.status === "gerando") : d.longos.some((l) => l.status === "aprovado" || l.status === "gerando" || l.progress === "roteiro"));
   useEffect(() => {
     if (!ativo) return;
     const t = setInterval(() => revalidador.revalidate(), 5000);
@@ -126,7 +133,7 @@ export default function VideosLongos({ loaderData: d }: Route.ComponentProps) {
       <PageTitle aside={<Link to="/admin/videos" className="font-mono text-xs text-muted hover:text-acc">← Vídeos verticais</Link>}>Vídeos longos (YouTube)</PageTitle>
       {d.msg && MSG[d.msg] && <Notice>{MSG[d.msg]}</Notice>}
       {d.erro && <Notice tone="warn">{d.erro}</Notice>}
-      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} busy={busy} /> : <Editor l={d.l} artes={d.artes} avisos={d.avisos} credito={d.credito} busy={busy} />}
+      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} busy={busy} /> : <Editor l={d.l} artes={d.artes} cortes={d.cortes} avisos={d.avisos} credito={d.credito} busy={busy} />}
     </>
   );
 }
@@ -178,7 +185,7 @@ function Lista({ longos, artigos, busy }: { longos: Longo[]; artigos: { id: numb
   );
 }
 
-function Editor({ l, artes, avisos, credito, busy }: { l: Longo; artes: string[]; avisos: string[]; credito: { limite: number; usados: number }; busy: boolean }) {
+function Editor({ l, artes, cortes, avisos, credito, busy }: { l: Longo; artes: string[]; cortes: CorteResumo[]; avisos: string[]; credito: { limite: number; usados: number }; busy: boolean }) {
   const r = l.script;
   const editavel = (l.status === "aguardando" || l.status === "falhou") && !!r && l.progress !== "roteiro";
   const custo = r ? caracteresDoLongo(r) : 0;
@@ -208,6 +215,7 @@ function Editor({ l, artes, avisos, credito, busy }: { l: Longo; artes: string[]
 
         {(l.status === "aprovado" || l.status === "gerando") && <Montagem l={l} g={g} busy={busy} />}
         {l.status === "pronto" && <Pronto l={l} />}
+        {l.status === "pronto" && <Cortes l={l} cortes={cortes} busy={busy} />}
         {l.status === "pronto" && r && (
           <Form method="post">
             <Card title="Refazer as miniaturas">
@@ -458,6 +466,48 @@ function Montagem({ l, g, busy }: { l: Longo; g: RegExpExecArray | null; busy: b
         <Form method="post">
           <Button name="intent" value="cancelar" disabled={busy}>Cancelar</Button>
         </Form>
+      </div>
+    </Card>
+  );
+}
+
+const ROTULO_CORTE: Record<string, string> = { aguardando: "rascunho", aprovado: "na fila", gerando: "montando", pronto: "pronto", falhou: "falhou" };
+
+/** Cortes verticais do longo (VH10): status de cada um e link para o painel dos verticais. */
+function Cortes({ l, cortes, busy }: { l: Longo; cortes: CorteResumo[]; busy: boolean }) {
+  const posicao = (b: number | null) => (b != null ? l.script?.blocos[b]?.posicao : undefined);
+  return (
+    <Card title={`Cortes verticais · ${cortes.length}`}>
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-muted">Um vertical por bloco, com a voz do longo (sem gastar crédito, só o fechamento na 1ª vez). Saem um por vez e entram na fila do TikTok sozinhos; o Reels você publica no painel dos verticais.</p>
+        {cortes.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line border border-line">
+            {[...cortes].sort((a, b) => (posicao(a.bloco) ?? 99) - (posicao(b.bloco) ?? 99)).map((c) => {
+              const g = andamento(c.progress);
+              return (
+                <li key={c.id} className="flex items-center gap-3 p-2">
+                  {c.cover ? <img src={c.cover} alt="" className="h-16 w-9 shrink-0 object-cover" loading="lazy" /> : <span className="h-16 w-9 shrink-0 bg-line" />}
+                  <span className="w-10 shrink-0 font-display text-2xl text-acc">#{posicao(c.bloco) ?? "?"}</span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="min-w-0 text-sm text-paper sm:flex-1">{l.script?.blocos[c.bloco ?? -1]?.titulo_curto ?? `vídeo ${c.id}`}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Pill status={PILL[c.status] ?? c.status} />
+                      <span className="font-mono text-xs text-muted">{ROTULO_CORTE[c.status] ?? c.status}{g ? ` · ${g[1]}%` : ""}</span>
+                      {c.video && <a href={c.video} download className="font-mono text-xs text-acc underline">MP4</a>}
+                      <Link to="/admin/videos" className="font-mono text-xs text-acc">Painel →</Link>
+                    </div>
+                    {c.status === "falhou" && c.error && <p className="text-xs text-warn">{c.error}</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {cortes.length < Math.min(3, l.script?.blocos.length ?? 0) && (
+          <Form method="post">
+            <Button name="intent" value="cortes" disabled={busy}>{cortes.length ? "Criar os cortes que faltam" : "Criar os cortes"}</Button>
+          </Form>
+        )}
       </div>
     </Card>
   );

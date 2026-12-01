@@ -73,8 +73,8 @@ export async function enfileirarVideo(jobId: number, origem: "auto" | "manual" =
     if (!hasDatabase()) return { ok: false, motivo: "sem banco" };
     const conta = await getContaTikTok();
     if (!conta.enabled && !conta.test_mode && origem === "auto") return { ok: false, motivo: "TikTok desligado" };
-    const [job] = await query<{ id: number; post_id: number; status: string; video: string | null; script: unknown; model: string | null }>(
-      "SELECT id, post_id, status, video, script, model FROM video_jobs WHERE id = ?",
+    const [job] = await query<{ id: number; post_id: number; status: string; video: string | null; script: unknown; model: string | null; longo_id: number | null }>(
+      "SELECT id, post_id, status, video, script, model, longo_id FROM video_jobs WHERE id = ?",
       [jobId],
     );
     if (!job || job.status !== "pronto" || !job.video) return { ok: false, motivo: "vídeo não está pronto" };
@@ -88,9 +88,10 @@ export async function enfileirarVideo(jobId: number, origem: "auto" | "manual" =
     const expira = validadeDaLinha(modelo, new Date(), { publicadaEm: utc(pub?.published_at), ofertaAte: utc(oferta?.ends_at) });
     if (expira <= new Date() && origem === "auto") return { ok: false, motivo: "fora da validade" };
     const r = await exec(
-      `INSERT IGNORE INTO social_posts (post_id, network, kind, model, status, origin, priority, payload, caption, expires_at)
-       VALUES (?, 'tiktok', 'reel', ?, 'pending', ?, ?, ?, ?, ?)`,
-      [job.post_id, modelo, origem, TIKTOK.fila[modelo]?.prioridade ?? 10, JSON.stringify({ videoJobId: job.id }), caption, origem === "manual" ? null : sqlData(expira)],
+      // Corte de vídeo longo (VH10): variante = id do vídeo, para conviver com o vertical normal e com os outros cortes da matéria.
+      `INSERT IGNORE INTO social_posts (post_id, network, kind, variante, model, status, origin, priority, payload, caption, expires_at)
+       VALUES (?, 'tiktok', 'reel', ?, ?, 'pending', ?, ?, ?, ?, ?)`,
+      [job.post_id, job.longo_id ? job.id : 0, modelo, origem, TIKTOK.fila[modelo]?.prioridade ?? 10, JSON.stringify({ videoJobId: job.id }), caption, origem === "manual" ? null : sqlData(expira)],
     );
     if (r.affected) console.log(`[tiktok] na fila: matéria ${job.post_id} (vídeo ${job.id}, ${modelo}, ${origem})`);
     return r.affected ? { ok: true } : { ok: false, motivo: "já estava na fila" };

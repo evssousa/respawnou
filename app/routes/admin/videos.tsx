@@ -772,7 +772,7 @@ function CartaoJob({ j, cfg, busy, dicionario, previa, tiktok }: { j: Job; cfg: 
   const [enqTopo, setEnqTopo] = useState<string>(j.focus[`t:${topo}`] ?? "centre");
   const dividido = formato === "dividido" && videos.length > 0;
   return (
-    <Card title={`${j.serie ? `${MARCA.video.series[j.serie]?.rotulo ?? ""} · ` : ""}${(j.section ?? "").toUpperCase()} · ${j.title ?? ""}`}>
+    <Card title={`${j.serie ? `${MARCA.video.series[j.serie]?.rotulo ?? (j.serie.startsWith("corte-") ? "CORTE DO LONGO" : "")} · ` : ""}${(j.section ?? "").toUpperCase()} · ${j.title ?? ""}`}>
       <div className="grid gap-4 lg:grid-cols-[270px_1fr]">
         <div className="w-[270px] max-w-full">
           {j.status === "pronto" && j.video ? (

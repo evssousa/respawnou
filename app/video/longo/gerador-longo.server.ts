@@ -14,11 +14,12 @@ import { comandoEfeitos, somDoCartao, type EventoEfeito } from "../../../scripts
 import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTrilhaParte, definirThreads, comandoVozGlobal, H, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
 import { ESTILOS } from "../../../scripts/video/musica";
 import { sintetizar } from "../../../scripts/video/elevenlabs";
-import { montarFala, type ItemPronuncia } from "../../../scripts/video/falar";
+import type { ItemPronuncia } from "../../../scripts/video/falar";
 import { alinhamentoEscalado, vozWindows } from "../../../scripts/video/voz-windows";
 import { VIDEO } from "../config";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
 import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngPalavraGigante, pngCartaoNumero, pngFundoGrade, pngHud, pngPainelDividido, pngPreviaTexto, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
+import { faladosPorGrupo, falasComId } from "./cortes";
 import { arteEscolhida, indiceNumeroUm, opcoesArte } from "./editor-longo";
 import type { RoteiroLongo } from "./roteiro-longo";
 import { textoYoutube } from "./youtube-texto";
@@ -80,19 +81,13 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
 
   // 1) Voz: uma parte por fala.
   log("voz");
-  const falas: { id: string; texto: string }[] = [{ id: "gancho", texto: r.gancho.fala }];
-  r.blocos.forEach((b, i) => {
-    falas.push({ id: `b${i}-rotulo`, texto: b.rotulo }, { id: `b${i}-gancho`, texto: b.gancho });
-    b.cenas.forEach((c, k) => falas.push({ id: `b${i}-c${k}`, texto: c.fala }));
-  });
-  r.previas.forEach((pv, k) => falas.push({ id: `previa${k}`, texto: pv.fala }));
-  falas.push({ id: "fechamento", texto: `${r.pergunta} ${r.fechamento}` });
+  const falas = falasComId(r);
   const vozes = new Map<string, { arquivo: string; dur: number }>();
   o.progresso?.(2, "Gerando a narração");
   // ElevenLabs: o texto falado passa pela pronúncia (siglas, números por extenso); cada fala tem cache próprio.
   const e = p.voz === "eleven" ? p.eleven : undefined;
   if (p.voz === "eleven" && !e) throw new Error("voz da ElevenLabs sem configuração");
-  const falados = e ? montarFala(falas.map((f) => f.texto), e.dic, e.pausa).falados : [];
+  const falados = e ? faladosPorGrupo(falas, e.dic, e.pausa) : [];
   let caracteresEleven = 0;
   for (const [i, f] of falas.entries()) {
     if (e) {
@@ -105,6 +100,8 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
         mp3 = sint.mp3 as Buffer;
         await mkdir(e.cacheDir, { recursive: true });
         await writeFile(noCache, mp3);
+        // Alinhamento ao lado (mesmo formato do cache do vertical): o corte vertical do bloco (VH10) acha tudo aqui, 0 crédito.
+        await writeFile(join(e.cacheDir, `${chave}.json`), JSON.stringify(sint.alinhamento));
         caracteresEleven += falado.length;
       }
       await writeFile(join(dir, `voz-${f.id}.mp3`), mp3);
