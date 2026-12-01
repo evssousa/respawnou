@@ -19,6 +19,18 @@ assert.equal(escolherDaSemana([n1, n2]).length, 1);
 const sem = c(1000, { appid: null });
 const com = c(800);
 assert.deepEqual(escolherDaSemana([sem, com]).map((m) => m.postId), [com.postId, sem.postId]);
+// Com trailer sobrando (5), as sem trailer ficam de fora mesmo com muitas visitas.
+const cinco = Array.from({ length: 5 }, (_, i) => c(100 + i));
+assert.equal(escolherDaSemana([...cinco, c(9000, { appid: null }), c(8000, { appid: null })]).filter((m) => !m.appid).length, 0, "só com trailer");
+// Poucas com trailer (2): completa até 4 blocos com as sem trailer, na ordem do ranking.
+const duas = [c(500), c(400)];
+const semMuitas = [c(900, { appid: null }), c(800, { appid: null }), c(700, { appid: null })];
+const mix = escolherDaSemana([...duas, ...semMuitas]);
+assert.equal(mix.length, 4);
+assert.equal(mix.filter((m) => !m.appid).length, 2);
+assert.equal(mix[0].views, 900 * 0.7 > 500 ? 900 : 500, "ranking por pontos");
+// Pedido de 3 notícias: o mínimo nunca passa de n.
+assert.equal(escolherDaSemana([c(500), ...semMuitas], 3).length, 3);
 // Sem trailer e com menos de 2 imagens: fora.
 assert.equal(escolherDaSemana([c(5000, { appid: null, imagens: 1 })]).length, 0);
 // Empate: a mais recente.

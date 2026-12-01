@@ -22,6 +22,8 @@ export const SELECAO = {
   pesoSemTrailer: 0.7,
   /** Sem trailer, precisa de pelo menos 2 imagens próprias. */
   minImagensSemTrailer: 2,
+  /** Só entram matérias sem trailer se faltar para chegar a este número de blocos (o resto do vídeo tem trailer). */
+  minBlocos: 4,
 };
 
 const norm = (s: string) =>
@@ -44,17 +46,24 @@ export const pontosDaMateria = (c: CandidatoSemana) => c.views * (c.appid ? 1 : 
  */
 export function escolherDaSemana(cands: CandidatoSemana[], n = 7): CandidatoSemana[] {
   const elegiveis = cands.filter((c) => c.appid || c.imagens >= SELECAO.minImagensSemTrailer);
-  const ord = [...elegiveis].sort((a, b) => pontosDaMateria(b) - pontosDaMateria(a) || b.publicadoEm.localeCompare(a.publicadoEm) || b.postId - a.postId);
+  const cmp = (a: CandidatoSemana, b: CandidatoSemana) => pontosDaMateria(b) - pontosDaMateria(a) || b.publicadoEm.localeCompare(a.publicadoEm) || b.postId - a.postId;
+  const ord = [...elegiveis].sort(cmp);
   const vistos = new Set<string>();
   const out: CandidatoSemana[] = [];
-  for (const c of ord) {
-    const k = chaveDoJogo(c);
-    if (vistos.has(k)) continue;
-    vistos.add(k);
-    out.push(c);
-    if (out.length >= n) break;
-  }
-  return out;
+  const pegar = (lista: CandidatoSemana[], ate: number) => {
+    for (const c of lista) {
+      if (out.length >= ate) break;
+      const k = chaveDoJogo(c);
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      out.push(c);
+    }
+  };
+  // Primeiro só as com trailer (o vídeo fica sempre parecido: trailer em cada bloco); as sem trailer só entram para
+  // completar o mínimo de blocos.
+  pegar(ord.filter((c) => c.appid), n);
+  pegar(ord.filter((c) => !c.appid), Math.min(n, SELECAO.minBlocos));
+  return out.sort(cmp);
 }
 
 const somaDias = (dia: string, n: number) => {

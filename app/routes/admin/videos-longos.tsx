@@ -275,6 +275,16 @@ function Editor({ l, artes, cortes, avisos, credito, busy }: { l: Longo; artes: 
         {r && editavel && (
           <Form method="post" className="flex flex-col gap-4">
             {avisos.length > 0 && <Notice tone="warn">Antes de aprovar, corrija: {avisos.join("; ")}.</Notice>}
+            {(() => {
+              const sem = r.blocos.filter((b) => !b.appid).length;
+              if (!sem) return null;
+              return (
+                <Notice tone="warn">
+                  {sem} de {r.blocos.length} blocos sem trailer da Steam (só imagens da matéria){sem * 2 > r.blocos.length ? ": o vídeo vai ficar bem diferente do padrão com trailer em todos os blocos" : ""}. Confira se o jogo
+                  da matéria está ligado e com o appid da Steam (ou escolha outra matéria) antes de aprovar; não impede a aprovação.
+                </Notice>
+              );
+            })()}
             <Card title="Abertura">
               <Field label="Gancho (até 26 palavras)" hint={<Contador texto={r.gancho.fala} max={LIMITES_LONGO.palavrasGancho} />}>
                 <textarea name="gancho" defaultValue={r.gancho.fala} rows={2} className={inputCls} />

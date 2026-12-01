@@ -942,3 +942,8 @@ calendário), 1º Resumo real subido no YouTube (capítulos aparecem, miniaturas
 10. **Prévias:** 2 por Resumo (depois do 2º e do 4º bloco, recomendado) ou só 1?
 11. **Notícia quente sem revisão (VH13):** limite de 2 por semana e critério de 150 visitas em 3 h. **Recomendo**
     começar com 1 por semana nas 2 primeiras semanas e só então subir para 2.
+
+
+## Trailer em todos os blocos (2026-12-01)
+
+O Resumo escolhe só matérias com trailer da Steam; as sem trailer entram apenas para completar `SELECAO.minBlocos` (4) blocos, para o vídeo ficar sempre parecido com o exemplo. O editor do longo mostra um aviso (não bloqueia) quando algum bloco está sem trailer, mais forte se forem mais da metade. Lista: os itens vêm do artigo, então o aviso é o recurso (ligar o jogo/appid). Teste: `scripts/video/testes/selecao.teste.ts`.
