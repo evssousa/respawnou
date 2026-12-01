@@ -33,8 +33,10 @@ export const VIDEO = {
   fechamento: MARCA.video.fechamento,
   fechamentoPergunta: MARCA.video.fechamentoPergunta,
   ctaCartao: MARCA.video.ctaCartao,
-  /** Ordem de preferência na escolha automática do dia (modelo da matéria no feed). */
-  ordemTipos: ["C-review", "P1", "S", "C-artigo", "N"] as const,
+  /** Ordem de preferência na escolha automática do dia (modelo da matéria no feed). Sem P1 (grátis) e S (lançamentos): VH2. */
+  ordemTipos: ["C-review", "C-artigo", "N"] as const,
+  /** Seções que nunca entram na escolha automática (o botão "Fazer vídeo desta matéria" continua valendo para elas). */
+  secoesSemVideoAuto: ["guias", "promocoes"] as readonly string[],
   /** Janela de matérias candidatas (horas) e mínimo de imagens utilizáveis. */
   janelaHoras: 36,
   minImagens: 2,
@@ -101,3 +103,12 @@ export const SECOES_VOZ: { id: string; rotulo: string }[] = Object.entries(MARCA
 
 /** Voz da editoria da matéria (ou a padrão). */
 export const vozDaSecao = (cfg: VideoConfig, secao: string) => cfg.voices[secao] || cfg.voiceDefault;
+
+/** Série de vídeo ligada no site? (`MARCA.video.series[s].ativa === false` = desligada e escondida no painel.) */
+export const serieAtiva = (s: string) => MARCA.video.series[s]?.ativa !== false;
+
+/** Posição da matéria na escolha automática do dia (menor = preferida) ou -1 quando ela não entra (seção ou modelo fora). */
+export function rankVideoAuto(secao: string, modelo: string): number {
+  if (VIDEO.secoesSemVideoAuto.includes(secao)) return -1;
+  return (VIDEO.ordemTipos as readonly string[]).indexOf(modelo);
+}

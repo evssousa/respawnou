@@ -113,18 +113,15 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
 | 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | ✅ fase A no ar (2026-11-29): TT0 a TT15; vídeos vão para a caixa de entrada do app e o dono publica público (funciona sem auditoria). Fase B (publicar direto, TT16–TT18) é opcional; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
-| 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | 🚧 VH0 feito (2026-11-30): protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (2:39); **VH0 e VH1 feitos** (animações aprovadas; montagem de 37 → 12 min no PC); **próximo: VH2** (Guias, Promoções e Lançamentos saem dos vídeos) |
+| 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | 🚧 VH0 feito (2026-11-30): protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (2:39); **VH0 e VH1 feitos** (animações aprovadas; montagem de 37 → 12 min no PC); **VH2 feito** (2026-12-01: Guias, Promoções e Lançamentos fora da escolha automática; séries grátis/lançamentos escondidas); **próximo: VH3** (trailer da Steam no servidor, cache 7 dias) |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
 
-- **Vídeo horizontal (2026-11-30): PLANEJADO** em [video-horizontal.md](video-horizontal.md). Pedido do dono: ver logo
-  como fica. Executar **VH0** (protótipo local do "Resumo da semana" com 3 blocos: voz do Windows, trailers da Steam
-  baixados só no PC, `scripts/video/teste-horizontal.ts`, MP4 em `scripts/video/saida/resumo-teste/`), de preferência
-  em `/model opus` (é visual), mandar o caminho do MP4 e das miniaturas ao dono e **parar**. Depois do retorno: VH1
-  (ajustes), VH2 (Guias/Promoções/Lançamentos saem dos vídeos), VH3–VH4 (trailer automático da Steam também no vertical,
-  fim do passo manual), VH5–VH9 (Gemini, seleção, migration 024, painel, pacote do YouTube), VH10 (cortes), VH11–VH13,
-  VH14 opcional, VH15 animeprofile.
+- **Vídeo horizontal:** VH0, VH1 e VH2 feitos (2026-12-01). Próximo: **VH3** (fonte Steam no servidor: trailers,
+  screenshots e arte com cache de 7 dias, guardando também a análise dos cortes do trailer), depois VH4 (tela dividida
+  automática no vertical), VH5–VH9 (Gemini, seleção, migration 024, painel, pacote do YouTube), VH10 (cortes), VH11–VH13,
+  VH14 opcional, VH15 animeprofile. Plano em [video-horizontal.md](video-horizontal.md).
 - **Instagram, limite da Meta (2026-11-29):** desde 26/11 nenhum feed aparece como publicado na `/links`. Conferir no banco
   as linhas das matérias 92 e 93 (`status`, `container_id`, `error`) e o perfil; se não saíram, "Postar agora" no painel.
   Ler `docker logs` procurando `[social] uso da API` para ver se estoura o limite do app (`app=`) ou da conta (`conta=`).

@@ -10,7 +10,7 @@ import { extrairPontos } from "~/social/core/pontos";
 import { type DicaSocial, prazo } from "~/social/site.server";
 import type { EntradaSocial } from "~/social/tipos";
 import type { FatosVideo } from "./cartoes";
-import type { VideoConfig } from "./config";
+import { serieAtiva, type VideoConfig } from "./config";
 import { query } from "./db";
 import type { Imagem, Roteiro } from "./roteiro";
 
@@ -139,7 +139,7 @@ export async function serieDeCalendario(cfg: VideoConfig, agora = new Date()): P
   const dow = diaDaSemana(dia);
   for (const serie of ["gratis-semana", "lancamentos-semana"] as const) {
     const c = cfg.series[serie];
-    if (!c?.ligado || c.dia !== dow || hora < c.hora) continue;
+    if (!serieAtiva(serie) || !c?.ligado || c.dia !== dow || hora < c.hora) continue;
     const [recente] = await query<{ n: number }>("SELECT COUNT(*) AS n FROM video_jobs WHERE serie = ? AND status <> 'descartado' AND created_at > UTC_TIMESTAMP() - INTERVAL 5 DAY", [serie]);
     if (Number(recente?.n ?? 0) > 0) continue;
     if (serie === "gratis-semana") {

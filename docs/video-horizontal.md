@@ -486,7 +486,12 @@ dono assistir.
 
 **Pronto quando:** o dono escreve que aprovou a receita (registrar em `decisoes.md`).
 
-### VH2 (P) Guias, Promoções e Lançamentos saem dos vídeos
+### VH2 (P) Guias, Promoções e Lançamentos saem dos vídeos ✅ (2026-12-01)
+
+Feito: `VIDEO.ordemTipos` = review, artigo, notícia; `VIDEO.secoesSemVideoAuto` (guias, promocoes) e `rankVideoAuto()` em
+`app/video/config.ts`; `serieAtiva()` lê `MARCA.video.series[s].ativa` (grátis e lançamentos da semana com `false`:
+não nascem e somem do painel). Teste: `scripts/video/testes/escolha-auto.teste.ts`.
+
 
 `VIDEO.ordemTipos` fica `["C-review", "C-artigo", "N"]` (sem `P1`, `S`), `escolherDoDia` ignora as seções `guias` e
 `promocoes`; séries `gratis-semana` e `lancamentos-semana` ficam desligadas e escondidas no painel (sem apagar código;

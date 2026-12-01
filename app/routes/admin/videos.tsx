@@ -20,7 +20,7 @@ import { lerPronuncia, salvarPronuncia } from "~/video/pronuncia.server";
 import { ehFocoManual, foco as focoValido, FOCOS, ROTULO_FOCO } from "~/social/core/overrides";
 import type { Foco } from "~/social/tipos";
 import type { PreviaVoz } from "~/video/fila.server";
-import { ENERGIA_VOZ, perfilDaSecao, SECOES_VOZ, VIDEO, type VideoConfig } from "~/video/config";
+import { ENERGIA_VOZ, perfilDaSecao, SECOES_VOZ, serieAtiva, VIDEO, type VideoConfig } from "~/video/config";
 import { lerConfig, salvarConfig } from "~/video/config.server";
 import { ErroUpload } from "~/social/server/uploads.server";
 import { getContaTikTok } from "~/social/server/tiktok-conta.server";
@@ -947,7 +947,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
           </label>
           <fieldset className="flex flex-col gap-2 border border-line p-3">
             <legend className="px-1 font-mono text-xs text-muted">SÉRIES</legend>
-            {(["gratis-semana", "lancamentos-semana"] as const).map((k) => (
+            {(["gratis-semana", "lancamentos-semana"] as const).filter(serieAtiva).map((k) => (
               <div key={k} className="flex flex-wrap items-center gap-3">
                 <label className="flex min-w-[220px] items-center gap-3 text-paper">
                   <input type="checkbox" name={`serie_${k}_on`} defaultChecked={cfg.series[k]?.ligado} className="h-5 w-5 accent-[var(--color-acc)]" />
@@ -959,7 +959,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
                 <label className="flex items-center gap-2 text-xs text-muted">depois das <input name={`serie_${k}_hora`} type="number" min={0} max={23} defaultValue={cfg.series[k]?.hora} className={`${inputCls} w-16`} /> h</label>
               </div>
             ))}
-            <p className="text-[11px] text-muted">Lançamentos da semana nasce na segunda e nunca é aprovado sozinho: você aprova pelo painel (pode ser pelo celular).</p>
+            {serieAtiva("lancamentos-semana") && <p className="text-[11px] text-muted">Lançamentos da semana nasce na segunda e nunca é aprovado sozinho: você aprova pelo painel (pode ser pelo celular).</p>}
             <label className="flex items-center gap-3 text-paper"><input type="checkbox" name="formato_review-60" defaultChecked={cfg.formatos["review-60"]} className="h-5 w-5 accent-[var(--color-acc)]" />Reviews viram “Review em 60 s”</label>
             <label className="flex items-center gap-3 text-paper"><input type="checkbox" name="formato_top5" defaultChecked={cfg.formatos.top5} className="h-5 w-5 accent-[var(--color-acc)]" />Listas com 5 itens viram “Top 5”</label>
           </fieldset>

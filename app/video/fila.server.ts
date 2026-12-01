@@ -14,7 +14,7 @@ import { SOCIAL } from "~/social/config";
 import { escolherModelo, lerEntrada, urlDaMateria } from "~/social/site.server";
 import type { Foco } from "~/social/tipos";
 import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../scripts/video/videoclip";
-import { VIDEO, vozDaSecao, ENERGIA_VOZ } from "./config";
+import { VIDEO, vozDaSecao, ENERGIA_VOZ, rankVideoAuto } from "./config";
 import { lerConfig } from "./config.server";
 import { exec, hasDatabase, query } from "./db";
 import { gerarVideo, SAIDA_SEM_MUSICA, textoDaFala, vozPorPartes } from "./gerador.server";
@@ -737,8 +737,7 @@ export async function escolherDoDia(): Promise<string> {
   for (const c of candidatos) {
     const e = await lerEntrada(c.id, await dicaDoPost(c.id));
     if (!e) continue;
-    const modelo = escolherModelo(e);
-    const rank = VIDEO.ordemTipos.indexOf(modelo as (typeof VIDEO.ordemTipos)[number]);
+    const rank = rankVideoAuto(e.section, escolherModelo(e));
     if (rank < 0) continue;
     const [fila] = await query<{ overrides: unknown }>("SELECT overrides FROM social_posts WHERE post_id = ? AND network = 'instagram' AND kind = 'feed'", [c.id]);
     if (imagensDisponiveis(e, lerOverrides(fila?.overrides)).length < VIDEO.minImagens) continue;
