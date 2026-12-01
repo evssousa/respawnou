@@ -760,7 +760,24 @@ forte>"). Fonte: um artigo de lista publicado (escolha do dono no painel na sema
 das 2 semanas).
 **Pronto quando:** uma lista real gera o MP4 e 3 cortes.
 
-### VH12 (M) Calendário automático
+### VH12 (M) Calendário automático ✅ código (2026-12-01; 1º sábado real: 05/12)
+
+Feito: `MARCA.video.longo.calendario` (DO SITE: `ligado`, `semanasA` "pares", dias/horas do Resumo e da Lista, `cortes`:
+dias depois da publicação `resumoA [1,2,3]`, `resumoB [1,2,3,5]`, `lista [0,1,2]`, hora 12). `app/video/longo/calendario.ts`
+(puro, relógio injetado): `tarefasDoCalendario` (criar_resumo sáb ≥ 3h, criar_lista qua ≥ 3h quando a quinta seguinte é
+semana A, prazo_resumo dom ≥ 9h), `ehSemanaA` (paridade da semana pelo domingo), `diaDePublicacao` (próximo domingo/quinta),
+`quantosCortes` (3, ou 4 no Resumo da semana B), `agendaDosCortes` (dia que já passou vira hoje, um por dia),
+`semanaPlanejada`. `calendario.server.ts` `rodarCalendarioLongo` no `rodarVideoDoDia` (a cada coleta; repetição barrada no
+banco: Resumo do mesmo período, Lista nos últimos 6 dias, artigo já usado em Lista nos últimos 90 dias). Pergunta 3 com a
+recomendação: sem aprovação até domingo 9h o rascunho ganha o aviso "Passou do prazo" e nada sai (ainda dá para aprovar à
+mão). **Desvio:** o longo aprovado monta logo (não espera a madrugada): a VPS fica livre quase o dia todo e o vertical espera
+a vez. **Migration 026** (`video_jobs.publish_at`): cada corte nasce com a data do calendário; no TikTok entra com
+`next_try_at` = "não antes de" (o `tickTikTok` agora respeita isso em linha pendente), prioridade 50 e validade de 3 dias a
+partir da data (a validade do modelo N mataria o corte de notícia de 8 dias). Painel: aviso do próximo rascunho automático,
+selos AUTOMÁTICO/PRAZO e "TikTok a partir de seg 07/12 12h" em cada corte. Teste: `scripts/video/testes/calendario.teste.ts`
+(semana A e B iguais à tabela da Decisão 10).
+
+Plano original:
 
 `MARCA.video.longo.calendario` (DO SITE): `{ resumo: { criarDia: 6, criarHora: 3, publicarDia: 0, publicarHora: 11 },
 lista: { semanas: "pares", criarDia: 3, criarHora: 3, publicarDia: 4, publicarHora: 11 }, cortes: [...tabela da

@@ -162,8 +162,20 @@ export const MARCA = {
       hashtags: ["games", "noticiasdegames", "gamesbr"],
       /** Tags fixas do YouTube (somadas aos nomes dos jogos). */
       tags: ["notícias de games", "resumo da semana", "games", "jogos", "Respawnou"],
-      /** Quantos blocos viram corte vertical (os primeiros do ranking: #1, #2, #3). */
+      /** Quantos blocos viram corte vertical fora do calendário (criado à mão); no calendário, ver `calendario.cortes`. */
       cortes: 3,
+      /**
+       * Calendário automático (VH12, Decisão 10; horário de Brasília; 0 = domingo). Resumo: rascunho no sábado 3h, prazo de
+       * aprovação domingo 9h (sem aprovação não sai), publicação domingo 11h. Lista (semana A): rascunho na quarta 3h,
+       * publicação quinta 11h. Cortes: dias depois da publicação (Resumo seg–qua, + sex na semana B; Lista qui–sáb).
+       */
+      calendario: {
+        ligado: true,
+        semanasA: "pares" as "pares" | "impares",
+        resumo: { criarDia: 6, criarHora: 3, prazoDia: 0, prazoHora: 9, publicarDia: 0, publicarHora: 11 },
+        lista: { criarDia: 3, criarHora: 3, publicarDia: 4, publicarHora: 11 },
+        cortes: { resumoA: [1, 2, 3], resumoB: [1, 2, 3, 5], lista: [0, 1, 2], hora: 12 },
+      },
       /** Fechamento falado e na tela do corte vertical (gerado 1 vez; depois vem do cache). */
       fechamentoCorte: "Essa saiu no resumo da semana. Vídeo completo no canal.",
     },

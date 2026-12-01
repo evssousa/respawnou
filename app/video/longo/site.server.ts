@@ -50,7 +50,7 @@ export async function itensDaLista(postId: number): Promise<ItemLista[]> {
  * O artigo-lista mais lido das últimas `dias` (padrão 14) com 3 ou mais itens: a sugestão do painel e a fonte da Lista
  * automática (VH12). null se nenhum servir.
  */
-export async function listaMaisLida(dias = 14): Promise<{ postId: number; titulo: string; views: number; itens: number } | null> {
+export async function listaMaisLida(dias = 14, excluir: number[] = []): Promise<{ postId: number; titulo: string; views: number; itens: number } | null> {
   type Linha = { id: number; title: string; v: number | null };
   const linhas = await query<Linha>(
     `SELECT p.id, p.title,
@@ -62,6 +62,7 @@ export async function listaMaisLida(dias = 14): Promise<{ postId: number; titulo
     [dias],
   ).catch(() => [] as Linha[]);
   for (const l of linhas) {
+    if (excluir.includes(l.id)) continue;
     const itens = await itensDaLista(l.id).catch(() => []);
     if (itens.length >= 3) return { postId: l.id, titulo: l.title, views: Number(l.v ?? 0), itens: itens.length };
   }

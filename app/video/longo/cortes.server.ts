@@ -13,6 +13,8 @@ import { exec, query } from "../db";
 import { aprovar, trailerAutomatico } from "../fila.server";
 import type { Imagem } from "../roteiro";
 import { imagensDisponiveis } from "../roteiro.server";
+import { horaBR } from "~/social/core/agenda";
+import { agendaDosCortes, diaDePublicacao, instanteBR, quantosCortes } from "./calendario";
 import { blocosDoCorte, fatosDoCorte, roteiroDoCorte, serieDoCorte } from "./cortes";
 import type { Longo } from "./fila-longo.server";
 import type { RoteiroLongo } from "./roteiro-longo";
@@ -20,6 +22,8 @@ import type { RoteiroLongo } from "./roteiro-longo";
 export interface CorteResumo {
   id: number;
   bloco: number | null;
+  /** Quando pode sair no TikTok (UTC, "AAAA-MM-DD HH:MM:SS"). */
+  publish_at: string | null;
   status: string;
   progress: string | null;
   video: string | null;
@@ -30,7 +34,7 @@ export interface CorteResumo {
 
 /** Cortes já criados de um longo (para o painel). */
 export async function cortesDoLongo(longoId: number): Promise<CorteResumo[]> {
-  return query<CorteResumo>("SELECT id, bloco, status, progress, video, cover, error, serie FROM video_jobs WHERE longo_id = ? AND status <> 'descartado' ORDER BY bloco", [longoId]).catch(() => []);
+  return query<CorteResumo>("SELECT id, bloco, DATE_FORMAT(publish_at, '%Y-%m-%d %H:%i:%s') AS publish_at, status, progress, video, cover, error, serie FROM video_jobs WHERE longo_id = ? AND status <> 'descartado' ORDER BY bloco", [longoId]).catch(() => []);
 }
 
 /** Screenshots da Steam do bloco copiadas para a pasta do vídeo (a pasta de fontes some em 7 dias; o corte pode ser refeito depois). */
@@ -56,7 +60,15 @@ async function copiarScreenshots(l: Longo, idx: number, imagens: string[]): Prom
 export async function criarCortes(l: Longo, roteiro: RoteiroLongo): Promise<number[]> {
   const criados: number[] = [];
   const [voz] = await query<{ voice_id: string | null; voice_model: string | null }>("SELECT voice_id, voice_model FROM video_longos WHERE id = ?", [l.id]).catch(() => []);
-  for (const idx of blocosDoCorte(roteiro, MARCA.video.longo.cortes)) {
+  // Calendário (VH12): quantos cortes e o dia de cada um, a partir da publicação do longo (próximo domingo / quinta).
+  const cal = MARCA.video.longo.calendario;
+  const hoje = horaBR(new Date()).dia;
+  const publicacao = diaDePublicacao(l.tipo, hoje, cal);
+  const n = cal.ligado ? quantosCortes(l.tipo, publicacao, cal) : MARCA.video.longo.cortes;
+  const escolhidos = blocosDoCorte(roteiro, n);
+  const dias = agendaDosCortes(l.tipo, publicacao, escolhidos.length, hoje, cal);
+  const sql = (d: Date) => d.toISOString().slice(0, 19).replace("T", " ");
+  for (const [ordem, idx] of escolhidos.entries()) {
     const b = roteiro.blocos[idx];
     const postId = b.postId ?? l.itens[0]?.postId;
     if (!postId) continue;
@@ -74,8 +86,8 @@ export async function criarCortes(l: Longo, roteiro: RoteiroLongo): Promise<numb
       if (!imagens.length) continue;
       const script = roteiroDoCorte(b, imagens.length, MARCA.video.longo.fechamentoCorte);
       const r = await exec(
-        "INSERT INTO video_jobs (post_id, longo_id, bloco, origin, serie, model, images, facts, script, voice_id, voice_model) VALUES (?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?)",
-        [postId, l.id, idx, serie, escolherModelo(e), JSON.stringify(imagens), JSON.stringify(fatosDoCorte(b)), JSON.stringify(script), voz?.voice_id ?? null, voz?.voice_model ?? null],
+        "INSERT INTO video_jobs (post_id, longo_id, bloco, publish_at, origin, serie, model, images, facts, script, voice_id, voice_model) VALUES (?, ?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?)",
+        [postId, l.id, idx, cal.ligado ? sql(instanteBR(dias[ordem], cal.cortes.hora)) : null, serie, escolherModelo(e), JSON.stringify(imagens), JSON.stringify(fatosDoCorte(b)), JSON.stringify(script), voz?.voice_id ?? null, voz?.voice_model ?? null],
       );
       const appid = b.appid ?? (l.tipo === "lista" ? l.itens[b.materia ?? b.posicao - 1]?.appid : l.itens.find((i) => i.postId === b.postId)?.appid) ?? null;
       // Trailer do bloco na metade de cima (o mesmo da Steam, do cache). Sem trailer, o corte sai em tela cheia.

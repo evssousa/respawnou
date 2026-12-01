@@ -231,6 +231,8 @@ export async function rodarVideoDoDia() {
     void import("../../video/longo/fila-longo.server.ts")
       .then(async (m) => {
         await m.limparLongos();
+        // Calendário (VH12): rascunhos do Resumo (sábado) e da Lista (quarta da semana A) e o prazo de aprovação.
+        await import("../../video/longo/calendario.server.ts").then((c) => c.rodarCalendarioLongo()).catch((e) => console.error(`[longo] calendário falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`));
         await m.processarLongos();
       })
       .catch((e) => console.error(`[longo] ciclo falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`));

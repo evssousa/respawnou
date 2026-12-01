@@ -16,6 +16,9 @@ import { aprovarLongo, cancelarLongo, creditosLongosMes, criarCortesDoLongo, cri
 import { cortesDoLongo, type CorteResumo } from "~/video/longo/cortes.server";
 import { contarPalavras, indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
 import { listaMaisLida } from "~/video/longo/site.server";
+import { ehSemanaA, proximoDia, somarDias } from "~/video/longo/calendario";
+import { horaBR } from "~/social/core/agenda";
+import { MARCA } from "~/marca";
 
 export const meta = () => adminMeta("Vídeos longos");
 
@@ -41,7 +44,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ).catch(() => []);
   // Sugestão: o artigo-lista mais lido das 2 últimas semanas (vem primeiro e já marcado).
   const sugestao = await listaMaisLida().catch(() => null);
-  return { ...base, modo: "lista" as const, longos, artigos: sugestao ? [{ id: sugestao.postId, title: sugestao.titulo }, ...artigos.filter((a) => a.id !== sugestao.postId)] : artigos, sugestao };
+  // Calendário (VH12): próximos rascunhos automáticos.
+  const cal = MARCA.video.longo.calendario;
+  const agora = horaBR(new Date());
+  const proximo = (ds: number, hora: number) => (proximoDia(agora.dia, ds) === agora.dia && agora.hora >= hora ? proximoDia(somarDias(agora.dia, 1), ds) : proximoDia(agora.dia, ds));
+  let lista = proximo(cal.lista.criarDia, cal.lista.criarHora);
+  for (let k = 0; k < 3 && !ehSemanaA(proximoDia(lista, cal.lista.publicarDia), cal); k++) lista = somarDias(lista, 7);
+  const calendario = cal.ligado ? { resumo: proximo(cal.resumo.criarDia, cal.resumo.criarHora), lista, horaResumo: cal.resumo.criarHora, horaLista: cal.lista.criarHora } : null;
+  return { ...base, modo: "lista" as const, longos, calendario, artigos: sugestao ? [{ id: sugestao.postId, title: sugestao.titulo }, ...artigos.filter((a) => a.id !== sugestao.postId)] : artigos, sugestao };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -136,14 +146,35 @@ export default function VideosLongos({ loaderData: d }: Route.ComponentProps) {
       <PageTitle aside={<Link to="/admin/videos" className="font-mono text-xs text-muted hover:text-acc">← Vídeos verticais</Link>}>Vídeos longos (YouTube)</PageTitle>
       {d.msg && MSG[d.msg] && <Notice>{MSG[d.msg]}</Notice>}
       {d.erro && <Notice tone="warn">{d.erro}</Notice>}
-      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} sugestao={d.sugestao} busy={busy} /> : <Editor l={d.l} artes={d.artes} cortes={d.cortes} avisos={d.avisos} credito={d.credito} busy={busy} />}
+      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} sugestao={d.sugestao} calendario={d.calendario} busy={busy} /> : <Editor l={d.l} artes={d.artes} cortes={d.cortes} avisos={d.avisos} credito={d.credito} busy={busy} />}
     </>
   );
 }
 
-function Lista({ longos, artigos, sugestao, busy }: { longos: Longo[]; artigos: { id: number; title: string }[]; sugestao: { postId: number; titulo: string; views: number; itens: number } | null; busy: boolean }) {
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const diaCurto = (dia: string) => `${SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()]} ${dataBR(dia)}`;
+
+function Lista({
+  longos,
+  artigos,
+  sugestao,
+  calendario,
+  busy,
+}: {
+  longos: Longo[];
+  artigos: { id: number; title: string }[];
+  sugestao: { postId: number; titulo: string; views: number; itens: number } | null;
+  calendario: { resumo: string; lista: string; horaResumo: number; horaLista: number } | null;
+  busy: boolean;
+}) {
   return (
     <div className="mt-4 flex flex-col gap-4">
+      {calendario && (
+        <p className="border border-line bg-ink-2 px-3 py-2 font-mono text-xs text-muted">
+          Automático: próximo Resumo em rascunho <span className="text-paper">{diaCurto(calendario.resumo)} {calendario.horaResumo}h</span> (aprove até domingo 9h, senão não sai) · próxima Lista{" "}
+          <span className="text-paper">{diaCurto(calendario.lista)} {calendario.horaLista}h</span> (artigo-lista mais lido). Os cortes saem seg–qua (+ sex na semana sem Lista) e qui–sáb os da Lista.
+        </p>
+      )}
       <Card title="Novo vídeo">
         <div className="flex flex-col gap-3">
           <Form method="post" className="flex flex-wrap items-center gap-2">
@@ -174,6 +205,8 @@ function Lista({ longos, artigos, sugestao, busy }: { longos: Longo[]; artigos: 
             <Link key={l.id} to={`/admin/videos/longos/${l.id}`} className="flex flex-wrap items-center gap-3 p-3 hover:bg-paper/5">
               <span className="bg-acc px-2 py-0.5 font-mono text-[11px] font-bold text-ink">{l.tipo === "resumo" ? "RESUMO" : "LISTA"}</span>
               <span className="text-sm text-paper">{nomeEdicao(l)}</span>
+              {l.origin === "auto" && <span className="font-mono text-[10px] text-muted">AUTOMÁTICO</span>}
+              {l.error && l.status === "aguardando" && <span className="font-mono text-[10px] text-warn">PRAZO</span>}
               <Pill status={PILL[l.status] ?? l.status} />
               <span className="font-mono text-xs text-muted">
                 {ROTULO[l.status] ?? l.status}
@@ -217,7 +250,7 @@ function Editor({ l, artes, cortes, avisos, credito, busy }: { l: Longo; artes: 
             </p>
           )}
           {l.progress === "roteiro" && <p className="mt-3 animate-pulse font-mono text-xs font-bold text-acc">GERANDO O ROTEIRO… ATÉ 3 MIN</p>}
-          {l.error && l.status === "falhou" && (
+          {l.error && (l.status === "falhou" || l.status === "aguardando") && (
             <div className="mt-3">
               <Notice tone="warn">{l.error}</Notice>
             </div>
@@ -492,6 +525,13 @@ function Montagem({ l, g, busy }: { l: Longo; g: RegExpExecArray | null; busy: b
   );
 }
 
+/** "2026-12-07 15:00:00" (UTC) → "seg 07/12 12h" (Brasília). */
+const quandoBR = (utc: string) => {
+  const d = new Date(new Date(`${utc.replace(" ", "T")}Z`).getTime() - 3 * 3600_000);
+  const dia = d.toISOString().slice(0, 10);
+  return `${diaCurto(dia)} ${d.getUTCHours()}h`;
+};
+
 const ROTULO_CORTE: Record<string, string> = { aguardando: "rascunho", aprovado: "na fila", gerando: "montando", pronto: "pronto", falhou: "falhou" };
 
 /** Cortes verticais do longo (VH10): status de cada um e link para o painel dos verticais. */
@@ -514,6 +554,7 @@ function Cortes({ l, cortes, busy }: { l: Longo; cortes: CorteResumo[]; busy: bo
                     <div className="flex flex-wrap items-center gap-2">
                       <Pill status={PILL[c.status] ?? c.status} />
                       <span className="font-mono text-xs text-muted">{ROTULO_CORTE[c.status] ?? c.status}{g ? ` · ${g[1]}%` : ""}</span>
+                      {c.publish_at && <span className="font-mono text-xs text-muted">· TikTok a partir de {quandoBR(c.publish_at)}</span>}
                       {c.video && <a href={c.video} download className="font-mono text-xs text-acc underline">MP4</a>}
                       <Link to="/admin/videos" className="font-mono text-xs text-acc">Painel →</Link>
                     </div>

@@ -65,6 +65,9 @@ async function carregar(id: number): Promise<LinhaTikTok | null> {
   return l ?? null;
 }
 
+/** Prioridade dos cortes de vídeo longo na fila: saem no dia marcado, na frente do que entrou depois. */
+const PRIORIDADE_CORTE = 50;
+
 // ─── Entrada na fila ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Vídeo ficou pronto: entra na fila do TikTok (se a conta estiver ligada ou em teste). Nunca derruba quem chamou. */
@@ -73,8 +76,8 @@ export async function enfileirarVideo(jobId: number, origem: "auto" | "manual" =
     if (!hasDatabase()) return { ok: false, motivo: "sem banco" };
     const conta = await getContaTikTok();
     if (!conta.enabled && !conta.test_mode && origem === "auto") return { ok: false, motivo: "TikTok desligado" };
-    const [job] = await query<{ id: number; post_id: number; status: string; video: string | null; script: unknown; model: string | null; longo_id: number | null }>(
-      "SELECT id, post_id, status, video, script, model, longo_id FROM video_jobs WHERE id = ?",
+    const [job] = await query<{ id: number; post_id: number; status: string; video: string | null; script: unknown; model: string | null; longo_id: number | null; publish_at: string | null }>(
+      "SELECT id, post_id, status, video, script, model, longo_id, DATE_FORMAT(publish_at, '%Y-%m-%d %H:%i:%s') AS publish_at FROM video_jobs WHERE id = ?",
       [jobId],
     );
     if (!job || job.status !== "pronto" || !job.video) return { ok: false, motivo: "vídeo não está pronto" };
@@ -85,13 +88,29 @@ export async function enfileirarVideo(jobId: number, origem: "auto" | "manual" =
     const caption = legendaTikTok(e, modelo, roteiro ? { gancho: roteiro.gancho, pergunta: perguntaDoFechamento(roteiro) } : undefined);
     const [pub] = await query<{ published_at: string | null }>("SELECT published_at FROM posts WHERE id = ?", [job.post_id]);
     const [oferta] = modelo === "P1" ? await query<{ ends_at: string }>("SELECT ends_at FROM free_games WHERE post_id = ? LIMIT 1", [job.post_id]) : [];
-    const expira = validadeDaLinha(modelo, new Date(), { publicadaEm: utc(pub?.published_at), ofertaAte: utc(oferta?.ends_at) });
+    // Corte de vídeo longo (VH12): sai na data do calendário (`publish_at`), mesmo com a notícia de dias atrás; vale 3 dias
+    // a partir dessa data. O vertical normal segue a validade do modelo.
+    const quando = job.longo_id ? utc(job.publish_at) : null;
+    const expira = job.longo_id
+      ? new Date(Math.max(Date.now(), quando?.getTime() ?? 0) + 3 * 86_400_000)
+      : validadeDaLinha(modelo, new Date(), { publicadaEm: utc(pub?.published_at), ofertaAte: utc(oferta?.ends_at) });
     if (expira <= new Date() && origem === "auto") return { ok: false, motivo: "fora da validade" };
     const r = await exec(
       // Corte de vídeo longo (VH10): variante = id do vídeo, para conviver com o vertical normal e com os outros cortes da matéria.
-      `INSERT IGNORE INTO social_posts (post_id, network, kind, variante, model, status, origin, priority, payload, caption, expires_at)
-       VALUES (?, 'tiktok', 'reel', ?, ?, 'pending', ?, ?, ?, ?, ?)`,
-      [job.post_id, job.longo_id ? job.id : 0, modelo, origem, TIKTOK.fila[modelo]?.prioridade ?? 10, JSON.stringify({ videoJobId: job.id }), caption, origem === "manual" ? null : sqlData(expira)],
+      // `next_try_at` numa linha pendente = "não antes de" (o corte espera o dia dele); prioridade alta para sair no dia certo.
+      `INSERT IGNORE INTO social_posts (post_id, network, kind, variante, model, status, origin, priority, payload, caption, expires_at, next_try_at)
+       VALUES (?, 'tiktok', 'reel', ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`,
+      [
+        job.post_id,
+        job.longo_id ? job.id : 0,
+        modelo,
+        origem,
+        job.longo_id ? PRIORIDADE_CORTE : (TIKTOK.fila[modelo]?.prioridade ?? 10),
+        JSON.stringify({ videoJobId: job.id }),
+        caption,
+        origem === "manual" ? null : sqlData(expira),
+        quando && quando > new Date() ? sqlData(quando) : null,
+      ],
     );
     if (r.affected) console.log(`[tiktok] na fila: matéria ${job.post_id} (vídeo ${job.id}, ${modelo}, ${origem})`);
     return r.affected ? { ok: true } : { ok: false, motivo: "já estava na fila" };
@@ -349,7 +368,7 @@ export async function tickTikTok(): Promise<{ acao: string; postId?: number }> {
 
       const [l] = await query<LinhaTikTok>(
         `SELECT ${COLUNAS} FROM social_posts s WHERE s.network = 'tiktok' AND s.kind = 'reel' AND s.origin = 'auto'
-           AND (s.status = 'pending' OR (s.status = 'failed' AND s.attempts < 3 AND s.next_try_at <= UTC_TIMESTAMP()))
+           AND ((s.status = 'pending' AND (s.next_try_at IS NULL OR s.next_try_at <= UTC_TIMESTAMP())) OR (s.status = 'failed' AND s.attempts < 3 AND s.next_try_at <= UTC_TIMESTAMP()))
          ORDER BY s.priority DESC, s.created_at DESC LIMIT 1`,
       );
       if (!l) return { acao: "fila vazia" };
