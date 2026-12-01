@@ -1,7 +1,7 @@
 // NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
 // Vídeo horizontal longo (1920×1080, docs/video-horizontal.md): linha do tempo (partes, visuais, vozes, cartões, capítulos) e os
 // comandos do ffmpeg de cada etapa. Funções puras: não rodam nada, não leem disco.
-import type { RoteiroLongo, TipoCartaoLongo } from "../../app/video/longo/roteiro-longo";
+import { indiceDoAlvo, mostraRanking, type RoteiroLongo, type TipoCartaoLongo } from "../../app/video/longo/roteiro-longo";
 import { expressaoMusica, type Estilo } from "./musica";
 
 export const FPS_H = 30;
@@ -138,7 +138,8 @@ function preencher(a: number, b: number, bloco: number, estado: EstadoBloco): Vi
 export function planoLongo(r: RoteiroLongo, d: DuracoesVoz, o: { respiro?: boolean } = {}): PlanoLongo {
   const partes: Parte[] = [];
   let ini = 0;
-  const ultimo = r.blocos.length - 1;
+  // Trailer do gancho e das prévias: o do bloco prometido (o nº 1, ou o item mais forte da Lista sem ranking).
+  const ultimo = indiceDoAlvo(r);
   for (const p of ordemPartes(r)) {
     let parte: Parte;
     if (p.tipo === "gancho") {
@@ -243,7 +244,7 @@ export function capitulos(r: RoteiroLongo, p: PlanoLongo): { t: number; rotulo: 
     if (parte.tipo === "gancho") brutos.push({ t: 0, rotulo: "Abertura" });
     else if (parte.tipo === "bloco") {
       const b = r.blocos[parte.bloco!];
-      brutos.push({ t: parte.ini, rotulo: `${r.tipo === "resumo" ? `#${b.posicao} ` : ""}${b.titulo_curto}` });
+      brutos.push({ t: parte.ini, rotulo: `${mostraRanking(r) ? `#${b.posicao} ` : ""}${b.titulo_curto}` });
     } else if (parte.tipo === "fechamento") brutos.push({ t: parte.ini, rotulo: "Fechamento" });
   }
   const out: { t: number; rotulo: string }[] = [];

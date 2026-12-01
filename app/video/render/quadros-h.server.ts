@@ -86,13 +86,13 @@ export async function pngPainelDividido(cartao: { png: Buffer; largura: number; 
 }
 
 /** Miniaturas A e B (JPEG 1280×720). */
-export async function miniaturas(o: { arte: Buffer; a: string[]; destaqueA: number; b: string[]; chip: string }): Promise<{ a: Buffer; b: Buffer }> {
+export async function miniaturas(o: { arte: Buffer; a: string[]; destaqueA: number; b: string[]; chip: string; numero?: string }): Promise<{ a: Buffer; b: Buffer }> {
   // Recorte 16:9 pela parte mais chamativa (detalhe e cor), não pelo centro.
   const recorte = await sharp(o.arte).resize(1280, 720, { fit: "cover", position: sharp.strategy.attention }).jpeg({ quality: 92 }).toBuffer().catch(() => o.arte);
   const arte = await bufferDataUri(recorte, 1280, 720);
   const [pa, pb] = await Promise.all([
     renderizarPng(createElement(MiniaturaA, { arte, palavras: o.a, destaque: o.destaqueA, chip: o.chip }), { largura: 1280, altura: 720 }),
-    renderizarPng(createElement(MiniaturaB, { arte, palavras: o.b, chip: o.chip }), { largura: 1280, altura: 720 }),
+    renderizarPng(createElement(MiniaturaB, { arte, palavras: o.b, chip: o.chip, numero: o.numero }), { largura: 1280, altura: 720 }),
   ]);
   return { a: await sharp(pa).jpeg({ quality: 90 }).toBuffer(), b: await sharp(pb).jpeg({ quality: 90 }).toBuffer() };
 }

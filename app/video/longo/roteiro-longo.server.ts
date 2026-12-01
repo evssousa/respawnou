@@ -8,16 +8,35 @@ import { lerEntrada, urlDaMateria } from "~/social/site.server";
 import { cartoesDisponiveis, dadosDoPrompt } from "../cartoes";
 import { fatosDe } from "../fatos.server";
 import { dicaDoPost } from "../series.server";
-import { LIMITES_LONGO, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga, type RoteiroLongo } from "./roteiro-longo";
+import { LIMITES_LONGO, limitesDoBloco, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga, type RoteiroLongo } from "./roteiro-longo";
 
 const L = LIMITES_LONGO;
 
 /** Instruções fixas do roteiro longo (tom aprovado pelo dono no VH1: gíria gamer leve e uma piada curta por bloco). */
-export function systemLongo(tipo: PedidoLongo["tipo"]): string {
+export function systemLongo(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["lista"]): string {
+  const LB = limitesDoBloco(tipo).alvo;
+  // Lista: ranking em contagem regressiva (o nº 1 por último), ranking 1..N ou lista comum (o item mais forte é prometido).
+  const regressiva = tipo === "lista" && lista?.ranking && lista.ordem === "decrescente";
   const formato =
     tipo === "resumo"
       ? `um "Resumo da semana" para o YouTube: contagem regressiva das notícias mais lidas da semana. As matérias vêm numeradas pela importância (matéria 0 = a número 1 da semana, que aparece por último).`
-      : `um vídeo "Artigo-lista" para o YouTube: os itens de uma lista, na ordem em que vêm (matéria 0 = item 1).`;
+      : `um vídeo "Artigo-lista" para o YouTube a partir do artigo "${lista?.titulo ?? ""}": os itens da lista, na ordem em que vêm (matéria 0 = o primeiro a aparecer). ${
+          !lista?.ranking
+            ? "A lista NÃO é um ranking: não diga que um item é o número 1, o melhor de todos ou o primeiro lugar."
+            : regressiva
+              ? "É um ranking em contagem regressiva: o último item é o número 1."
+              : "É um ranking na ordem 1, 2, 3…: o primeiro item é o número 1."
+        }`;
+  const ganchoLista = regressiva
+    ? "Apresenta o tema da lista e PROMETE o número 1 SEM dizer qual é (nunca escreva o nome do último item no gancho nem nas prévias)."
+    : lista?.ranking
+      ? "Apresenta o tema da lista e conta que o número 1 abre a lista."
+      : "Apresenta o tema da lista e promete um item forte mais para o fim, sem dizer qual é.";
+  const previasLista = regressiva
+    ? `no máximo 2: uma frase de até ${L.palavrasPrevia} palavras, com depoisDoBloco = índice do bloco na ORDEM DE EXIBIÇÃO (0 = o primeiro), lembrando que o número 1 ainda vem, sem dizer qual é.`
+    : lista?.ranking
+      ? "nenhuma (deixe a lista vazia)."
+      : `no máximo 2, sempre ANTES do item mais forte: uma frase de até ${L.palavrasPrevia} palavras que dá vontade de ficar até ele (o nome aparece na tela; na fala, não diga o nome), com depoisDoBloco = índice do bloco na ORDEM DE EXIBIÇÃO.`;
   return `Você escreve o roteiro de ${formato} Canal do ${MARCA.site}, ${MARCA.descricao}. O texto será LIDO EM VOZ ALTA por um narrador, então escreva para o ouvido, em português do Brasil.
 
 TOM
@@ -32,18 +51,19 @@ FATOS
 - Números, preços e datas com ALGARISMOS, como no texto (R$ 74,97; 75%; 7 de dezembro; 2027). O sistema converte para a fala.
 
 ESTRUTURA
-- gancho: a abertura do vídeo, até ${L.palavrasGancho} palavras, sem "olá". ${tipo === "resumo" ? "Cita 2 ou 3 assuntos da semana e PROMETE o número 1 SEM dizer qual é (nunca escreva o nome do jogo da matéria 0 no gancho nem nas prévias)." : "Apresenta o tema da lista e promete o melhor item sem dizer qual é."}
+- gancho: a abertura do vídeo, até ${L.palavrasGancho} palavras, sem "olá". ${tipo === "resumo" ? "Cita 2 ou 3 assuntos da semana e PROMETE o número 1 SEM dizer qual é (nunca escreva o nome do jogo da matéria 0 no gancho nem nas prévias)." : ganchoLista}
 - blocos: EXATAMENTE um por matéria, com "materia" = o número dela. Cada bloco tem:
   - gancho: a primeira frase forte do bloco (o fato principal, com o número ou o nome que importa).
   - cenas: de ${L.cenas[0]} a ${L.cenas[1]}, cada uma com uma fala. Estrutura: fato, por que importa para quem joga, e a piada no fim da última cena.
-  - Soma de palavras do gancho do bloco + falas das cenas: entre ${L.palavrasBloco[0]} e ${L.palavrasBloco[1]}.
+  - Soma de palavras do gancho do bloco + falas das cenas: entre ${LB[0]} e ${LB[1]}.
   - titulo_curto: até ${L.tituloCurto} caracteres (vai no cartão do número e no capítulo do YouTube).
   - clima: "energia" (anúncio, lançamento, novidade boa), "tensao" (adiamento, polêmica, problema) ou "aventura" (recorde, mundo aberto, nostalgia).
   - cartao (opcional, no máximo 2 por bloco, cada tipo uma vez): só um dos tipos listados em CARTÕES da matéria e só na cena cuja fala cita o dado. "status" exige o campo status; "citacao" exige o campo citacao.
   - visual (opcional): "dividido" (trailer à esquerda e o cartão num painel à direita; só em cena com cartão), "trailer" ou "imagem". Na dúvida, omita.
   - citacao (opcional): uma frase dita por alguém que o texto cita pelo nome (texto até 120 caracteres, fonte = "Nome, cargo"). Não invente.
   - destaques: 1 ou 2 palavras curtas que aparecem LITERALMENTE na fala do bloco e merecem pular na tela (ex.: "ADIADO", "105 MIL", "DE GRAÇA").
-- previas: ${tipo === "resumo" ? `uma a cada 2 blocos (no máximo metade do número de blocos): uma frase de até ${L.palavrasPrevia} palavras, com depoisDoBloco = índice do bloco na ORDEM DE EXIBIÇÃO (0 = o primeiro que aparece), lembrando que o número 1 ainda vem, sem dizer qual é.` : "nenhuma (deixe a lista vazia)."}
+- previas: ${tipo === "resumo" ? `uma a cada 2 blocos (no máximo metade do número de blocos): uma frase de até ${L.palavrasPrevia} palavras, com depoisDoBloco = índice do bloco na ORDEM DE EXIBIÇÃO (0 = o primeiro que aparece), lembrando que o número 1 ainda vem, sem dizer qual é.` : previasLista}${tipo === "lista" && !lista?.ranking ? `
+- mais_forte: o número da matéria (item) mais forte da lista, o que mais prende quem assiste (de preferência não o primeiro).` : ""}
 - pergunta: pergunta de opinião para o fim, até 80 caracteres, que dê para responder com uma palavra.
 - titulos: 2 títulos para o YouTube, até ${L.titulo} caracteres cada, com 1 ou 2 palavras em MAIÚSCULAS e "| Resumo #N" no fim quando for Resumo (N = edição).
 - resumo: 1 ou 2 frases para a descrição do YouTube.
@@ -81,6 +101,7 @@ const SCHEMA_LONGO = {
       },
     },
     previas: { type: "ARRAY", items: { type: "OBJECT", properties: { depoisDoBloco: { type: "INTEGER" }, fala: { type: "STRING" } }, required: ["depoisDoBloco", "fala"] } },
+    mais_forte: { type: "INTEGER", description: "Lista sem ranking: número da matéria mais forte" },
     pergunta: { type: "STRING" },
     titulos: { type: "ARRAY", items: { type: "STRING" } },
     resumo: { type: "STRING" },
@@ -94,14 +115,17 @@ export function promptLongo(p: PedidoLongo): string {
   const partes = p.materias.map((m, k) => {
     const dados = dadosDoPrompt(m.fatos);
     const cartoes = cartoesDisponiveis(m.fatos);
-    return `=== MATÉRIA ${k}${p.tipo === "resumo" ? ` (número ${k + 1} da semana)` : ` (item ${k + 1})`} · ${m.secao}${m.rumor ? " · RUMOR" : ""}
+    const n = p.materias.length;
+    const item = p.lista?.ranking ? ` (número ${p.lista.ordem === "decrescente" ? n - k : k + 1} da lista)` : ` (item ${k + 1})`;
+    return `=== MATÉRIA ${k}${p.tipo === "resumo" ? ` (número ${k + 1} da semana)` : item} · ${m.secao}${m.rumor ? " · RUMOR" : ""}
 Título: ${m.titulo}
 Linha fina: ${m.excerpt}
 ${dados ? `DADOS\n${dados}\n` : ""}CARTÕES: ${[...cartoes, "status", "citacao"].join(", ")}
 TEXTO
 ${m.texto}`;
   });
-  return `${p.tipo === "resumo" ? `RESUMO DA SEMANA · edição ${p.edicao} · de ${p.periodo.ini} a ${p.periodo.fim}` : `ARTIGO-LISTA · edição ${p.edicao}`}
+  const cab = p.lista ? ` · "${p.lista.titulo}" · ${p.lista.ranking ? (p.lista.ordem === "decrescente" ? "ranking em contagem regressiva" : "ranking 1..N") : "lista sem ranking"}` : "";
+  return `${p.tipo === "resumo" ? `RESUMO DA SEMANA · edição ${p.edicao} · de ${p.periodo.ini} a ${p.periodo.fim}` : `ARTIGO-LISTA · edição ${p.edicao}${cab}`}
 
 ${partes.join("\n\n")}`;
 }
@@ -115,7 +139,7 @@ const modelos = () => [process.env.GEMINI_MODEL_VIDEO, "gemini-3.5-flash-lite", 
  */
 export async function gerarRoteiroLongo(p: PedidoLongo, o: { log?: (m: string) => void } = {}): Promise<{ roteiro: RoteiroLongo; modelo: string; correcao: boolean }> {
   if (p.materias.length < 2) throw new Error("o roteiro longo precisa de pelo menos 2 matérias");
-  const system = systemLongo(p.tipo);
+  const system = systemLongo(p.tipo, p.lista);
   const prompt = promptLongo(p);
   const tentar = async (texto: string, temperature: number) => {
     const { data, model } = await generateJson<RespostaLonga>({ system, prompt: texto, schema: SCHEMA_LONGO, temperature, modelos: modelos() });

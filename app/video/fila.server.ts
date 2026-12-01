@@ -680,11 +680,11 @@ const dirVozDosLongos = () => join(mediaDir(), "video", "longos", "voz");
 
 async function dadosDoCorte(longoId: number, bloco: number): Promise<{ chip: string; trilha: string } | null> {
   const [l] = await query<{ tipo: "resumo" | "lista"; script: unknown }>("SELECT tipo, script FROM video_longos WHERE id = ?", [longoId]).catch(() => []);
-  const r = json<{ blocos?: { posicao: number; clima?: string }[] } | null>(l?.script, null);
+  const r = json<{ blocos?: { posicao: number; clima?: string }[]; lista?: { ranking: boolean } } | null>(l?.script, null);
   const b = r?.blocos?.[bloco];
   if (!l || !b) return null;
   const { chipDoCorte } = await import("./longo/cortes");
-  return { chip: chipDoCorte({ tipo: l.tipo }, b), trilha: b.clima ?? "energia" };
+  return { chip: chipDoCorte({ tipo: l.tipo, lista: r?.lista as never }, b), trilha: b.clima ?? "energia" };
 }
 
 // ───────────── Prévia da voz ("Ouvir a narração") ─────────────

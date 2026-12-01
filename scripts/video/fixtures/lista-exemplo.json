@@ -1,0 +1,196 @@
+{
+  "tipo": "lista",
+  "edicao": 1,
+  "periodo": {
+    "ini": "2026-11-23",
+    "fim": "2026-11-29"
+  },
+  "gancho": {
+    "fala": "Teve jogo adiado de novo, recorde que ninguém esperava e um DLC de graça. Segura essa, que o número um é presente."
+  },
+  "blocos": [
+    {
+      "posicao": 1,
+      "titulo_curto": "Lords of the Fallen 2 adiado",
+      "status": "confirmado",
+      "clima": "tensao",
+      "rotulo": "Número um.",
+      "gancho": "Deu ruim de novo: Lords of the Fallen 2 foi adiado, agora para abril de 2027.",
+      "cenas": [
+        {
+          "fala": "Quem confirmou foi o próprio CEO da CI Games, Marek Tyminski, que prometeu a data exata já no mês que vem.",
+          "visual": "dividido",
+          "cartao": "citacao"
+        },
+        {
+          "fala": "O motivo é fugir da concorrência pesada do fim de ano. E a empresa pegou um empréstimo de 28,6 milhões de euros para terminar o jogo."
+        },
+        {
+          "fala": "A parte boa: acabou a exclusividade da Epic, então chega na Steam no primeiro dia. Adiar dói, mas melhor que lançar bugado igual vela de aniversário.",
+          "cartao": "status"
+        }
+      ],
+      "fatos": {
+        "jogo": "Lords of the Fallen II",
+        "status": {
+          "valor": "confirmado",
+          "fonte": "CI Games"
+        },
+        "citacao": {
+          "texto": "A data exata do lançamento será divulgada no próximo mês.",
+          "fonte": "Marek Tyminski, CEO da CI Games"
+        }
+      },
+      "jogo": "Lords of the Fallen II",
+      "appid": 4767480,
+      "url": "https://respawnou.com.br/noticias/lords-of-the-fallen-2-e-adiado-para-abril-de-2027-pela-ci-games",
+      "materiais": {
+        "trailer": "steam/4767480/trailer.mp4",
+        "imagens": [
+          "steam/4767480/img0.jpg",
+          "steam/4767480/img1.jpg",
+          "steam/4767480/img2.jpg",
+          "steam/4767480/img3.jpg"
+        ],
+        "arte": "steam/4767480/arte.jpg",
+        "credito": "Trailer: CI Games"
+      },
+      "destaques": [
+        "ADIADO",
+        "EPIC"
+      ],
+      "materia": 0
+    },
+    {
+      "posicao": 2,
+      "titulo_curto": "RDR2 bate recorde no PC",
+      "status": "confirmado",
+      "clima": "aventura",
+      "rotulo": "Número dois.",
+      "gancho": "Sabe quem tá rindo à toa? A Rockstar. Red Dead Redemption 2 bateu 105 mil jogadores ao mesmo tempo na Steam.",
+      "cenas": [
+        {
+          "fala": "Isso sete anos depois de chegar aos computadores, e seis mil jogadores acima do pico de fevereiro de 2025.",
+          "visual": "dividido",
+          "cartao": "citacao"
+        },
+        {
+          "fala": "O empurrão veio de GTA 6: sem versão para PC, muita gente voltou para o faroeste da Rockstar enquanto espera."
+        },
+        {
+          "fala": "E a Black Friday, com 75% de desconto até 7 de dezembro, deu aquele empurrão. Se você nunca zerou, a hora é agora, parceiro.",
+          "cartao": "preco"
+        }
+      ],
+      "fatos": {
+        "jogo": "Red Dead Redemption 2",
+        "preco": "R$ 74,97",
+        "citacao": {
+          "texto": "105 mil jogadores simultâneos, o maior pico da história do jogo no PC.",
+          "fonte": "SteamDB"
+        }
+      },
+      "jogo": "Red Dead Redemption 2",
+      "appid": 1174180,
+      "url": "https://respawnou.com.br/noticias/red-dead-redemption-2-bate-recorde-historico-de-jogadores-no-pc",
+      "materiais": {
+        "trailer": "steam/1174180/trailer.mp4",
+        "imagens": [
+          "steam/1174180/img0.jpg",
+          "steam/1174180/img1.jpg",
+          "steam/1174180/img2.jpg",
+          "steam/1174180/img3.jpg"
+        ],
+        "arte": "steam/1174180/arte.jpg",
+        "credito": "Trailer: Rockstar Games"
+      },
+      "destaques": [
+        "105 MIL",
+        "75%"
+      ],
+      "materia": 1
+    },
+    {
+      "posicao": 3,
+      "titulo_curto": "Silksong mostra o DLC grátis",
+      "status": "confirmado",
+      "clima": "energia",
+      "rotulo": "Número três.",
+      "gancho": "E o número um da semana: a Team Cherry marcou o Cherry Time, uma transmissão com novidades de Hollow Knight: Silksong.",
+      "cenas": [
+        {
+          "fala": "A estrela é Sea of Sorrow, a expansão anunciada há quase um ano, que leva Hornet para mares cobertos de sal.",
+          "visual": "dividido",
+          "cartao": "status"
+        },
+        {
+          "fala": "E o melhor: vai ser de graça para quem já tem o jogo. Team Cherry mandando o recado pra indústria toda.",
+          "cartao": "preco"
+        },
+        {
+          "fala": "Depois de meses de silêncio, o hype tá lá em cima: a galera quer data e gameplay debaixo d'água. Bora."
+        }
+      ],
+      "fatos": {
+        "jogo": "Hollow Knight: Silksong",
+        "preco": "Grátis",
+        "status": {
+          "valor": "confirmado",
+          "fonte": "Team Cherry"
+        }
+      },
+      "jogo": "Hollow Knight: Silksong",
+      "appid": 1030300,
+      "url": "https://respawnou.com.br/noticias/hollow-knight-silksong-ganha-evento-com-novidades-do-dlc-sea-of",
+      "materiais": {
+        "trailer": "steam/1030300/trailer.mp4",
+        "imagens": [
+          "steam/1030300/img0.jpg",
+          "steam/1030300/img1.jpg",
+          "steam/1030300/img2.jpg",
+          "steam/1030300/img3.jpg"
+        ],
+        "arte": "steam/1030300/arte.jpg",
+        "credito": "Trailer: Team Cherry"
+      },
+      "destaques": [
+        "DE GRAÇA",
+        "HYPE"
+      ],
+      "materia": 2
+    }
+  ],
+  "previas": [
+    {
+      "depoisDoBloco": 0,
+      "fala": "Segura aí, porque o mais esperado da lista ainda vem."
+    }
+  ],
+  "pergunta": "Qual dessas notícias você mais comemorou?",
+  "fechamento": "Comenta aqui embaixo.",
+  "youtube": {
+    "titulos": [
+      "3 jogos BOMBANDO no PC esta semana"
+    ],
+    "resumo": "As três notícias mais lidas da semana no Respawnou: o novo adiamento de Lords of the Fallen 2, o recorde histórico de Red Dead Redemption 2 no PC e o evento de Hollow Knight: Silksong com o DLC gratuito."
+  },
+  "miniatura": {
+    "a": [
+      "BOMBANDO",
+      "NO",
+      "PC"
+    ],
+    "destaqueA": 0,
+    "b": [
+      "3",
+      "JOGOS"
+    ],
+    "arte": 0
+  },
+  "lista": {
+    "titulo": "3 jogos que estão bombando no PC esta semana",
+    "ranking": false,
+    "ordem": "crescente",
+    "maisForte": 2
+  }
+}

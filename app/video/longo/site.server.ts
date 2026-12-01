@@ -45,3 +45,25 @@ export async function itensDaLista(postId: number): Promise<ItemLista[]> {
   const e = await lerEntrada(postId);
   return e ? itensDoCorpo(e.corpo, limparLinks) : [];
 }
+
+/**
+ * O artigo-lista mais lido das últimas `dias` (padrão 14) com 3 ou mais itens: a sugestão do painel e a fonte da Lista
+ * automática (VH12). null se nenhum servir.
+ */
+export async function listaMaisLida(dias = 14): Promise<{ postId: number; titulo: string; views: number; itens: number } | null> {
+  type Linha = { id: number; title: string; v: number | null };
+  const linhas = await query<Linha>(
+    `SELECT p.id, p.title,
+            (SELECT SUM(vp.views) FROM visit_pages vp WHERE vp.day >= DATE(p.published_at) AND vp.path = CONCAT('/', p.section, '/', p.slug)) AS v
+       FROM posts p
+      WHERE p.section = 'artigos' AND p.status = 'published' AND p.sponsor_order_id IS NULL
+        AND p.published_at > UTC_TIMESTAMP() - INTERVAL ? DAY AND p.published_at <= UTC_TIMESTAMP()
+      ORDER BY v DESC, p.published_at DESC LIMIT 12`,
+    [dias],
+  ).catch(() => [] as Linha[]);
+  for (const l of linhas) {
+    const itens = await itensDaLista(l.id).catch(() => []);
+    if (itens.length >= 3) return { postId: l.id, titulo: l.title, views: Number(l.v ?? 0), itens: itens.length };
+  }
+  return null;
+}

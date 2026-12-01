@@ -96,3 +96,31 @@ export function itensDoCorpo(corpo: Block[], limparTexto: (t: string) => string 
   const bons = itens.filter((i) => i.jogo.length >= 2 && i.ps.length);
   return bons.length >= 3 ? bons.map(({ ps, ...i }) => ({ ...i, texto: ps.slice(0, 2).join("\n").slice(0, 1200) })) : [];
 }
+
+/** Número no começo do intertítulo ("7. Hades", "#3 - Celeste", "10) Doom"): null se não tiver. */
+export function numeroDoIntertitulo(t: string): number | null {
+  const m = /^\s*#?(\d{1,2})\s*[.)º°:\-–—]/.exec(t) ?? /^\s*#(\d{1,2})\b/.exec(t);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Formato do Artigo-lista pelo próprio artigo (VH11): intertítulos numerados (todos, ao menos 3) = ranking; os números
+ * caindo (7, 6, 5…) = contagem regressiva, subindo = ordem 1..N. Sem números: lista comum (o Gemini aponta o item mais forte).
+ */
+export function formatoDaLista(intertitulos: string[]): { ranking: boolean; ordem: "crescente" | "decrescente" } {
+  const nums = intertitulos.map(numeroDoIntertitulo);
+  if (nums.length < 3 || nums.some((x) => x == null)) return { ranking: false, ordem: "crescente" };
+  const ns = nums as number[];
+  const cai = ns.every((x, i) => i === 0 || x < ns[i - 1]);
+  const sobe = ns.every((x, i) => i === 0 || x > ns[i - 1]);
+  if (!cai && !sobe) return { ranking: false, ordem: "crescente" };
+  return { ranking: true, ordem: cai ? "decrescente" : "crescente" };
+}
+
+/**
+ * Os itens que entram no vídeo (no máximo `max`), na ordem do artigo. Na contagem regressiva ficam os ÚLTIMOS (de 10 a 1,
+ * entram 7 a 1: o nº 1 nunca fica de fora).
+ */
+export function itensParaOVideo<T>(itens: T[], ordem: "crescente" | "decrescente", max = 7): T[] {
+  return ordem === "decrescente" ? itens.slice(-max) : itens.slice(0, max);
+}

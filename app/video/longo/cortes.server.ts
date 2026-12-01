@@ -77,7 +77,7 @@ export async function criarCortes(l: Longo, roteiro: RoteiroLongo): Promise<numb
         "INSERT INTO video_jobs (post_id, longo_id, bloco, origin, serie, model, images, facts, script, voice_id, voice_model) VALUES (?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?)",
         [postId, l.id, idx, serie, escolherModelo(e), JSON.stringify(imagens), JSON.stringify(fatosDoCorte(b)), JSON.stringify(script), voz?.voice_id ?? null, voz?.voice_model ?? null],
       );
-      const appid = b.appid ?? l.itens.find((i) => i.postId === b.postId)?.appid ?? (l.tipo === "lista" ? l.itens[b.posicao - 1]?.appid : null);
+      const appid = b.appid ?? (l.tipo === "lista" ? l.itens[b.materia ?? b.posicao - 1]?.appid : l.itens.find((i) => i.postId === b.postId)?.appid) ?? null;
       // Trailer do bloco na metade de cima (o mesmo da Steam, do cache). Sem trailer, o corte sai em tela cheia.
       if (b.materiais?.trailer && appid) await trailerAutomatico(r.insertId, false, appid);
       await aprovar(r.insertId);

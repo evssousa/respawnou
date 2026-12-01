@@ -195,7 +195,7 @@ export function MiniaturaA({ arte, palavras, destaque, chip }: { arte: string; p
 }
 
 /** B, "número": arte escurecida, "#1" gigante à direita e 2 palavras à esquerda. */
-export function MiniaturaB({ arte, palavras, chip }: { arte: string; palavras: string[]; chip: string }) {
+export function MiniaturaB({ arte, palavras, chip, numero = "#1" }: { arte: string; palavras: string[]; chip: string; numero?: string }) {
   return (
     <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
       <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />
@@ -207,7 +207,7 @@ export function MiniaturaB({ arte, palavras, chip }: { arte: string; palavras: s
           <div key={i} style={{ display: "flex", fontFamily: ANTON, fontSize: p.length > 9 ? 110 : 140, lineHeight: 0.95, color: COR.texto, textShadow: `0 6px 0 ${COR.fundo}` }}>{caixa(p)}</div>
         ))}
       </div>
-      <div style={{ position: "absolute", right: 64, top: 150, display: "flex", fontFamily: ANTON, fontSize: 360, lineHeight: 1, color: COR.destaque, textShadow: `0 8px 0 ${COR.fundo}` }}>#1</div>
+      <div style={{ position: "absolute", right: 64, top: 150, display: "flex", fontFamily: ANTON, fontSize: 360, lineHeight: 1, color: COR.destaque, textShadow: `0 8px 0 ${COR.fundo}` }}>{numero}</div>
       <div style={{ position: "absolute", left: 0, top: MH - 14, width: MW, height: 14, backgroundColor: COR.destaque }} />
     </div>
   );

@@ -42,13 +42,29 @@ export interface BlocoLongo {
   url?: string;
   /** Matéria de origem (gravada pelo servidor; não muda ao reordenar os blocos). */
   postId?: number;
+  /** Índice da matéria/item no pedido (na Lista, o item do artigo; não muda ao reordenar). */
+  materia?: number;
   /** Materiais já baixados (caminhos locais no teste; no servidor, /media/...). */
   materiais?: { trailer?: string; imagens: string[]; arte?: string; credito?: string; publishers?: string[] };
+}
+
+/** Formato do Artigo-lista (VH11), lido do artigo: ranking (intertítulos numerados) e o sentido da contagem. */
+export interface FormatoLista {
+  /** Título do artigo (vai na vinheta). */
+  titulo: string;
+  /** Intertítulos numerados = ranking (o número aparece no cartão e no capítulo). */
+  ranking: boolean;
+  /** "decrescente" = contagem regressiva, o nº 1 por último (como no Resumo); "crescente" = na ordem 1..N. */
+  ordem: "crescente" | "decrescente";
+  /** Lista sem ranking: a matéria (item) mais forte, que a prévia promete ("AINDA VEM: <item>"). */
+  maisForte?: number;
 }
 
 export interface RoteiroLongo {
   tipo: "resumo" | "lista";
   edicao: number;
+  /** Só na Lista. */
+  lista?: FormatoLista;
   /** AAAA-MM-DD. */
   periodo: { ini: string; fim: string };
   gancho: { fala: string };
@@ -66,7 +82,7 @@ export interface RoteiroLongo {
 
 export const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
-/** Limites do roteiro longo (o prompt pede o miolo; o validador aceita uma folga). */
+/** Limites do roteiro longo (o prompt pede o miolo; o validador aceita uma folga). A Lista usa blocos mais curtos. */
 export const LIMITES_LONGO = {
   palavrasBloco: [70, 115] as const,
   palavrasBlocoAceito: [60, 130] as const,
@@ -76,7 +92,47 @@ export const LIMITES_LONGO = {
   tituloCurto: 34,
   cenas: [2, 4] as const,
   cartoesPorBloco: 2,
+  /** Lista: 5 a 7 itens de 30–35 s (~4 min). */
+  palavrasBlocoLista: [60, 90] as const,
+  palavrasBlocoListaAceito: [50, 100] as const,
 };
+
+/** Faixa de palavras do bloco (alvo e aceita) pelo tipo do vídeo. */
+export const limitesDoBloco = (tipo: "resumo" | "lista") =>
+  tipo === "lista"
+    ? { alvo: LIMITES_LONGO.palavrasBlocoLista, aceito: LIMITES_LONGO.palavrasBlocoListaAceito }
+    : { alvo: LIMITES_LONGO.palavrasBloco, aceito: LIMITES_LONGO.palavrasBlocoAceito };
+
+type ComFormato = Pick<RoteiroLongo, "tipo" | "lista">;
+/** Contagem regressiva (o nº 1 por último): o Resumo e a Lista "decrescente". */
+export const contagemRegressiva = (r: ComFormato) => r.tipo === "resumo" || r.lista?.ordem === "decrescente";
+/** O número do bloco vale como ranking (cartão, capítulo "#3 …", chip do corte): Resumo e Lista com ranking. */
+export const mostraRanking = (r: ComFormato) => r.tipo === "resumo" || !!r.lista?.ranking;
+
+/**
+ * Bloco que o vídeo promete (índice na ordem de exibição): o nº 1 no Resumo e na Lista com ranking; na Lista sem ranking, o
+ * item mais forte. É dele o trailer do gancho e das prévias e a arte das miniaturas.
+ */
+export function indiceDoAlvo(r: Pick<RoteiroLongo, "tipo" | "lista" | "blocos">): number {
+  if (!r.blocos.length) return 0;
+  if (r.tipo === "lista" && !r.lista?.ranking && r.lista?.maisForte != null) {
+    const k = r.blocos.findIndex((b) => b.materia === r.lista!.maisForte);
+    if (k >= 0) return k;
+  }
+  const um = r.blocos.findIndex((b) => b.posicao === 1);
+  return um >= 0 ? um : r.blocos.length - 1;
+}
+
+/** Prévia só antes do bloco prometido (depois dele não há o que prometer). */
+export const previaValida = (r: Pick<RoteiroLongo, "tipo" | "lista" | "blocos">, depoisDoBloco: number) =>
+  Number.isInteger(depoisDoBloco) && depoisDoBloco >= 0 && depoisDoBloco <= r.blocos.length - 2 && depoisDoBloco < indiceDoAlvo(r);
+
+/** Texto do quadro da prévia: "AINDA VEM" + "O #1 DA SEMANA" / "O #1 DA LISTA" / o título do item mais forte. */
+export function textoDaPrevia(r: Pick<RoteiroLongo, "tipo" | "lista" | "blocos">): [string, string] {
+  if (r.tipo === "resumo") return ["Ainda vem", "O #1 da semana"];
+  if (r.lista?.ranking) return ["Ainda vem", "O #1 da lista"];
+  return ["Ainda vem", r.blocos[indiceDoAlvo(r)]?.titulo_curto ?? "O melhor da lista"];
+}
 
 /** Frases que denunciam roteiro de robô (o validador recusa e o Gemini corrige). */
 export const PROIBIDAS_LONGO = ["nesta matéria", "neste vídeo", "no vídeo de hoje", "vamos ver", "olá", "fala, galera", "fala galera", "e aí, galera", "sejam bem-vindos", "bem-vindos"];
@@ -112,6 +168,8 @@ export interface PedidoLongo {
   edicao: number;
   periodo: { ini: string; fim: string };
   materias: MateriaLonga[];
+  /** Só na Lista: título do artigo e formato (sem `maisForte`, que vem do Gemini). */
+  lista?: Omit<FormatoLista, "maisForte">;
 }
 
 /** O que o Gemini devolve (esquema em roteiro-longo.server.ts). */
@@ -128,6 +186,8 @@ export interface RespostaLonga {
     destaques?: string[];
   }[];
   previas?: { depoisDoBloco?: number; fala?: string }[];
+  /** Lista sem ranking: número da matéria (item) mais forte. */
+  mais_forte?: number;
   pergunta?: string;
   titulos?: string[];
   resumo?: string;
@@ -155,8 +215,10 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
   });
   const faltam = pedido.materias.map((_, k) => k).filter((k) => !porMateria.has(k));
   if (faltam.length) return { ok: false, erro: `faltou o bloco da matéria ${faltam.join(", ")} (um bloco por matéria, com "materia" = o número dela)` };
-  // Resumo: contagem regressiva (a nº 1 por último). Lista: na ordem.
+  // Resumo: contagem regressiva (a nº 1 por último). Lista: na ordem do artigo (que já pode ser regressiva, 7..1).
   const ordem = pedido.tipo === "resumo" ? [...Array(n).keys()].reverse() : [...Array(n).keys()];
+  const regressiva = contagemRegressiva({ tipo: pedido.tipo, lista: pedido.lista as FormatoLista | undefined });
+  const posicaoDe = (iExib: number) => (regressiva ? n - iExib : iExib + 1);
   const blocos: BlocoLongo[] = [];
   for (const k of ordem) {
     const m = pedido.materias[k];
@@ -193,12 +255,14 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
       .map((d) => txt(d, 24).toUpperCase())
       .filter((d) => d && contem(falaToda, d))
       .slice(0, 2);
+    const posicao = pedido.tipo === "resumo" ? k + 1 : posicaoDe(blocos.length);
     blocos.push({
-      posicao: k + 1,
+      posicao,
+      materia: k,
       titulo_curto: txt(b.titulo_curto, LIMITES_LONGO.tituloCurto) || txt(m.titulo, LIMITES_LONGO.tituloCurto),
       status,
       clima: CLIMAS.includes(b.clima as ClimaBloco) ? (b.clima as ClimaBloco) : "energia",
-      rotulo: rotuloDaPosicao(k + 1),
+      rotulo: rotuloDaPosicao(posicao),
       gancho: ganchoBloco,
       cenas,
       fatos,
@@ -208,9 +272,17 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
       url: m.url,
     });
   }
+  // Lista sem ranking: o item mais forte (o Gemini aponta; sem resposta válida, o último).
+  let lista: FormatoLista | undefined;
+  if (pedido.tipo === "lista") {
+    const base = pedido.lista ?? { titulo: "", ranking: false, ordem: "crescente" as const };
+    const mf = Number(resp.mais_forte);
+    lista = base.ranking ? { ...base } : { ...base, maisForte: Number.isInteger(mf) && mf >= 0 && mf < n ? mf : n - 1 };
+  }
+  const alvo = { tipo: pedido.tipo, lista, blocos };
   const previas = (resp.previas ?? [])
     .map((p) => ({ depoisDoBloco: Number(p?.depoisDoBloco), fala: txt(p?.fala, 200) }))
-    .filter((p) => p.fala && Number.isInteger(p.depoisDoBloco) && p.depoisDoBloco >= 0 && p.depoisDoBloco <= n - 2)
+    .filter((p) => p.fala && previaValida(alvo, p.depoisDoBloco))
     .slice(0, Math.floor(n / 2));
   const titulos = (resp.titulos ?? []).map((t) => txt(t, 200)).filter(Boolean).slice(0, 2);
   const a = (resp.miniatura?.a ?? []).map((w) => txt(w, 20).toUpperCase()).filter(Boolean).slice(0, 3);
@@ -222,6 +294,7 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
     roteiro: {
       tipo: pedido.tipo,
       edicao: pedido.edicao,
+      ...(lista ? { lista } : {}),
       periodo: pedido.periodo,
       gancho: { fala: gancho },
       blocos,
@@ -240,9 +313,10 @@ export function validarRoteiroLongo(r: RoteiroLongo): string[] {
   const L = LIMITES_LONGO;
   if (!r.blocos.length) erros.push("sem blocos");
   if (contarPalavras(r.gancho.fala) > L.palavrasGancho) erros.push(`gancho com ${contarPalavras(r.gancho.fala)} palavras (máx. ${L.palavrasGancho})`);
+  const LB = limitesDoBloco(r.tipo);
   r.blocos.forEach((b, i) => {
     const n = contarPalavras(b.gancho) + b.cenas.reduce((a, c) => a + contarPalavras(c.fala), 0);
-    if (n < L.palavrasBlocoAceito[0] || n > L.palavrasBlocoAceito[1]) erros.push(`bloco ${i + 1} (${b.titulo_curto}) com ${n} palavras (precisa de ${L.palavrasBloco[0]} a ${L.palavrasBloco[1]})`);
+    if (n < LB.aceito[0] || n > LB.aceito[1]) erros.push(`bloco ${i + 1} (${b.titulo_curto}) com ${n} palavras (precisa de ${LB.alvo[0]} a ${LB.alvo[1]})`);
     if (b.titulo_curto.length > L.tituloCurto) erros.push(`bloco ${i + 1}: título curto com mais de ${L.tituloCurto} caracteres`);
     if (b.cenas.length < 1 || b.cenas.length > 5) erros.push(`bloco ${i + 1}: ${b.cenas.length} cenas (${L.cenas[0]} a ${L.cenas[1]})`);
     if (b.cenas.filter((c) => c.cartao).length > L.cartoesPorBloco) erros.push(`bloco ${i + 1}: mais de ${L.cartoesPorBloco} cartões`);
@@ -251,8 +325,8 @@ export function validarRoteiroLongo(r: RoteiroLongo): string[] {
   // Frases de robô em qualquer fala.
   const falas = [r.gancho.fala, ...r.previas.map((p) => p.fala), ...r.blocos.flatMap((b) => [b.gancho, ...b.cenas.map((c) => c.fala)])];
   for (const f of PROIBIDAS_LONGO) if (falas.some((x) => contem(x, f))) erros.push(`não use "${f}"`);
-  // O gancho e as prévias do Resumo prometem o nº 1 sem dizer qual é.
-  const um = r.tipo === "resumo" ? r.blocos.find((b) => b.posicao === 1) : undefined;
+  // O gancho e as prévias prometem o nº 1 sem dizer qual é (Resumo e Lista em contagem regressiva com ranking).
+  const um = r.tipo === "resumo" || (r.lista?.ranking && r.lista.ordem === "decrescente") ? r.blocos.find((b) => b.posicao === 1) : undefined;
   const nomeUm = um?.jogo ?? um?.fatos?.jogo ?? "";
   // "Hollow Knight: Silksong" → o nome todo, "Hollow Knight" e "Silksong".
   const pedacos = [nomeUm, ...nomeUm.split(":")].map((x) => x.trim()).filter((x) => x.length >= 4);

@@ -21,7 +21,7 @@ import { caminhoFfmpeg, rodar } from "../gerador.server";
 import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngPalavraGigante, pngCartaoNumero, pngFundoGrade, pngHud, pngPainelDividido, pngPreviaTexto, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
 import { faladosPorGrupo, falasComId } from "./cortes";
 import { arteEscolhida, indiceNumeroUm, opcoesArte } from "./editor-longo";
-import type { RoteiroLongo } from "./roteiro-longo";
+import { mostraRanking, textoDaPrevia, type RoteiroLongo } from "./roteiro-longo";
 import { textoYoutube } from "./youtube-texto";
 import { analisarTrailer } from "../fontes/steam.server";
 
@@ -164,9 +164,14 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   const salvarPng = async (nome: string, b: Buffer) => (await writeFile(join(dir, nome), b), nome);
   await salvarPng("vinheta-escura.png", await pngVinhetaEscura());
   await salvarPng("fundo-grade.png", await pngFundoGrade());
-  await salvarPng("vinheta-texto.png", await pngVinhetaTexto(r.tipo === "resumo" ? "Resumo da semana" : "Lista", `Edição ${r.edicao} · ${periodoExtenso(r.periodo.ini, r.periodo.fim)}`));
+  // Lista: "LISTA" + o título do artigo (VH11).
+  const tituloLista = (r.lista?.titulo ?? "").replace(/\s+/g, " ").trim();
+  await salvarPng(
+    "vinheta-texto.png",
+    await pngVinhetaTexto(r.tipo === "resumo" ? "Resumo da semana" : "Lista", r.tipo === "lista" && tituloLista ? (tituloLista.length > 64 ? `${tituloLista.slice(0, 63).trimEnd()}…` : tituloLista) : `Edição ${r.edicao} · ${periodoExtenso(r.periodo.ini, r.periodo.fim)}`),
+  );
   await salvarPng("tela-final.png", await pngTelaFinal(r.pergunta, MARCA.dominio));
-  await salvarPng("previa-texto.png", await pngPreviaTexto("Ainda vem", "O #1 da semana"));
+  await salvarPng("previa-texto.png", await pngPreviaTexto(...textoDaPrevia(r)));
   await salvarPng("hud-logo.png", await pngHud(0, 0, false));
   for (const [i, b] of r.blocos.entries()) {
     await salvarPng(`numero-${i}.png`, await pngCartaoNumero(b.posicao, b.titulo_curto, b.status));
@@ -371,7 +376,9 @@ export async function miniaturasDoLongo(r: RoteiroLongo, mat: (rel?: string) => 
   const opcoes = opcoesArte(um?.materiais?.arte, um?.materiais?.imagens ?? []).filter((x) => existsSync(mat(x)));
   const escolhida = arteEscolhida(opcoes, r.miniatura.arte);
   const arte = escolhida ? await readFile(mat(escolhida)) : await readFile(fundo);
-  return miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip: r.tipo === "resumo" ? `RESUMO #${r.edicao}` : `TOP ${r.blocos.length}` });
+  // Lista sem ranking: chip "LISTA" e, no lugar do "#1" da miniatura B, quantos itens a lista tem.
+  const chip = r.tipo === "resumo" ? `RESUMO #${r.edicao}` : mostraRanking(r) ? `TOP ${r.blocos.length}` : "LISTA";
+  return miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip, numero: mostraRanking(r) ? "#1" : String(r.blocos.length) });
 }
 
 /** Efeitos sonoros da parte (instantes globais). */

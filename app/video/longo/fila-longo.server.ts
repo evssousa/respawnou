@@ -18,7 +18,7 @@ import { pegarVez, soltarVez } from "../vez.server";
 import { aplicarFormulario, indiceNumeroUm, opcoesArte } from "./editor-longo";
 import { gerarLongo } from "./gerador-longo.server";
 import { gerarRoteiroLongo, materiaLongaDoPost } from "./roteiro-longo.server";
-import type { MateriaLonga } from "./roteiro-longo";
+import type { MateriaLonga, PedidoLongo } from "./roteiro-longo";
 import { validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "./roteiro-longo";
 import { periodoDaSemana } from "./selecao";
 import { noticiasDaSemana } from "./site.server";
@@ -145,7 +145,10 @@ export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; per
 export async function criarLista(postId: number, origem: "auto" | "manual" = "manual"): Promise<{ id: number } | { erro: string }> {
   if (!hasDatabase()) return { erro: "sem banco" };
   const { itensDaLista } = await import("./site.server");
-  const lista = (await itensDaLista(postId)).slice(0, 7);
+  const todos = await itensDaLista(postId);
+  // Contagem regressiva (10..1): entram os últimos 7, para o nº 1 nunca ficar de fora.
+  const { formatoDaLista, itensParaOVideo } = await import("./selecao");
+  const lista = itensParaOVideo(todos, formatoDaLista(todos.map((i) => i.titulo)).ordem, 7);
   if (lista.length < 3) return { erro: "essa matéria não tem pelo menos 3 itens (intertítulos com texto)" };
   const { steamGame } = await import("~/lib/robot/enrich.server");
   const itens: ItemLongo[] = [];
@@ -164,6 +167,15 @@ export async function criarLista(postId: number, origem: "auto" | "manual" = "ma
 }
 
 /** Matérias de entrada do Gemini: no Resumo, uma por notícia; na Lista, um item por intertítulo da mesma matéria. */
+/** Formato da Lista (título do artigo, ranking, sentido da contagem), lido de novo do artigo a cada roteiro. */
+async function formatoDoLongo(l: Longo): Promise<PedidoLongo["lista"]> {
+  if (l.tipo !== "lista" || !l.itens[0]) return undefined;
+  const base = await materiaLongaDoPost(l.itens[0].postId);
+  const { itensDaLista } = await import("./site.server");
+  const { formatoDaLista } = await import("./selecao");
+  return { titulo: base?.titulo ?? "", ...formatoDaLista((await itensDaLista(l.itens[0].postId)).map((i) => i.titulo)) };
+}
+
 async function materiasDoLongo(l: Longo): Promise<MateriaLonga[]> {
   if (l.tipo === "resumo") {
     const ms = await Promise.all(l.itens.map((i) => materiaLongaDoPost(i.postId).catch(() => null)));
@@ -208,9 +220,9 @@ export async function gerarRoteiroDoLongo(id: number): Promise<string> {
   await exec("UPDATE video_longos SET progress = 'roteiro', locked_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
   try {
     const materias = await materiasDoLongo(l);
-    const g = await gerarRoteiroLongo({ tipo: l.tipo, edicao: l.edicao, periodo: { ini: l.periodo_ini, fim: l.periodo_fim }, materias });
+    const g = await gerarRoteiroLongo({ tipo: l.tipo, edicao: l.edicao, periodo: { ini: l.periodo_ini, fim: l.periodo_fim }, materias, lista: await formatoDoLongo(l) });
     // Matéria de origem de cada bloco: não muda quando o dono reordena (os materiais seguem o bloco).
-    const roteiro = { ...g.roteiro, blocos: g.roteiro.blocos.map((b) => ({ ...b, postId: l.itens[b.posicao - 1]?.postId })) };
+    const roteiro = { ...g.roteiro, blocos: g.roteiro.blocos.map((b) => ({ ...b, postId: l.itens[b.materia ?? b.posicao - 1]?.postId })) };
     await exec("UPDATE video_longos SET script = ?, status = 'aguardando', progress = NULL, error = NULL, locked_at = NULL WHERE id = ?", [JSON.stringify(roteiro), id]);
     console.log(`[longo] #${id}: roteiro pronto (${g.modelo}${g.correcao ? ", com 1 correção" : ""})`);
     return "ok";
@@ -255,7 +267,8 @@ const absMedia = (src: string) => (src.startsWith("/media/") ? join(mediaDir(), 
 
 /** Item (matéria) e appid de um bloco: no Resumo pela matéria de origem; na Lista pela posição. */
 function itemDoBloco(l: Longo, b: BlocoLongo): { item: ItemLongo | undefined; appid: number | null } {
-  const item = (l.tipo === "resumo" ? l.itens.find((i) => i.postId === b.postId) : undefined) ?? l.itens[b.posicao - 1];
+  // Resumo: pela matéria de origem; Lista: pelo item do artigo (`materia`), que não muda com a ordem nem com a contagem.
+  const item = (l.tipo === "resumo" ? l.itens.find((i) => i.postId === b.postId) : undefined) ?? l.itens[b.materia ?? b.posicao - 1];
   return { item, appid: b.appid ?? item?.appid ?? null };
 }
 

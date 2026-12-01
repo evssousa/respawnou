@@ -1,16 +1,17 @@
 // NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
 // Editor do vídeo longo (docs/video-horizontal.md, VH8), puro: aplica o formulário do painel ao roteiro salvo e reordena
 // os blocos. Vale no navegador e no servidor.
-import { LIMITES_LONGO, rotuloDaPosicao, type BlocoLongo, type ClimaBloco, type RoteiroLongo, type TipoCartaoLongo, type VisualCena } from "./roteiro-longo";
+import { contagemRegressiva, indiceDoAlvo, LIMITES_LONGO, rotuloDaPosicao, type BlocoLongo, type ClimaBloco, type RoteiroLongo, type TipoCartaoLongo, type VisualCena } from "./roteiro-longo";
 
 const CLIMAS: ClimaBloco[] = ["energia", "tensao", "aventura"];
 const VISUAIS: VisualCena[] = ["trailer", "imagem", "dividido"];
 export const CARTOES_LONGO: TipoCartaoLongo[] = ["preco", "lancamento", "nota", "requisitos", "gratis", "plataformas", "status", "citacao"];
 
-/** Posição e rótulo de cada bloco pela ordem de exibição: Resumo = contagem regressiva (o último é o nº 1); Lista = 1..N. */
+/** Posição e rótulo de cada bloco pela ordem de exibição: contagem regressiva (Resumo e Lista 7..1: o último é o nº 1) ou 1..N. */
 export function numerarBlocos(r: RoteiroLongo): RoteiroLongo {
   const n = r.blocos.length;
-  return { ...r, blocos: r.blocos.map((b, i) => ({ ...b, posicao: r.tipo === "resumo" ? n - i : i + 1, rotulo: rotuloDaPosicao(r.tipo === "resumo" ? n - i : i + 1) })) };
+  const reg = contagemRegressiva(r);
+  return { ...r, blocos: r.blocos.map((b, i) => ({ ...b, posicao: reg ? n - i : i + 1, rotulo: rotuloDaPosicao(reg ? n - i : i + 1) })) };
 }
 
 /** Move o bloco `i` uma casa para cima (-1) ou para baixo (+1) e renumera. As prévias continuam no mesmo lugar. */
@@ -22,10 +23,9 @@ export function moverBloco(r: RoteiroLongo, i: number, dir: -1 | 1): RoteiroLong
   return numerarBlocos({ ...r, blocos });
 }
 
-/** Índice do bloco nº 1 (a arte das miniaturas sai dele): no Resumo é o último; na Lista, o primeiro. */
-export function indiceNumeroUm(r: Pick<RoteiroLongo, "blocos">): number {
-  const k = r.blocos.findIndex((b) => b.posicao === 1);
-  return k >= 0 ? k : r.blocos.length - 1;
+/** Índice do bloco que o vídeo promete (a arte das miniaturas sai dele): o nº 1, ou o item mais forte da Lista sem ranking. */
+export function indiceNumeroUm(r: Pick<RoteiroLongo, "blocos"> & Partial<Pick<RoteiroLongo, "tipo" | "lista">>): number {
+  return indiceDoAlvo({ tipo: r.tipo ?? "resumo", lista: r.lista, blocos: r.blocos });
 }
 
 /** Candidatas à arte das miniaturas, na ordem do painel: a arte grande (library_hero) e as primeiras imagens, sem repetir (até 4). */
@@ -99,8 +99,12 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
   const miniA = tem("mini_a") ? palavras(get("mini_a")).slice(0, 3) : r.miniatura.a;
   const dA = tem("mini_destaque") && get("mini_destaque") !== "" ? Number(get("mini_destaque")) : Number.NaN;
   const arte = tem("mini_arte") && get("mini_arte") !== "" ? Number(get("mini_arte")) : Number.NaN;
+  // Lista sem ranking: o item mais forte (número da matéria), que a prévia promete.
+  const forte = tem("lista_forte") && get("lista_forte") !== "" ? Number(get("lista_forte")) : Number.NaN;
+  const lista = r.lista && !r.lista.ranking && Number.isInteger(forte) && r.blocos.some((b) => b.materia === forte) ? { ...r.lista, maisForte: forte } : r.lista;
   return {
     ...r,
+    ...(lista ? { lista } : {}),
     gancho: { fala: tem("gancho") ? limpa(get("gancho"), 300) : r.gancho.fala },
     blocos,
     previas,

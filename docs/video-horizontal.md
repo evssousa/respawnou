@@ -737,7 +737,22 @@ vez, depois 0). Ordem de saída pelo calendário (VH12). Escolha dos blocos: #1,
 **Pronto quando:** um Resumo pronto gera 3 cortes verticais com `chars = 0` (ou só o fechamento na 1ª vez) e eles
 aparecem no `/admin/videos` e na fila do TikTok.
 
-### VH11 (M) Artigo-lista horizontal
+### VH11 (M) Artigo-lista horizontal ✅ código (2026-12-01; falta uma lista real na VPS)
+
+Feito: `RoteiroLongo.lista` (`FormatoLista`: título do artigo, `ranking`, `ordem`, `maisForte`) e `BlocoLongo.materia` (o
+item do artigo; não muda ao reordenar). Formato lido do artigo (`selecao.ts`): `formatoDaLista` (todos os intertítulos
+numerados e em sequência = ranking; caindo = contagem regressiva), `itensParaOVideo` (na regressiva de 10 a 1 entram os
+ÚLTIMOS 7, o nº 1 nunca sai). Regras em `roteiro-longo.ts`: `contagemRegressiva`, `mostraRanking` (capítulo com "#N",
+cartão, chip do corte), `indiceDoAlvo` (o nº 1 ou o item mais forte: trailer do gancho/prévias, arte da miniatura, 1º corte),
+`previaValida` (só antes do alvo), `textoDaPrevia` ("O #1 da semana" / "O #1 da lista" / "AINDA VEM: <item>"),
+`limitesDoBloco` (Lista 60–90 palavras, aceita 50–100: ~4 min com 5–7 itens). Prompt do Gemini por formato (ranking 1..N
+não tem prévia; lista comum devolve `mais_forte`). Vinheta "LISTA" + título do artigo; miniaturas: chip "TOP N" (ranking)
+ou "LISTA" e, na B, o número de itens no lugar do "#1". Painel: formato no cabeçalho, "Item mais forte" (lista comum),
+contador de palavras pela faixa da Lista e "★ sugestão" = `listaMaisLida()` (artigo-lista mais lido das 2 semanas, que o
+VH12 usa no automático). Teste: `scripts/video/testes/lista.teste.ts`. Exemplo local: `fixtures/lista-exemplo.json`
+(`teste-horizontal.ts --exemplo scripts/video/fixtures/lista-exemplo.json`).
+
+Plano original:
 
 Mesmo gerador com `tipo: "lista"`: contagem crescente ou decrescente conforme o artigo, vinheta "LISTA" + título do
 artigo, ~4 min (5–7 itens de 30–35 s), sem prévia do #1 se a lista não for ranking (prévia vira "AINDA VEM: <item mais

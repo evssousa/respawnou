@@ -14,7 +14,8 @@ import { resumoMes } from "~/video/fila.server";
 import { aplicarFormulario, caracteresDoLongo, CARTOES_LONGO, moverBloco } from "~/video/longo/editor-longo";
 import { aprovarLongo, cancelarLongo, creditosLongosMes, criarCortesDoLongo, criarLista, criarLongo, descartarLongo, gerarRoteiroDoLongo, listarLongos, obterLongo, opcoesArteDoLongo, refazerMiniaturas, salvarLongo, type Longo } from "~/video/longo/fila-longo.server";
 import { cortesDoLongo, type CorteResumo } from "~/video/longo/cortes.server";
-import { contarPalavras, LIMITES_LONGO, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
+import { contarPalavras, indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
+import { listaMaisLida } from "~/video/longo/site.server";
 
 export const meta = () => adminMeta("Vídeos longos");
 
@@ -38,7 +39,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const artigos = await query<{ id: number; title: string }>(
     "SELECT id, title FROM posts WHERE section = 'artigos' AND status = 'published' AND published_at > UTC_TIMESTAMP() - INTERVAL 120 DAY ORDER BY published_at DESC LIMIT 25",
   ).catch(() => []);
-  return { ...base, modo: "lista" as const, longos, artigos };
+  // Sugestão: o artigo-lista mais lido das 2 últimas semanas (vem primeiro e já marcado).
+  const sugestao = await listaMaisLida().catch(() => null);
+  return { ...base, modo: "lista" as const, longos, artigos: sugestao ? [{ id: sugestao.postId, title: sugestao.titulo }, ...artigos.filter((a) => a.id !== sugestao.postId)] : artigos, sugestao };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -133,12 +136,12 @@ export default function VideosLongos({ loaderData: d }: Route.ComponentProps) {
       <PageTitle aside={<Link to="/admin/videos" className="font-mono text-xs text-muted hover:text-acc">← Vídeos verticais</Link>}>Vídeos longos (YouTube)</PageTitle>
       {d.msg && MSG[d.msg] && <Notice>{MSG[d.msg]}</Notice>}
       {d.erro && <Notice tone="warn">{d.erro}</Notice>}
-      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} busy={busy} /> : <Editor l={d.l} artes={d.artes} cortes={d.cortes} avisos={d.avisos} credito={d.credito} busy={busy} />}
+      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} sugestao={d.sugestao} busy={busy} /> : <Editor l={d.l} artes={d.artes} cortes={d.cortes} avisos={d.avisos} credito={d.credito} busy={busy} />}
     </>
   );
 }
 
-function Lista({ longos, artigos, busy }: { longos: Longo[]; artigos: { id: number; title: string }[]; busy: boolean }) {
+function Lista({ longos, artigos, sugestao, busy }: { longos: Longo[]; artigos: { id: number; title: string }[]; sugestao: { postId: number; titulo: string; views: number; itens: number } | null; busy: boolean }) {
   return (
     <div className="mt-4 flex flex-col gap-4">
       <Card title="Novo vídeo">
@@ -153,11 +156,13 @@ function Lista({ longos, artigos, busy }: { longos: Longo[]; artigos: { id: numb
           </Form>
           <Form method="post" className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="intent" value="nova_lista" />
-            <select name="post" aria-label="Artigo com lista" className="min-h-10 w-full max-w-md border border-line-soft bg-ink px-2 text-xs text-paper">
-              {artigos.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+            <select name="post" aria-label="Artigo com lista" defaultValue={sugestao?.postId} className="min-h-10 w-full max-w-md border border-line-soft bg-ink px-2 text-xs text-paper">
+              {artigos.map((a) => <option key={a.id} value={a.id}>{a.id === sugestao?.postId ? `★ ${a.title}` : a.title}</option>)}
             </select>
             <Button disabled={busy || !artigos.length}>+ Nova lista</Button>
-            <span className="text-xs text-muted">artigo com 3 a 7 intertítulos</span>
+            <span className="text-xs text-muted">
+              {sugestao ? `★ sugestão: o artigo-lista mais lido das 2 semanas (${sugestao.views.toLocaleString("pt-BR")} visitas, ${sugestao.itens} itens)` : "artigo com 3 a 7 intertítulos"}
+            </span>
           </Form>
         </div>
       </Card>
@@ -205,6 +210,12 @@ function Editor({ l, artes, cortes, avisos, credito, busy }: { l: Longo; artes: 
               Gasto estimado: {custo.toLocaleString("pt-BR")} créditos (sobram {Math.max(0, sobra).toLocaleString("pt-BR")} no mês; falas já geradas não gastam de novo)
             </p>
           )}
+          {r?.lista && (
+            <p className="mt-2 font-mono text-xs text-muted">
+              Artigo: <span className="text-paper">{r.lista.titulo}</span> ·{" "}
+              {r.lista.ranking ? (r.lista.ordem === "decrescente" ? "ranking em contagem regressiva (o #1 por último)" : "ranking 1, 2, 3… (o #1 abre)") : "lista sem ranking (a prévia promete o item mais forte)"}
+            </p>
+          )}
           {l.progress === "roteiro" && <p className="mt-3 animate-pulse font-mono text-xs font-bold text-acc">GERANDO O ROTEIRO… ATÉ 3 MIN</p>}
           {l.error && l.status === "falhou" && (
             <div className="mt-3">
@@ -237,10 +248,20 @@ function Editor({ l, artes, cortes, avisos, credito, busy }: { l: Longo; artes: 
               </Field>
             </Card>
             {r.blocos.map((b, i) => (
-              <BlocoCartao key={`${b.postId ?? b.titulo_curto}-${i}`} b={b} i={i} total={r.blocos.length} busy={busy} />
+              <BlocoCartao key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} total={r.blocos.length} tipo={r.tipo} busy={busy} />
             ))}
             <Card title="Prévias e fechamento">
               <div className="flex flex-col gap-3">
+                {r.lista && !r.lista.ranking && (
+                  <Field label="Item mais forte (a prévia mostra AINDA VEM e o nome dele)">
+                    <select name="lista_forte" defaultValue={r.blocos[indiceDoAlvo(r)]?.materia ?? ""} className={inputCls}>
+                      {r.blocos.map((b, k) => (
+                        <option key={k} value={b.materia ?? k}>{`${b.posicao}. ${b.titulo_curto}`}</option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {r.previas.length === 0 && <p className="text-xs text-muted">Sem prévias neste vídeo.</p>}
                 {r.previas.map((p, k) => (
                   <Field key={k} label={`Prévia depois do bloco ${p.depoisDoBloco + 1} (até 16 palavras)`}>
                     <input name={`previa_${k}`} defaultValue={p.fala} className={inputCls} />
@@ -374,12 +395,12 @@ function Contador({ texto, min, max }: { texto: string; min?: number; max: numbe
   return <span className={ok ? "text-acc" : "text-warn"}>{n} palavras{min != null ? ` (${min}–${max})` : ""}</span>;
 }
 
-function BlocoCartao({ b, i, total, busy }: { b: BlocoLongo; i: number; total: number; busy: boolean }) {
+function BlocoCartao({ b, i, total, tipo, busy }: { b: BlocoLongo; i: number; total: number; tipo: RoteiroLongo["tipo"]; busy: boolean }) {
   // Contador de palavras ao vivo (gancho + cenas do bloco).
   const [textos, setTextos] = useState<string[]>([b.gancho, ...b.cenas.map((c) => c.fala)]);
   const muda = (k: number) => (e: React.ChangeEvent<HTMLTextAreaElement>) => setTextos((t) => t.map((x, j) => (j === k ? e.target.value : x)));
   const palavras = textos.reduce((a, t) => a + contarPalavras(t), 0);
-  const [minP, maxP] = LIMITES_LONGO.palavrasBloco;
+  const [minP, maxP] = limitesDoBloco(tipo).alvo;
   const p = `b${i}_`;
   return (
     <Card>

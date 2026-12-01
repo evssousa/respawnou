@@ -4,23 +4,31 @@
 import { montarFala, type ItemPronuncia } from "../../../scripts/video/falar";
 import { cartoesDisponiveis, type FatosVideo, type TipoCartao } from "../cartoes";
 import type { Roteiro } from "../roteiro";
-import type { BlocoLongo, RoteiroLongo } from "./roteiro-longo";
+import { indiceDoAlvo, type BlocoLongo, type RoteiroLongo } from "./roteiro-longo";
 
 /** Série do corte em `video_jobs` (a chave única é `(post_id, serie)`; na Lista todos os cortes são da mesma matéria). */
 export const serieDoCorte = (longoId: number, bloco: number) => `corte-l${longoId}-${bloco}`;
 export const ehSerieDeCorte = (serie: string | null | undefined) => /^corte-l\d+-\d+$/.test(serie ?? "");
 
-/** Índices (na ordem de exibição) dos blocos que viram corte: os `n` primeiros do ranking (#1, #2, #3...). */
-export function blocosDoCorte(r: Pick<RoteiroLongo, "blocos">, n: number): number[] {
-  return r.blocos
+/**
+ * Índices (na ordem de exibição) dos blocos que viram corte: os `n` primeiros do ranking (#1, #2, #3...). Na Lista sem ranking,
+ * o item mais forte primeiro e depois os da ordem do vídeo.
+ */
+export function blocosDoCorte(r: Pick<RoteiroLongo, "blocos"> & Partial<Pick<RoteiroLongo, "tipo" | "lista">>, n: number): number[] {
+  const ordem = r.blocos
     .map((b, i) => ({ i, pos: b.posicao }))
     .sort((a, b) => a.pos - b.pos)
-    .slice(0, Math.max(0, n))
     .map((x) => x.i);
+  if (r.tipo === "lista" && !r.lista?.ranking) {
+    const alvo = indiceDoAlvo({ tipo: "lista", lista: r.lista, blocos: r.blocos });
+    return [alvo, ...ordem.filter((i) => i !== alvo)].slice(0, Math.max(0, n));
+  }
+  return ordem.slice(0, Math.max(0, n));
 }
 
-/** Chip da abertura e da moldura do corte: "#3 DA SEMANA" (Resumo) ou "#3 DA LISTA". O corte não fala o número. */
-export const chipDoCorte = (r: Pick<RoteiroLongo, "tipo">, b: Pick<BlocoLongo, "posicao">) => `#${b.posicao} ${r.tipo === "resumo" ? "DA SEMANA" : "DA LISTA"}`;
+/** Chip da abertura e da moldura do corte: "#3 DA SEMANA" (Resumo), "#3 DA LISTA" (ranking) ou "DA LISTA". O corte não fala o número. */
+export const chipDoCorte = (r: Pick<RoteiroLongo, "tipo"> & Partial<Pick<RoteiroLongo, "lista">>, b: Pick<BlocoLongo, "posicao">) =>
+  r.tipo === "resumo" ? `#${b.posicao} DA SEMANA` : r.lista && !r.lista.ranking ? "DA LISTA" : `#${b.posicao} DA LISTA`;
 
 /** Fatos do bloco que os cartões do vertical entendem (status e citação são só do horizontal). */
 export function fatosDoCorte(b: BlocoLongo): FatosVideo {
