@@ -809,7 +809,7 @@ calendário (qui/sáb da semana B). Painel mostra "Saiu sem revisão" com botão
 não saiu).
 **Pronto quando:** teste com matéria real gera o vertical dividido sem clicar em aprovar e respeita o limite semanal.
 
-### VH14 (G, opcional) Publicação no YouTube pela Data API
+### VH14 (G, opcional) Publicação no YouTube pela Data API ⏸ adiado pelo dono (2026-12-01)
 
 Esforço G (OAuth do Google, cliente de upload retomável, painel de conta, textos legais), custo R$ 0. Limites: cota
 padrão 10.000 unidades/dia; `videos.insert` custa ~1.600 (≈ 6 envios/dia, sobra), `thumbnails.set` 50. **Trava:** app
@@ -818,7 +818,7 @@ auditoria de conformidade da API (formulário + vídeo de demonstração, semana
 existe na API (continua manual no Studio). Recomendação: só depois de 4 Resumos subidos à mão (pergunta 8).
 **Pronto quando:** (se feito) upload privado de teste com título, descrição, capítulos e miniatura.
 
-### VH15 (M) Cópia para o animeprofile
+### VH15 (M) Cópia para o animeprofile ⏸ adiado pelo dono (2026-12-01)
 
 Ver "Como copiar para outro site". Pré-requisitos: conta ElevenLabs Starter própria, módulo de vídeo vertical já no
 animeprofile, `fonteVideo: "nenhuma"` (visuais só com imagens em Ken Burns + cartões, ou vídeo enviado à mão), editorias
