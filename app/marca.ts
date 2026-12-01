@@ -154,6 +154,9 @@ export const MARCA = {
 
   /** Textos e nomes do módulo de vídeo. */
   video: {
+    /** Vídeo horizontal longo (docs/video-horizontal.md). fonteVideo: "steam" baixa trailer, screenshots e arte da loja
+     *  (cache de 7 dias); "nenhuma" = só imagens (sites sem fonte oficial de vídeo, como o animeprofile). */
+    longo: { fonteVideo: "steam" as "steam" | "nenhuma" },
     /** Frase fixa do fechamento (falada) e texto do botão do cartão final. */
     fechamento: "Matéria completa no Respawnou. O link está no perfil.",
     /** Fechamento quando há pergunta: a pergunta vem antes (falada e no cartão). */

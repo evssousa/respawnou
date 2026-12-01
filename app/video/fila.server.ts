@@ -809,6 +809,8 @@ export async function limparArquivos(): Promise<number> {
   } catch {
     /* sem pasta de prévias */
   }
+  // Trailers, screenshots e arte da Steam com mais de 7 dias (VH3).
+  await import("./fontes/steam.server").then((m) => m.limparFontes()).catch(() => 0);
   let n = 0;
   for (const v of velhos) {
     for (const f of [v.video, v.cover, v.video ? caminhoSemMusica(v.video) : null]) {

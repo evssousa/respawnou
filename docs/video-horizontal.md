@@ -499,7 +499,15 @@ não nascem e somem do painel). Teste: `scripts/video/testes/escolha-auto.teste.
 matéria (decisão manual do dono).
 **Pronto quando:** `typecheck`; teste de `escolherDoDia` com matérias de guia/promoção não as escolhe.
 
-### VH3 (M) Fonte Steam (trailers, screenshots, arte) no servidor
+### VH3 (M) Fonte Steam (trailers, screenshots, arte) no servidor ✅ (2026-12-01)
+
+Feito: `app/video/fontes/steam.ts` (puro: `escolherFilme`, `origemDoFilme`, `cacheValido`, `creditoTrailer`,
+`comandoBaixarHls`) e `steam.server.ts` (`materiaisSteam`, `analisarTrailer`, `appidDoPost`, `limparFontes`);
+`MARCA.video.longo.fonteVideo = "steam"`. Extra: a análise do trailer (cortes de cena + tarjas) fica em
+`<trailer>.analise.json` e o `gerador-longo` reaproveita (mede ~40–65 s por trailer no PC; a 2ª vez é instantânea).
+Teste `scripts/video/testes/steam-fonte.teste.ts` (3 appids reais: 12–51 s cada na 1ª vez, cache na 2ª; appid 1 → null).
+Ainda não chamado por ninguém em produção: o VH4 liga no `criarJob` do vertical.
+
 
 `app/video/fontes/steam.server.ts`: `materiaisSteam(appid)` com o mesmo parser do VH0.6, guardando em
 `MEDIA_DIR/video/fontes/<appid>/` (cache 7 dias, limpeza no `limparArquivos`), no máximo 90 s e 120 MB por trailer,

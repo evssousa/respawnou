@@ -9,15 +9,15 @@ import sharp from "sharp";
 import { MARCA } from "~/marca";
 import { classificar, gerarAss, palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
 import { comandoEfeitos, somDoCartao, type EventoEfeito } from "../../../scripts/video/efeitos";
-import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTarjas, comandoTrilhaParte, definirThreads, comandoVozGlobal, H, lerTarjas, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
+import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTrilhaParte, definirThreads, comandoVozGlobal, H, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
 import { ESTILOS } from "../../../scripts/video/musica";
-import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../../scripts/video/videoclip";
 import { alinhamentoEscalado, vozWindows } from "../../../scripts/video/voz-windows";
 import { VIDEO } from "../config";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
 import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngPalavraGigante, pngCartaoNumero, pngFundoGrade, pngHud, pngPainelDividido, pngPreviaTexto, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
 import type { RoteiroLongo } from "./roteiro-longo";
 import { textoYoutube } from "./youtube-texto";
+import { analisarTrailer } from "../fontes/steam.server";
 
 export interface PacoteLongo {
   roteiro: RoteiroLongo;
@@ -109,11 +109,10 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
       pontos.push({ arquivo: "", pts: [], dur: 0 });
       continue;
     }
-    const info = await rodar(ff, comandoCortes(arquivo), dir).catch(() => "");
-    const dur = lerDuracao(info);
-    const tarjas = lerTarjas(await rodar(ff, comandoTarjas(arquivo, Math.max(0, dur * 0.4)), dir).catch(() => ""));
+    // Cortes e tarjas ficam guardados ao lado do trailer (VH3): a 2ª montagem com o mesmo trailer não refaz.
+    const { pts, dur, tarjas } = await analisarTrailer(arquivo, dir);
     if (tarjas) log(`tarjas pretas em ${basename(arquivo)}: recorte ${tarjas}`);
-    pontos.push({ arquivo, pts: candidatos(dur, lerCortes(info), 30), dur, tarjas });
+    pontos.push({ arquivo, pts, dur, tarjas });
   }
   /** Ponto de partida do corte `ordem` do trailer do bloco (espalhado pelo trailer, sem repetir em sequência). */
   const ssDe = (bloco: number, ordem: number, dur: number) => {
