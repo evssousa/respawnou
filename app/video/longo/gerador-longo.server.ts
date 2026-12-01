@@ -7,15 +7,15 @@ import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import sharp from "sharp";
 import { MARCA } from "~/marca";
-import { gerarAss, palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
+import { classificar, gerarAss, palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
 import { comandoEfeitos, somDoCartao, type EventoEfeito } from "../../../scripts/video/efeitos";
-import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTrilhaParte, comandoVozGlobal, H, planoLongo, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
+import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTarjas, comandoTrilhaParte, comandoVozGlobal, H, lerTarjas, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
 import { ESTILOS } from "../../../scripts/video/musica";
 import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../../scripts/video/videoclip";
 import { alinhamentoEscalado, vozWindows } from "../../../scripts/video/voz-windows";
 import { VIDEO } from "../config";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
-import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngCartaoNumero, pngFundoGrade, pngHud, pngPainelDividido, pngPreviaTexto, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
+import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngPalavraGigante, pngCartaoNumero, pngFundoGrade, pngHud, pngPainelDividido, pngPreviaTexto, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
 import type { RoteiroLongo } from "./roteiro-longo";
 import { textoYoutube } from "./youtube-texto";
 
@@ -95,10 +95,11 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   const trilho = await pngsTrilho(segmentosTrilho(caps, plano.total));
   await writeFile(join(dir, "trilho-fundo.png"), trilho.fundo);
   await writeFile(join(dir, "trilho-fendas.png"), trilho.fendas);
-  log(`plano: ${plano.partes.length} partes, ${plano.total.toFixed(1)} s`);
+  const tt = tempoDeTrailer(plano);
+  log(`plano: ${plano.partes.length} partes, ${plano.total.toFixed(1)} s; trailer ${tt.segundos.toFixed(0)} s (${(tt.fracao * 100).toFixed(0)}%)`);
 
   // 3) Trailers: cortes de cena e pontos de partida por bloco.
-  const pontos: { arquivo: string; pts: number[]; dur: number }[] = [];
+  const pontos: { arquivo: string; pts: number[]; dur: number; tarjas?: string | null }[] = [];
   for (const b of r.blocos) {
     const arquivo = mat(b.materiais?.trailer);
     if (!arquivo) {
@@ -107,7 +108,9 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
     }
     const info = await rodar(ff, comandoCortes(arquivo), dir).catch(() => "");
     const dur = lerDuracao(info);
-    pontos.push({ arquivo, pts: candidatos(dur, lerCortes(info), 30), dur });
+    const tarjas = lerTarjas(await rodar(ff, comandoTarjas(arquivo, Math.max(0, dur * 0.4)), dir).catch(() => ""));
+    if (tarjas) log(`tarjas pretas em ${basename(arquivo)}: recorte ${tarjas}`);
+    pontos.push({ arquivo, pts: candidatos(dur, lerCortes(info), 30), dur, tarjas });
   }
   /** Ponto de partida do corte `ordem` do trailer do bloco (espalhado pelo trailer, sem repetir em sequência). */
   const ssDe = (bloco: number, ordem: number, dur: number) => {
@@ -155,13 +158,13 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
       const saida = `p${k}-v${j}.mp4`;
       const bv = r.blocos[v.bloco];
       if (v.tipo === "trailer" && pontos[v.bloco]?.arquivo) {
-        await ff1(comandoCorteH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, saida, leve: p.leve }));
+        await ff1(comandoCorteH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, saida, leve: p.leve, tarjas: pontos[v.bloco].tarjas, soco: parte.tipo !== "previa" }));
         if (bv.materiais?.credito && parte.tipo === "bloco") creditos.push({ ini: v.ini, fim: v.ini + v.dur, texto: bv.materiais.credito });
       } else if (v.tipo === "dividido" && pontos[v.bloco]?.arquivo) {
         const c = parte.cartoes[v.cartao ?? 0];
         const cartao = c ? await pngCartaoH(c.tipo, bv.fatos ?? {}, H.dividido.escalaCartao) : null;
         await salvarPng(`painel-${k}-${j}.png`, await pngPainelDividido(cartao));
-        await ff1(comandoDivididoH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, painel: `painel-${k}-${j}.png`, saida, leve: p.leve }));
+        await ff1(comandoDivididoH({ arquivo: pontos[v.bloco].arquivo, ss: ssDe(v.bloco, v.ordem, v.dur), dur: v.dur, painel: `painel-${k}-${j}.png`, saida, leve: p.leve, tarjas: pontos[v.bloco].tarjas }));
       } else if (v.tipo === "imagem" || ((v.tipo === "trailer" || v.tipo === "dividido") && !pontos[v.bloco]?.arquivo)) {
         const imgs = bv.materiais?.imagens ?? [];
         const img = imgs.length ? await imagemKB(mat(imgs[v.ordem % imgs.length])) : "fundo-grade.png";
@@ -176,6 +179,15 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
       clips.push(saida);
     }
 
+    // Palavras da fala com tempo (legenda, palavras gigantes, socos de zoom). Sem o "Número X.", que já está na tela.
+    const palavras: Palavra[] = [];
+    for (const v of parte.vozes) {
+      if (/-rotulo$/.test(v.id)) continue;
+      for (const w of palavrasDoAlinhamento(alinhamentoEscalado(v.texto, v.dur))) palavras.push({ texto: w.texto, ini: w.ini + v.ini, fim: w.fim + v.ini });
+    }
+    const tremidas: number[] = [];
+    const socos: number[] = [];
+
     // Camadas por tipo de parte.
     const camadas: CamadaPng[] = [];
     if (parte.tipo === "gancho" || parte.tipo === "bloco" || parte.tipo === "fechamento") camadas.push({ arquivo: "vinheta-escura.png" });
@@ -189,17 +201,38 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
         const png = await pngCartaoH(c.tipo, b?.fatos ?? {}, H.cartao.escala);
         if (!png) continue;
         const nome = await salvarPng(`cartao-${k}-${ci}.png`, png.png);
-        camadas.push({ arquivo: nome, ini: c.ini, fim: c.ini + c.dur, fadeIn: 0.25, fadeOut: 0.2, x: H.cartao.x, y: `${H.cartao.y}+48*pow(1-min(max((t-${c.ini.toFixed(3)})/0.3,0),1),3)` });
+        // Mola: entra de baixo, passa um pouco do ponto e assenta (u de 0 a 1 em 0,45 s).
+        const u = `min(max((t-${c.ini.toFixed(3)})/0.45,0),1)`;
+        camadas.push({ arquivo: nome, ini: c.ini, fim: c.ini + c.dur, fadeIn: 0.15, fadeOut: 0.2, x: H.cartao.x, y: `${H.cartao.y}+80*cos(PI*1.5*${u})*(1-${u})` });
+        if (c.tipo === "nota" || c.tipo === "preco" || c.tipo === "status") tremidas.push(c.ini);
       }
+      // Palavras gigantes: no instante em que a fala diz a palavra (1ª palavra do destaque).
+      const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9%]/g, "");
+      for (const [di, dest] of (b?.destaques ?? []).slice(0, 2).entries()) {
+        const alvo = norm(dest.split(/\s+/)[0]);
+        const w = palavras.find((x) => x.ini >= 1.6 && norm(x.texto) === alvo);
+        if (!w) continue;
+        const nome = await salvarPng(`palavra-${k}-${di}.png`, await pngPalavraGigante(dest));
+        camadas.push({ arquivo: nome, ini: w.ini, fim: w.ini + 0.75, fadeIn: 0.06, fadeOut: 0.14, y: `-40*pow(1-min(max((t-${w.ini.toFixed(3)})/0.18,0),1),2)` });
+        tremidas.push(w.ini);
+        socos.push(w.ini);
+        eventos.push({ t: parte.ini + w.ini, tipo: "pop" });
+      }
+      tremidas.push(0.02);
     }
     if (parte.tipo === "previa") camadas.push({ arquivo: "hud-logo.png" }, { arquivo: "previa-texto.png" });
 
-    // Legenda da parte (sem o "Número X.", que já está na tela).
-    const palavras: Palavra[] = [];
-    for (const v of parte.vozes) {
-      if (/-rotulo$/.test(v.id)) continue;
-      for (const w of palavrasDoAlinhamento(alinhamentoEscalado(v.texto, v.dur))) palavras.push({ texto: w.texto, ini: w.ini + v.ini, fim: w.fim + v.ini });
+    // Soco de zoom quando a fala diz um número (até 3 por parte).
+    if (parte.tipo === "bloco" || parte.tipo === "gancho") {
+      const classes = classificar(palavras, b?.jogo ? [b.jogo] : []);
+      palavras.forEach((w, i) => {
+        if (classes[i]?.classe === "numero" && socos.length < 4 && !socos.some((t) => Math.abs(t - w.ini) < 1.5)) socos.push(w.ini);
+      });
     }
+    // Flash nas trocas de visual (menos na vinheta e na tela final).
+    const flashes = parte.tipo === "vinheta" || parte.tipo === "telaFinal" ? [] : parte.visuais.filter((v) => v.ini > 0).map((v) => v.ini);
+
+    // Legenda da parte.
     let ass: string | undefined;
     if (palavras.length) {
       ass = `parte${k}.ass`;
@@ -209,7 +242,7 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
     const comTrilho = parte.tipo === "vinheta" || parte.tipo === "bloco" || parte.tipo === "previa";
     const saidaParte = `parte${k}.mp4`;
     await ff1(
-      comandoParte({ clips, dur: parte.dur, camadas, previa: parte.tipo === "previa", faixaVinheta: parte.tipo === "vinheta", trilho: comTrilho ? { fundo: "trilho-fundo.png", fendas: "trilho-fendas.png", iniGlobal: parte.ini, total: plano.total } : undefined, ass, saida: saidaParte, leve: p.leve }),
+      comandoParte({ clips, dur: parte.dur, camadas, previa: parte.tipo === "previa", faixaVinheta: parte.tipo === "vinheta", trilho: comTrilho ? { fundo: "trilho-fundo.png", fendas: "trilho-fendas.png", iniGlobal: parte.ini, total: plano.total } : undefined, ass, camera: { tremidas, socos }, flashes, saida: saidaParte, leve: p.leve }),
       parte.dur,
     );
     for (const c of clips) await rm(join(dir, c), { force: true });

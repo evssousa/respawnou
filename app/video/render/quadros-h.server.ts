@@ -7,7 +7,7 @@ import { renderizarPng } from "~/social/render/render.server";
 import type { FatosVideo, TipoCartao } from "../cartoes";
 import type { FatosLongo, TipoCartaoLongo } from "../longo/roteiro-longo";
 import { gerarCartao } from "./cartao.server";
-import { ALTURA_CITACAO, ALTURA_STATUS, CartaoCitacao, CartaoNumero, CartaoStatus, FundoGrade, Hud, MiniaturaA, MiniaturaB, PainelDividido, PreviaTexto, TelaFinal, VinhetaTexto } from "./quadros-h";
+import { ALTURA_CITACAO, ALTURA_STATUS, CartaoCitacao, CartaoNumero, CartaoStatus, FundoGrade, Hud, MiniaturaA, MiniaturaB, PainelDividido, PalavraGigante, PreviaTexto, TelaFinal, VinhetaTexto } from "./quadros-h";
 
 const TAM = { largura: 1920, altura: 1080 };
 const grade = () => gradeDataUri(1920, 1080);
@@ -16,6 +16,7 @@ export const pngFundoGrade = async () => renderizarPng(createElement(FundoGrade,
 export const pngVinhetaTexto = (titulo: string, linha: string) => renderizarPng(createElement(VinhetaTexto, { titulo, linha }), TAM);
 export const pngCartaoNumero = (posicao: number, titulo: string, status?: "confirmado" | "rumor" | null) => renderizarPng(createElement(CartaoNumero, { posicao, titulo, status }), TAM);
 export const pngHud = (posicao: number, total: number, mostrarContador = true) => renderizarPng(createElement(Hud, { posicao, total, mostrarContador }), TAM);
+export const pngPalavraGigante = (texto: string) => renderizarPng(createElement(PalavraGigante, { texto }), TAM);
 export const pngPreviaTexto = (rotulo: string, titulo: string) => renderizarPng(createElement(PreviaTexto, { rotulo, titulo }), TAM);
 export const pngTelaFinal = async (pergunta: string, dominio: string) => renderizarPng(createElement(TelaFinal, { grade: await grade(), pergunta, dominio }), TAM);
 

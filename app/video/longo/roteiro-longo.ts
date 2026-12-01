@@ -34,6 +34,9 @@ export interface BlocoLongo {
   /** 2 a 4 cenas (= cenas do corte vertical). */
   cenas: CenaLonga[];
   fatos?: FatosLongo;
+  /** 1–2 palavras que "pulam" gigantes na tela quando a fala as diz (ex.: "ADIADO", "105 MIL", "GRÁTIS"). Cada uma precisa
+   *  aparecer na fala do bloco; a 1ª palavra do destaque é a que marca o instante. */
+  destaques?: string[];
   jogo?: string;
   appid?: number;
   url?: string;

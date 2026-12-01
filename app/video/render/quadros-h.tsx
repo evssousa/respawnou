@@ -82,6 +82,19 @@ export function PreviaTexto({ rotulo, titulo }: { rotulo: string; titulo: string
   );
 }
 
+/** Palavra gigante (1–2 por bloco): entra no meio da tela por ~0,7 s quando a fala diz a palavra. */
+export function PalavraGigante({ texto }: { texto: string }) {
+  const t = caixa(cortar(texto, 14));
+  const tam = t.length > 9 ? 200 : t.length > 6 ? 250 : 300;
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: W, height: H, paddingBottom: 80 }}>
+      <div style={{ display: "flex", transform: "rotate(-4deg)", padding: "0 36px", backgroundColor: COR.destaque }}>
+        <div style={{ display: "flex", fontFamily: ANTON, fontSize: tam, lineHeight: 1.08, color: COR.sobreDestaque }}>{t}</div>
+      </div>
+    </div>
+  );
+}
+
 /** Painel direito do dividido (transparente à esquerda), com o cartão centralizado. */
 export function PainelDividido({ cartao, largura, altura }: { cartao: string | null; largura: number; altura: number }) {
   return (

@@ -54,7 +54,11 @@
         ],
         "arte": "steam/4767480/arte.jpg",
         "credito": "Trailer: CI Games"
-      }
+      },
+      "destaques": [
+        "ADIADO",
+        "EPIC"
+      ]
     },
     {
       "posicao": 2,
@@ -98,7 +102,11 @@
         ],
         "arte": "steam/1174180/arte.jpg",
         "credito": "Trailer: Rockstar Games"
-      }
+      },
+      "destaques": [
+        "105 MIL",
+        "75%"
+      ]
     },
     {
       "posicao": 1,
@@ -142,7 +150,11 @@
         ],
         "arte": "steam/1030300/arte.jpg",
         "credito": "Trailer: Team Cherry"
-      }
+      },
+      "destaques": [
+        "DE GRAÇA",
+        "HYPE"
+      ]
     }
   ],
   "previas": [

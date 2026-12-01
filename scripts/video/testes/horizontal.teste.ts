@@ -4,7 +4,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import type { RoteiroLongo } from "../../../app/video/longo/roteiro-longo";
 import { validarRoteiroLongo } from "../../../app/video/longo/roteiro-longo";
-import { capitulos, comandoCorteH, FPS_H, LONGO, ordemPartes, planoLongo, segmentosTrilho, type DuracoesVoz } from "../horizontal";
+import { capitulos, comandoCorteH, tempoDeTrailer, FPS_H, LONGO, ordemPartes, planoLongo, segmentosTrilho, type DuracoesVoz } from "../horizontal";
 
 const r = JSON.parse(readFileSync("scripts/video/fixtures/resumo-exemplo.json", "utf8")) as RoteiroLongo;
 assert.deepEqual(validarRoteiroLongo(r), [], "roteiro de exemplo válido");
@@ -28,7 +28,7 @@ for (const respiro of [true, false]) {
     if (x.tipo === "bloco") {
       // (c) bloco começa com trailer; nunca 2 imagens seguidas; cartões depois do número
       assert.equal(x.visuais[0].tipo, "trailer");
-      x.visuais.forEach((v, i) => assert.ok(!(v.tipo === "imagem" && x.visuais[i - 1]?.tipo === "imagem"), "sem 2 imagens seguidas"));
+      x.visuais.forEach((v, i) => assert.ok(!(v.tipo === "imagem" && x.visuais[i - 1]?.tipo === "imagem" && x.visuais[i - 1].ordem === v.ordem), "sem a mesma imagem 2 vezes seguidas"));
       for (const c of x.cartoes) assert.ok(c.ini >= LONGO.numeroS - 1e-6, "cartão depois do número");
       assert.ok(x.cartoes.length <= 2);
       assert.ok(x.vozes.find((v) => v.id.endsWith("-gancho"))!.ini >= LONGO.numeroS - 1e-6, "fala começa depois do número");
@@ -54,4 +54,9 @@ const a = comandoCorteH({ arquivo: "t.mp4", ss: 3, dur: 4, saida: "a.mp4", leve:
 const b = comandoCorteH({ arquivo: "t.mp4", ss: 9, dur: 2, saida: "b.mp4", leve: false });
 const sem = (x: string[]) => x.filter((v, i) => !["-ss", "-frames:v"].includes(x[i - 1] ?? "") && !v.endsWith(".mp4") && v !== x[x.indexOf("-ss") + 1]);
 assert.deepEqual(sem(a), sem(b));
+// (g) teto de trailer: no vídeo inteiro, até 40%
+for (const resp of [true, false]) {
+  const tt = tempoDeTrailer(planoLongo(r, d, { respiro: resp }));
+  assert.ok(tt.fracao <= 0.4, `trailer em ${(tt.fracao * 100).toFixed(0)}% do vídeo`);
+}
 console.log("ok");

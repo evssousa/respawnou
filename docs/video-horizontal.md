@@ -447,7 +447,15 @@ de `fixtures/steam/` e `saida/` ficam fora do git).
 descontraído (gíria gamer leve, piada), e cuidado com o tempo de trailer na tela (YouTube). Respostas dadas: risco de
 Content ID e de "conteúdo reutilizado" no YPP é real; controle com teto de trailer, mais gráfico próprio, narração por
 cima o tempo todo e som original desligado em produção. Geração final será pelo painel (VH7/VH8, de madrugada).
-**Feito:** exemplo reescrito com gíria e uma piada por bloco (`resumo-exemplo.json`); trechos de trailer 3,5 s e imagem
+**Feito (2026-12-01), 2ª rodada:** teto de trailer (35% por bloco, `tempoDeTrailer`; no exemplo, 32% do vídeo, testado ≤ 40%);
+tarjas pretas cortadas sozinhas (`comandoTarjas`/`lerTarjas`, `cropdetect` em 12 s do meio do trailer); animações: soco de zoom
+no começo de cada trecho de trailer, flash branco de 2 quadros nas trocas, câmera da parte (tremida no número, nos cartões de
+nota/preço/status e nas palavras gigantes; soco quando a fala diz número ou palavra gigante), **palavra gigante**
+(`destaques` no bloco, 1–2, `PalavraGigante` inclinada com fundo verde, som "pop"), cartões com mola, Ken Burns mais forte.
+Gerado de novo: 2:51. **Problema: 2.208 s (37 min) no PC mesmo com `veryfast`** — a câmera por `zoompan` (d=1) em 1080p
+custa ~12× a duração do bloco. Próximo: fazer a câmera só nas janelas que têm efeito (cortar a parte em pedaços e aplicar o
+zoompan só nos trechos com tremida/soco, ou aplicar o soco já no corte do trailer, que é curto) e medir de novo; meta: < 10 min
+no PC. **Anterior:** exemplo reescrito com gíria e uma piada por bloco (`resumo-exemplo.json`); trechos de trailer 3,5 s e imagem
 4,5 s; o teste usa `veryfast` por padrão (`--qualidade` para o `medium`). **Falta, na ordem:** (1) animações: transição
 "chicote" (whip pan) + flash de 2 quadros entre visuais, punch-in de zoom 4–6% nas batidas e quando a fala diz número,
 tremida curta no impacto do número e dos cartões de nota/preço, **palavra gigante** 1–2× por bloco ("ADIADO", "105 MIL",

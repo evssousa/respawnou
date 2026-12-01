@@ -31,6 +31,9 @@ export const LONGO = {
   respiroS: 1.2,
   cartaoS: 4.5,
   divididoMaxS: 5.5,
+  /** Teto de trailer dentro do bloco (fração do tempo; o dividido conta 60%, a área que o trailer ocupa). Com o gancho e a
+   *  prévia, o vídeo inteiro fica em ~40% (docs/video-horizontal.md, VH1: Content ID e "conteúdo reutilizado"). */
+  fracaoTrailerBloco: 0.35,
   flashS: 0.5,
   pausaS: 0.15,
   folgaFimS: 0.6,
@@ -106,11 +109,15 @@ export function ordemPartes(r: RoteiroLongo): { tipo: TipoParte; bloco?: number;
 }
 
 /** Preenche [a, b) com visuais alternando trailer e imagem; o último absorve a sobra (nunca menor que o mínimo). */
-function preencher(a: number, b: number, bloco: number, estado: { proximo: "trailer" | "imagem"; trailers: number; imagens: number; nImagens: number }): VisualPlano[] {
+type EstadoBloco = { proximo: "trailer" | "imagem"; trailers: number; imagens: number; nImagens: number; segTrailer: number };
+
+function preencher(a: number, b: number, bloco: number, estado: EstadoBloco): VisualPlano[] {
   const out: VisualPlano[] = [];
   let t = a;
   while (b - t > 0.001) {
-    const tipo = estado.nImagens ? estado.proximo : "trailer";
+    let tipo = estado.nImagens ? estado.proximo : "trailer";
+    // Teto de trailer: passou da fração, o trecho vira imagem (o 1º trailer do bloco sempre entra).
+    if (tipo === "trailer" && estado.nImagens && t > 0 && estado.segTrailer + LONGO.trailerS > LONGO.fracaoTrailerBloco * (t + LONGO.trailerS)) tipo = "imagem";
     const alvo = tipo === "trailer" ? LONGO.trailerS : LONGO.imagemS;
     let dur = Math.min(alvo, b - t);
     const sobra = b - t - dur;
@@ -120,6 +127,7 @@ function preencher(a: number, b: number, bloco: number, estado: { proximo: "trai
       else dur = (b - t) / 2;
     }
     out.push({ tipo, ini: t, dur, bloco, ordem: tipo === "trailer" ? estado.trailers++ : estado.imagens++ % Math.max(1, estado.nImagens) });
+    if (tipo === "trailer") estado.segTrailer += dur;
     estado.proximo = tipo === "trailer" ? "imagem" : "trailer";
     t += dur;
   }
@@ -184,12 +192,13 @@ export function planoLongo(r: RoteiroLongo, d: DuracoesVoz, o: { respiro?: boole
         cartoes.push({ tipo: c.cartao, ini: a, dur: Math.min(LONGO.cartaoS, dur - a - 0.2), modo: "canto" });
       });
       const nImagens = b.materiais?.imagens.length ?? 0;
-      const estado = { proximo: "trailer" as "trailer" | "imagem", trailers: 0, imagens: 0, nImagens };
+      const estado: EstadoBloco = { proximo: "trailer", trailers: 0, imagens: 0, nImagens, segTrailer: 0 };
       const visuais: VisualPlano[] = [];
       let cursor = 0;
       for (const j of janelas.sort((x, y) => x.a - y.a)) {
         visuais.push(...preencher(cursor, j.a, i, estado));
         visuais.push({ tipo: "dividido", ini: j.a, dur: j.b - j.a, bloco: i, ordem: estado.trailers++, cartao: j.cartao });
+        estado.segTrailer += 0.6 * (j.b - j.a);
         estado.proximo = "imagem";
         cursor = j.b;
       }
@@ -218,6 +227,13 @@ export function planoLongo(r: RoteiroLongo, d: DuracoesVoz, o: { respiro?: boole
     ini += parte.dur;
   }
   return { partes, total: Math.round(ini * 1000) / 1000 };
+}
+
+/** Segundos de trailer na tela (o dividido conta 60%) e a fração do vídeo. */
+export function tempoDeTrailer(p: PlanoLongo): { segundos: number; fracao: number } {
+  let seg = 0;
+  for (const x of p.partes) for (const v of x.visuais) seg += v.tipo === "trailer" ? v.dur : v.tipo === "dividido" ? 0.6 * v.dur : 0;
+  return { segundos: seg, fracao: p.total ? seg / p.total : 0 };
 }
 
 /** Capítulos do YouTube: 1º em 0:00, cada um com 10 s ou mais (os curtos se juntam ao anterior), no mínimo 3. */
@@ -263,21 +279,42 @@ const codificacao = (leve: boolean, crf = 20) => [
   "-c:v", "libx264", "-preset", leve ? "veryfast" : "medium", ...(leve ? ["-threads", "1"] : []), "-crf", String(crf), "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS_H), "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
 ];
 
+/** Analisa 12 s do meio do trailer para achar tarjas pretas embutidas (letterbox). A resposta sai no stderr. */
+export const comandoTarjas = (arquivo: string, ss: number): string[] => ["-hide_banner", "-nostats", "-ss", s3(ss), "-t", "12", "-i", arquivo, "-an", "-vf", "fps=4,cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"];
+
+/**
+ * Lê o recorte sugerido ("w:h:x:y") e a resolução do trailer no stderr. Só devolve recorte se as tarjas forem de verdade
+ * (tiram 4% ou mais da altura ou da largura); senão null.
+ */
+export function lerTarjas(stderr: string): string | null {
+  const res = /Stream #.*Video:.* (\d{3,5})x(\d{3,5})/.exec(stderr);
+  const crops = [...stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)];
+  if (!res || !crops.length) return null;
+  const [W, Hh] = [Number(res[1]), Number(res[2])];
+  const c = crops[crops.length - 1];
+  const [w, h, x, y] = [Number(c[1]), Number(c[2]), Number(c[3]), Number(c[4])];
+  if (w < W * 0.5 || h < Hh * 0.5) return null; // tela quase toda escura: não confia
+  return h <= Hh * 0.96 || w <= W * 0.96 ? `${w}:${h}:${x}:${y}` : null;
+}
+
 /** Corte de trailer em 1920×1080 (cobrindo), sem áudio. `previa` = dessaturado (o tom verde entra na passada da parte). */
-export function comandoCorteH(o: { arquivo: string; ss: number; dur: number; saida: string; leve: boolean; largura?: number }): string[] {
+export function comandoCorteH(o: { arquivo: string; ss: number; dur: number; saida: string; leve: boolean; largura?: number; tarjas?: string | null; soco?: boolean }): string[] {
   const w = o.largura ?? H.largura;
   return [
     "-y", "-hide_banner", "-loglevel", "error", "-ss", s3(o.ss), "-i", o.arquivo, "-an",
-    "-vf", `fps=${FPS_H},scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},setsar=1,format=yuv420p`,
+    "-vf", `fps=${FPS_H},${o.tarjas ? `crop=${o.tarjas},` : ""}scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},${o.soco === false ? "" : `${socoDeZoom(w, H.altura)},`}setsar=1,format=yuv420p`,
     "-frames:v", String(quadros(o.dur)), ...codificacao(o.leve, 18), o.saida,
   ];
 }
 
-/** Screenshot com movimento lento (Ken Burns): 0 = zoom 1,00→1,08 centrado; 1 = deslize da esquerda para a direita; 2 = o contrário. */
+/** Zoom que "soca" para dentro no começo do trecho e assenta em 0,3 s (sem mudar o tamanho de saída). */
+export const socoDeZoom = (w: number, h: number) => `zoompan=z='1+0.10*pow(max(0,1-in/9),2)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${w}x${h}:fps=${FPS_H}`;
+
+/** Screenshot com movimento (Ken Burns): 0 = zoom 1,00→1,08 centrado; 1 = deslize da esquerda para a direita; 2 = o contrário. */
 export function comandoImagemH(o: { arquivo: string; dur: number; movimento: number; saida: string; leve: boolean }): string[] {
   const q = quadros(o.dur);
   const mov = o.movimento % 3;
-  const z = mov === 0 ? `1+0.08*on/${q}` : "1.08";
+  const z = mov === 0 ? `1+0.14*on/${q}` : "1.12";
   const x = mov === 0 ? "iw/2-(iw/zoom/2)" : mov === 1 ? `(iw-iw/zoom)*on/${q}` : `(iw-iw/zoom)*(1-on/${q})`;
   return [
     "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", String(FPS_H), "-i", o.arquivo,
@@ -287,12 +324,12 @@ export function comandoImagemH(o: { arquivo: string; dur: number; movimento: num
 }
 
 /** Dividido: trailer em 1200×1080 à esquerda + PNG do painel (com o cartão) à direita, que entra com fade. */
-export function comandoDivididoH(o: { arquivo: string; ss: number; dur: number; painel: string; saida: string; leve: boolean }): string[] {
+export function comandoDivididoH(o: { arquivo: string; ss: number; dur: number; painel: string; saida: string; leve: boolean; tarjas?: string | null }): string[] {
   const w = H.dividido.trailerLargura;
   return [
     "-y", "-hide_banner", "-loglevel", "error", "-ss", s3(o.ss), "-i", o.arquivo, "-loop", "1", "-framerate", String(FPS_H), "-i", o.painel,
     "-filter_complex",
-    `[0:v]fps=${FPS_H},scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},setsar=1,pad=${H.largura}:${H.altura}:0:0:color=0x060807[t];` +
+    `[0:v]fps=${FPS_H},${o.tarjas ? `crop=${o.tarjas},` : ""}scale=${w}:${H.altura}:force_original_aspect_ratio=increase,crop=${w}:${H.altura},setsar=1,pad=${H.largura}:${H.altura}:0:0:color=0x060807[t];` +
       `[1:v]format=rgba,fade=t=in:st=0:d=0.3:alpha=1[p];[t][p]overlay=x='240*pow(1-min(t/0.35,1),3)':y=0:shortest=1,format=yuv420p[v]`,
     "-map", "[v]", "-an", "-frames:v", String(quadros(o.dur)), ...codificacao(o.leve, 18), o.saida,
   ];
@@ -330,6 +367,10 @@ export function comandoParte(o: {
   faixaVinheta?: boolean;
   trilho?: { fundo: string; fendas: string; iniGlobal: number; total: number };
   ass?: string;
+  /** Instantes (relativos à parte) de tremida (0,3 s) e de soco de zoom (0,35 s). */
+  camera?: { tremidas: number[]; socos: number[] };
+  /** Instantes das trocas de visual: flash branco de 2 quadros. */
+  flashes?: number[];
   saida: string;
   leve: boolean;
 }): string[] {
@@ -345,6 +386,22 @@ export function comandoParte(o: {
   const f: string[] = [];
   f.push(`${o.clips.map((_, i) => `[${i}:v]`).join("")}concat=n=${nClips}:v=1:a=0,setsar=1[base]`);
   let atual = "base";
+  const tr = (o.camera?.tremidas ?? []).filter((t) => t >= 0 && t < o.dur);
+  const sc = (o.camera?.socos ?? []).filter((t) => t >= 0 && t < o.dur);
+  if (tr.length || sc.length) {
+    // Câmera: aumenta 3% (margem para tremer) + socos que decaem em 0,35 s; a tremida é um seno curto dentro da janela.
+    // zoompan com d=1 (um quadro de saída por quadro de entrada): tamanho fixo; o tempo é in/FPS.
+    const T = `(in/${FPS_H})`;
+    const z = sc.length ? `1.03+${sc.map((t) => `0.06*max(0,1-(${T}-${s3(t)})/0.35)*gte(${T},${s3(t)})`).join("+")}` : "1.03";
+    const jan = tr.length ? tr.map((t) => `between(${T},${s3(t)},${s3(t + 0.3)})`).join("+") : "0";
+    f.push(`[${atual}]zoompan=z='${z}':x='iw/2-(iw/zoom/2)+(${jan})*14*sin(${T}*95)':y='ih/2-(ih/zoom/2)+(${jan})*9*cos(${T}*83)':d=1:s=${H.largura}x${H.altura}:fps=${FPS_H}[cam]`);
+    atual = "cam";
+  }
+  const fl = (o.flashes ?? []).filter((t) => t > 0.05 && t < o.dur - 0.05);
+  if (fl.length) {
+    f.push(`color=c=white@0.55:s=${H.largura}x${H.altura}:r=${FPS_H}:d=${s3(o.dur + 0.5)},format=rgba[flash]`, `[${atual}][flash]overlay=0:0:enable='${fl.map((t) => `between(t,${s3(t)},${s3(t + 0.066)})`).join("+")}'[fl]`);
+    atual = "fl";
+  }
   if (o.previa) {
     f.push(`[${atual}]eq=saturation=0.25[dess]`, `color=c=0xc8ff2e@0.18:s=${H.largura}x${H.altura}:r=${FPS_H}:d=${s3(o.dur + 0.5)},format=rgba[tom]`, `[dess][tom]overlay=0:0[prev]`);
     atual = "prev";
