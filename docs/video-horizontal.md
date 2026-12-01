@@ -786,7 +786,21 @@ sábado 22h; ao aprovar, gera de madrugada; sem aprovação até domingo 9h, ver
 (Reels e TikTok) com data prevista do calendário; o YouTube Shorts segue manual até o VH14.
 **Pronto quando:** simulação com relógio falso (`agora` injetável, teste puro) monta a semana A e a B iguais à tabela.
 
-### VH13 (M) Notícia quente sem aprovação
+### VH13 (M) Notícia quente sem aprovação ✅ código (2026-12-01; falta o teste com matéria real)
+
+Feito: `MARCA.video.quente` (DO SITE: `ligado`, `visitas` 150, `horas` 3, `maxSemana` 2, `dias` [qui, sáb], `soSemanaB`,
+janela 8h–22h) e a série `quente` (chip "NOTÍCIA QUENTE", trilha tensão). `app/video/longo/quente.ts` (puro):
+`podeSairQuente` e `validarQuente` (todo número fora de 0–12 precisa estar no texto/dados da matéria; matéria rumor precisa
+dizer que é rumor e não pode dizer "confirmou/é oficial" sem um "não" antes). `quente.server.ts`: `rodarNoticiaQuente` no
+`rodarVideoDoDia` (notícias com 150+ visitas publicadas há até 3 h, sem vídeo, com appid; 1 por vez; limite da semana
+domingo–sábado), `marcarNoticiaQuente` (botão "Notícia quente (sai sem revisão)" na edição da matéria: vale fora dos dias,
+conta no limite), `aprovarQuente` (depois do 1º roteiro e do trailer: sem trailer ou reprovado na conferência fica `falhou`
+com o motivo; senão aprova sozinho e, pronto, entra no TikTok na hora) e `tirarQuenteDoAr` (exclui, tira da fila do TikTok
+o que não saiu e avisa se já saiu no TikTok/Instagram, que só o app apaga). Painel dos verticais: faixa "SAIU SEM REVISÃO"
+com "Tirar do ar". Corrigido junto: os cortes (VH10) e as quentes não contam mais no "vídeos por dia" da escolha automática.
+Teste: `scripts/video/testes/quente.teste.ts`.
+
+Plano original:
 
 Critério: notícia com ≥ X visitas nas primeiras 3 h (padrão 150, configurável) **ou** escolhida pelo dono com o botão
 "Notícia quente"; precisa ter trailer (appid). Roteiro pelo Gemini, sem revisão: validação mais rígida (sem número que

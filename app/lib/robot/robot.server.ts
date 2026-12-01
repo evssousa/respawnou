@@ -226,6 +226,10 @@ export async function rodarVideoDoDia() {
     const r = await escolherDoDia();
     if (/^job/.test(r)) console.log(`[video] ${r}`);
     await limparVideos();
+    // Notícia quente (VH13): no máximo 1 por vez, dentro das regras (dias, limite da semana, trailer).
+    await import("../../video/longo/quente.server.ts")
+      .then((m) => m.rodarNoticiaQuente())
+      .catch((e) => console.error(`[video] notícia quente falhou: ${String((e as Error)?.message ?? e).slice(0, 120)}`));
     void processarFilaNoServidor();
     // Vídeo longo (docs/video-horizontal.md, VH7): limpeza e a fila (só monta quando o vertical não está montando).
     void import("../../video/longo/fila-longo.server.ts")

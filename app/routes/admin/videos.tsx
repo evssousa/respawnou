@@ -163,6 +163,11 @@ export async function action({ request }: Route.ActionArgs) {
       const r = await pedirRoteiro(id);
       return back(r === "ok" ? "ok=roteiro" : `erro=${encodeURIComponent(r)}`);
     }
+    if (intent === "tirar_quente") {
+      const { tirarQuenteDoAr } = await import("~/video/longo/quente.server");
+      const r = await tirarQuenteDoAr(id);
+      return back(r === "ok" ? "ok=tirado" : `erro=${encodeURIComponent(r)}`);
+    }
     if (intent === "descartar") return (await descartar(id)) ? back("ok=descartado") : back(`erro=${encodeURIComponent("Não dá para excluir um vídeo que está sendo gerado agora.")}`);
     if (intent === "salvar_pronuncia") {
       const de = f.getAll("p_de").map(String);
@@ -280,6 +285,8 @@ const MSG: Record<string, string> = {
   roteiro: "Pedi o roteiro ao Gemini. Ele aparece aqui sozinho em até 2 minutos (a tela atualiza sozinha).",
   salvo: "Roteiro salvo.",
   descartado: "Vídeo excluído (arquivos apagados).",
+  quente: "Notícia quente criada: o roteiro sai em instantes, é conferido e aprovado sozinho (sem a sua revisão).",
+  tirado: "Notícia quente tirada do ar: excluída e fora da fila do TikTok.",
   ouvindo: "Gerando a voz da narração… em alguns segundos o player aparece aqui (a tela atualiza sozinha).",
   cancelado: "Geração cancelada. O vídeo voltou para rascunho, com o roteiro e as escolhas salvos.",
   analisando: "Analisando o vídeo: os quadros dos trechos aparecem em instantes (a tela atualiza sozinha).",
@@ -773,6 +780,15 @@ function CartaoJob({ j, cfg, busy, dicionario, previa, tiktok }: { j: Job; cfg: 
   const dividido = formato === "dividido" && videos.length > 0;
   return (
     <Card title={`${j.serie ? `${MARCA.video.series[j.serie]?.rotulo ?? (j.serie.startsWith("corte-") ? "CORTE DO LONGO" : "")} · ` : ""}${(j.section ?? "").toUpperCase()} · ${j.title ?? ""}`}>
+      {j.serie === "quente" && j.status !== "descartado" && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 border border-warn/40 bg-warn/10 px-3 py-2">
+          <span className="font-mono text-[11px] font-bold text-warn">{j.status === "falhou" ? "NOTÍCIA QUENTE: NÃO SAIU SOZINHA (VEJA O MOTIVO)" : "SAIU SEM REVISÃO (NOTÍCIA QUENTE)"}</span>
+          <Form method="post" className="ml-auto" onSubmit={(e) => { if (!confirm("Tirar do ar: excluir este vídeo e tirar da fila do TikTok o que ainda não saiu?")) e.preventDefault(); }}>
+            <input type="hidden" name="id" value={j.id} />
+            <Button name="intent" value="tirar_quente" disabled={busy}>Tirar do ar</Button>
+          </Form>
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-[270px_1fr]">
         <div className="w-[270px] max-w-full">
           {j.status === "pronto" && j.video ? (

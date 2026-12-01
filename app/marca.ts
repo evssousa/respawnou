@@ -179,6 +179,12 @@ export const MARCA = {
       /** Fechamento falado e na tela do corte vertical (gerado 1 vez; depois vem do cache). */
       fechamentoCorte: "Essa saiu no resumo da semana. Vídeo completo no canal.",
     },
+    /**
+     * Notícia quente (VH13): vertical que sai SEM revisão quando a notícia passa de `visitas` nas primeiras `horas` horas (ou
+     * pelo botão na matéria). Precisa de trailer da Steam; no máximo `maxSemana` por semana; a automática só nos `dias`
+     * (qui e sáb) da semana B (a sem Lista), entre `inicioHora` e `fimHora`.
+     */
+    quente: { ligado: true, visitas: 150, horas: 3, maxSemana: 2, dias: [4, 6], soSemanaB: true, inicioHora: 8, fimHora: 22 },
     /** Frase fixa do fechamento (falada) e texto do botão do cartão final. */
     fechamento: "Matéria completa no Respawnou. O link está no perfil.",
     /** Fechamento quando há pergunta: a pergunta vem antes (falada e no cartão). */
@@ -195,6 +201,8 @@ export const MARCA = {
       "lancamentos-semana": { rotulo: "LANÇAMENTOS DA SEMANA", nome: "Lançamentos da semana", trilha: "aventura", ativa: false },
       "review-60": { rotulo: "REVIEW EM 60 S", nome: "Review em 60 s", trilha: "tensao" },
       top5: { rotulo: "TOP 5", nome: "Top 5", trilha: "energia", perguntaPadrao: "Qual seria o seu número 1?" },
+      // Notícia quente (VH13): sai sem revisão; o chip avisa que é quente.
+      quente: { rotulo: "NOTÍCIA QUENTE", nome: "Notícia quente", trilha: "tensao" },
     } as Record<string, { rotulo: string; nome: string; trilha: string; perguntaPadrao?: string; ativa?: boolean }>,
     /** Como a voz deve falar siglas e nomes (vale para todo vídeo; o dono acrescenta/troca no painel). Não muda a legenda. */
     pronunciaBase: [

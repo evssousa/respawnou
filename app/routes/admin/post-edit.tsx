@@ -76,6 +76,12 @@ export async function action({ request, params }: Route.ActionArgs) {
       return redirect(`/admin/videos?erro=${encodeURIComponent(`Não consegui criar o vídeo: ${String((e as Error)?.message ?? e).slice(0, 300)}`)}`);
     }
   }
+  if (intent === "quente") {
+    // Notícia quente (VH13): vertical com trailer que sai SEM revisão (validação rígida e aprovação automática).
+    const { marcarNoticiaQuente } = await import("~/video/longo/quente.server");
+    const r = await marcarNoticiaQuente(id);
+    return redirect("erro" in r ? `/admin/videos?erro=${encodeURIComponent(r.erro)}` : "/admin/videos?ok=quente");
+  }
   if (intent === "refazer") {
     publish({ redoPostId: id }).catch((err) => console.error("[admin] refazer:", err));
     return back("refazendo");
@@ -263,6 +269,16 @@ export default function AdminPostEdit({ loaderData, actionData }: Route.Componen
                   </select>
                   <Button name="intent" value="video" disabled={busy}>
                     Fazer vídeo desta matéria
+                  </Button>
+                  <Button
+                    name="intent"
+                    value="quente"
+                    disabled={busy}
+                    onClick={(e) => {
+                      if (!confirm("Notícia quente: o vídeo vertical com o trailer da Steam sai SEM a sua revisão (o sistema confere números e rumor e aprova sozinho). Continuar?")) e.preventDefault();
+                    }}
+                  >
+                    Notícia quente (sai sem revisão)
                   </Button>
                 </>
               )}

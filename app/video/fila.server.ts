@@ -160,6 +160,8 @@ export async function gerarRoteiroDoJob(id: number): Promise<string> {
       const t = await trailerAutomatico(id);
       if (t.startsWith("ok")) console.log(`[video] job ${id}: trailer da Steam na tela dividida`);
     }
+    // Notícia quente (VH13): confere o roteiro com a validação rígida e aprova sozinha (ou recusa com o motivo).
+    if (!job.script && job.serie === "quente") await import("./longo/quente.server").then((m) => m.aprovarQuente(id));
     return "ok";
   } catch (err) {
     const bruto = String((err as Error)?.message ?? err);
@@ -819,7 +821,7 @@ export async function escolherDoDia(): Promise<string> {
   const { hora, dia } = horaBR(new Date());
   if (hora < cfg.hour) return "ainda não é a hora";
   const inicio = new Date(`${dia}T03:00:00Z`).toISOString().slice(0, 19).replace("T", " ");
-  const [hoje] = await query<{ n: number }>("SELECT COUNT(*) AS n FROM video_jobs WHERE origin = 'auto' AND created_at >= ?", [inicio]);
+  const [hoje] = await query<{ n: number }>("SELECT COUNT(*) AS n FROM video_jobs WHERE origin = 'auto' AND longo_id IS NULL AND serie <> 'quente' AND created_at >= ?", [inicio]);
   if (Number(hoje?.n ?? 0) >= cfg.perDay) return "já criado hoje";
   const candidatos = await query<{ id: number; v: number | null }>(
     `SELECT p.id, (SELECT SUM(vp.views) FROM visit_pages vp WHERE vp.day >= UTC_DATE() - INTERVAL 1 DAY AND vp.path = CONCAT('/', p.section, '/', p.slug)) AS v
