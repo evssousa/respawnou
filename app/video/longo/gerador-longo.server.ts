@@ -19,6 +19,7 @@ import { alinhamentoEscalado, vozWindows } from "../../../scripts/video/voz-wind
 import { VIDEO } from "../config";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
 import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngPalavraGigante, pngCartaoNumero, pngFundoGrade, pngHud, pngPainelDividido, pngPreviaTexto, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
+import { arteEscolhida, indiceNumeroUm, opcoesArte } from "./editor-longo";
 import type { RoteiroLongo } from "./roteiro-longo";
 import { textoYoutube } from "./youtube-texto";
 import { analisarTrailer } from "../fontes/steam.server";
@@ -342,14 +343,15 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   fase("áudio e junção final");
 
   // 8) Miniaturas e texto do YouTube.
-  const ultimo = r.blocos[r.blocos.length - 1];
-  const arteRel = ultimo.materiais?.arte ?? ultimo.materiais?.imagens[0];
-  const arte = arteRel && existsSync(mat(arteRel)) ? await readFile(mat(arteRel)) : await readFile(join(dir, "fundo-grade.png"));
-  const mini = await miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip: r.tipo === "resumo" ? `RESUMO #${r.edicao}` : `TOP ${r.blocos.length}` });
+  const mini = await miniaturasDoLongo(r, mat, join(dir, "fundo-grade.png"));
   await writeFile(join(dir, "miniatura-a.jpg"), mini.a);
   await writeFile(join(dir, "miniatura-b.jpg"), mini.b);
-  const yt = textoYoutube(r, caps, { avisoVoz: MARCA.video.avisoVoz, hashtags: ["games", "noticiasdegames", "gamesbr"] });
-  await writeFile(join(dir, "youtube.txt"), `TÍTULOS (escolha um):\n${yt.titulos.map((t, i) => `${i + 1}. ${t}`).join("\n")}\n\nDESCRIÇÃO:\n${yt.descricao}\n`, "utf8");
+  const yt = textoYoutube(r, caps, { total: plano.total, avisoVoz: MARCA.video.avisoVoz, hashtags: MARCA.video.longo.hashtags, tags: MARCA.video.longo.tags });
+  await writeFile(
+    join(dir, "youtube.txt"),
+    `TÍTULOS (escolha um):\n${yt.titulos.map((t, i) => `${i + 1}. ${t}`).join("\n")}\n\nDESCRIÇÃO:\n${yt.descricao}\n\nTAGS:\n${(yt.tags ?? []).join(", ")}\n`,
+    "utf8",
+  );
 
   // 9) Quadros de conferência (meio de cada parte e 0,5 s de cada bloco). Só no teste local.
   for (const [k, x] of p.conferencia === false ? [] : plano.partes.entries()) {
@@ -361,6 +363,18 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   fase("miniaturas e quadros");
 
   return { mp4: join(dir, "resumo.mp4"), miniaturas: [join(dir, "miniatura-a.jpg"), join(dir, "miniatura-b.jpg")], youtube: join(dir, "youtube.txt"), duracao: plano.total, caracteres, capitulos: caps, tempos };
+}
+
+/**
+ * Miniaturas A e B: fundo = a arte escolhida no painel entre as candidatas do bloco nº 1 (arte grande da Steam e
+ * screenshots); sem nenhuma no disco, o fundo de grade. Também usada para refazer só as miniaturas de um vídeo pronto.
+ */
+export async function miniaturasDoLongo(r: RoteiroLongo, mat: (rel?: string) => string, fundo: string): Promise<{ a: Buffer; b: Buffer }> {
+  const um = r.blocos[indiceNumeroUm(r)];
+  const opcoes = opcoesArte(um?.materiais?.arte, um?.materiais?.imagens ?? []).filter((x) => existsSync(mat(x)));
+  const escolhida = arteEscolhida(opcoes, r.miniatura.arte);
+  const arte = escolhida ? await readFile(mat(escolhida)) : await readFile(fundo);
+  return miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip: r.tipo === "resumo" ? `RESUMO #${r.edicao}` : `TOP ${r.blocos.length}` });
 }
 
 /** Efeitos sonoros da parte (instantes globais). */

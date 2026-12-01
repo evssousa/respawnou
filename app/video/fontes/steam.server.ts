@@ -147,6 +147,30 @@ export async function materiaisSteam(appid: number): Promise<MateriaisSteam | nu
   return umPorVez(async () => (await lerCache(appid)) ?? (await baixar(appid).catch(() => null)));
 }
 
+// Links das imagens para o painel quando o jogo ainda não foi baixado (1 h em memória: o painel recarrega a página).
+const linksPainel = new Map<number, { em: number; v: { arte: string | null; imagens: string[] } | null }>();
+
+/**
+ * Arte grande e screenshots para mostrar no painel (escolha da miniatura), na ordem da montagem: do cache baixado (via
+ * `urlDe`) ou, sem cache, os links da Steam. Não baixa nada.
+ */
+export async function imagensSteamParaPainel(appid: number, urlDe: (abs: string) => string): Promise<{ arte: string | null; imagens: string[] } | null> {
+  if (MARCA.video.longo.fonteVideo !== "steam" || !Number.isInteger(appid) || appid <= 0) return null;
+  const c = await lerCache(appid);
+  if (c) return { arte: c.arte ? urlDe(c.arte) : null, imagens: c.imagens.map(urlDe) };
+  const m = linksPainel.get(appid);
+  if (m && Date.now() - m.em < 3600_000) return m.v;
+  const d = await dadosApp(appid);
+  const v = d
+    ? {
+        arte: `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/library_hero.jpg`,
+        imagens: ((d.screenshots as { path_full: string }[] | undefined) ?? []).slice(0, STEAM_FONTE.maxScreenshots).map((s) => s.path_full),
+      }
+    : null;
+  linksPainel.set(appid, { em: Date.now(), v });
+  return v;
+}
+
 /**
  * Trailer nº `n` do jogo (0 = o em destaque, o mesmo do cache; passa do fim = volta ao 1º) gravado em `destino`.
  * Para o vídeo vertical (VH4): o arquivo fica junto dos vídeos do job e não some com a limpeza de 7 dias das fontes.

@@ -690,7 +690,19 @@ Reusar `Card`, `Field`, `Button`, `Pill`, `Notice`, `inputCls`, `EscolherImagem`
 - **Celular (375 px):** tudo em 1 coluna, quadros de `ss` rolam na horizontal; **1440 px:** lateral com prévia fixa.
 **Pronto quando:** o dono cria, edita, aprova e baixa um Resumo só pelo painel, em 1440 e 375 px.
 
-### VH9 (M) Pacote do YouTube completo
+### VH9 (M) Pacote do YouTube completo ✅ (2026-12-01; falta o dono conferir os capítulos no 1º envio)
+
+Feito: `app/video/longo/youtube-texto.ts` reescrito: `capitulosYoutube` (segundos inteiros, 1º em 0:00, curto entra no
+anterior, abertura curta engole o 2º, menos de 3 = sem capítulos e o painel avisa), `tituloYoutube` (acrescenta
+" | Resumo da semana #N" se couber em 70, senão " #N"), `comUtm`, `creditosTrailers` (uma entrada por trailer com a
+editora; `materiais.publishers` novo), `tagsYoutube` (jogos + `MARCA.video.longo.tags`, até 500 caracteres); hashtags em
+`MARCA.video.longo.hashtags`; na Lista, um link só. `captions` ganhou `tags` e `capitulos`; `youtube.txt` traz as tags.
+Miniaturas: arte do bloco nº 1 (`indiceNumeroUm`) escolhida no painel entre até 4 candidatas (`opcoesArte`: arte grande +
+3 screenshots; sem Steam, as imagens da matéria) com prévia aproximada da A; `miniatura.arte` no roteiro; recorte 16:9 pela
+parte mais chamativa (`sharp.strategy.attention`). Vídeo pronto: "Refazer miniaturas" troca arte/palavras e refaz só as 2
+imagens (nome novo, 0 crédito). Teste: `scripts/video/testes/youtube-texto.teste.ts`.
+
+Plano original:
 
 `youtube-texto.ts` com a regra dos capítulos, créditos de cada trailer, links com UTM; miniaturas com a arte do #1
 (escolha no painel entre 4 candidatas: `library_hero` e 3 screenshots) e edição do texto A/B.

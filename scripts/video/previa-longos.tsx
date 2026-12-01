@@ -25,11 +25,13 @@ const longo = (o: Partial<Longo>): Longo => ({
   created_at: "2026-12-01T10:00:00Z", approved_at: null, rendered_at: null, ...o,
 });
 const credito = { limite: 30000, usados: 6200 };
+const cor = (c: string, t: string) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="${c}"/><text x="40" y="680" fill="#fff" font-family="monospace" font-size="60">${t}</text></svg>`);
+const artes = [cor("#3b2a5a", "HERO"), cor("#5a2a2a", "SHOT 1"), cor("#2a4a5a", "SHOT 2"), cor("#4a5a2a", "SHOT 3")];
 const cenarios: Record<string, unknown> = {
   lista: { semBanco: false, modo: "lista", credito, msg: null, erro: null, artigos: [{ id: 9, title: "Os 7 melhores roguelikes de 2026" }], longos: [longo({}), longo({ id: 2, edicao: 2, status: "gerando", progress: "g:46:Parte 5 de 9" }), longo({ id: 1, edicao: 1, tipo: "lista", status: "pronto", duration_s: 241, chars: 4980 })] },
-  editor: { semBanco: false, modo: "editor", credito, msg: "salvo", erro: null, l: longo({}), avisos: ["bloco 2 (RDR2 bate recorde no PC) com 58 palavras (precisa de 70 a 115)"] },
-  montando: { semBanco: false, modo: "editor", credito, msg: null, erro: null, l: longo({ status: "gerando", progress: "g:46:Parte 5 de 9", partes: { feitas: [0, 1, 2, 3], total: 9 } }), avisos: [] },
-  pronto: { semBanco: false, modo: "editor", credito, msg: null, erro: null, l: longo({ status: "pronto", video: "/x.mp4", duration_s: 171, chars: 1641, covers: [capa, capa], captions: { titulos: roteiro.youtube.titulos, descricao: "As três notícias mais lidas da semana.\n\n0:00 Abertura\n0:15 #3 Lords of the Fallen 2 adiado\n1:06 #2 RDR2 bate recorde no PC\n1:52 #1 Silksong mostra o DLC grátis" } }), avisos: [] },
+  editor: { semBanco: false, modo: "editor", credito, artes, msg: "salvo", erro: null, l: longo({}), avisos: ["bloco 2 (RDR2 bate recorde no PC) com 58 palavras (precisa de 70 a 115)"] },
+  montando: { semBanco: false, modo: "editor", credito, artes: [], msg: null, erro: null, l: longo({ status: "gerando", progress: "g:46:Parte 5 de 9", partes: { feitas: [0, 1, 2, 3], total: 9 } }), avisos: [] },
+  pronto: { semBanco: false, modo: "editor", credito, artes, msg: null, erro: null, l: longo({ status: "pronto", video: "/x.mp4", duration_s: 171, chars: 1641, covers: [capa, capa], captions: { titulos: roteiro.youtube.titulos, descricao: "As três notícias mais lidas da semana.\n\n0:00 Abertura\n0:15 #3 Lords of the Fallen 2 adiado\n1:06 #2 RDR2 bate recorde no PC\n1:52 #1 Silksong mostra o DLC grátis", tags: ["Hollow Knight: Silksong", "Red Dead Redemption 2", "notícias de games", "resumo da semana"], capitulos: [] } }), avisos: [] },
 };
 for (const [nome, dados] of Object.entries(cenarios)) {
   const Stub = createRoutesStub([{ path: "/admin/videos/longos", Component: () => <AdminShell email="dono@exemplo"><VideosLongos {...({ loaderData: dados, params: {}, matches: [] } as unknown as Parameters<typeof VideosLongos>[0])} /></AdminShell> }]);

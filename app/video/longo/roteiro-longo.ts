@@ -43,7 +43,7 @@ export interface BlocoLongo {
   /** Matéria de origem (gravada pelo servidor; não muda ao reordenar os blocos). */
   postId?: number;
   /** Materiais já baixados (caminhos locais no teste; no servidor, /media/...). */
-  materiais?: { trailer?: string; imagens: string[]; arte?: string; credito?: string };
+  materiais?: { trailer?: string; imagens: string[]; arte?: string; credito?: string; publishers?: string[] };
 }
 
 export interface RoteiroLongo {
@@ -59,8 +59,9 @@ export interface RoteiroLongo {
   /** Fechamento falado curto ("Comenta aqui embaixo."). */
   fechamento: string;
   youtube: { titulos: string[]; resumo: string };
-  /** Palavras das miniaturas: A (até 3 palavras, uma em destaque) e B (2 palavras ao lado do "#1"). */
-  miniatura: { a: string[]; destaqueA: number; b: string[] };
+  /** Palavras das miniaturas: A (até 3 palavras, uma em destaque) e B (2 palavras ao lado do "#1"). `arte` = qual das
+   *  candidatas do bloco nº 1 vai no fundo (0 = arte grande da Steam; 1..3 = screenshots; ver `opcoesArte`). */
+  miniatura: { a: string[]; destaqueA: number; b: string[]; arte?: number };
 }
 
 export const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;

@@ -12,7 +12,7 @@ import { query } from "~/video/db";
 import { lerConfig } from "~/video/config.server";
 import { resumoMes } from "~/video/fila.server";
 import { aplicarFormulario, caracteresDoLongo, CARTOES_LONGO, moverBloco } from "~/video/longo/editor-longo";
-import { aprovarLongo, cancelarLongo, creditosLongosMes, criarLista, criarLongo, descartarLongo, gerarRoteiroDoLongo, listarLongos, obterLongo, salvarLongo, type Longo } from "~/video/longo/fila-longo.server";
+import { aprovarLongo, cancelarLongo, creditosLongosMes, criarLista, criarLongo, descartarLongo, gerarRoteiroDoLongo, listarLongos, obterLongo, opcoesArteDoLongo, refazerMiniaturas, salvarLongo, type Longo } from "~/video/longo/fila-longo.server";
 import { contarPalavras, LIMITES_LONGO, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
 
 export const meta = () => adminMeta("Vídeos longos");
@@ -27,7 +27,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (params.id) {
     const l = await obterLongo(Number(params.id)).catch(() => null);
     if (!l) throw new Response("Vídeo longo não encontrado.", { status: 404 });
-    return { ...base, modo: "editor" as const, l, avisos: l.script ? validarRoteiroLongo(l.script) : [] };
+    // Candidatas à arte da miniatura (rascunho e pronto); montando, a tela recarrega a cada 5 s e não precisa delas.
+    const artes = l.status === "aguardando" || l.status === "falhou" || l.status === "pronto" ? await opcoesArteDoLongo(l).catch(() => [] as string[]) : [];
+    return { ...base, modo: "editor" as const, l, artes, avisos: l.script ? validarRoteiroLongo(l.script) : [] };
   }
   const longos = await listarLongos(30).catch(() => [] as Longo[]);
   // Candidatas a Artigo-lista: artigos recentes (a checagem dos itens acontece ao criar).
@@ -60,6 +62,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   if (intent === "cancelar") return (await cancelarLongo(id)) ? voltar("ok=cancelado") : erro("Esse vídeo não está na fila nem montando.");
   if (intent === "descartar") return (await descartarLongo(id)) ? redirect("/admin/videos/longos?ok=descartado") : erro("Não dá para excluir um vídeo que está sendo montado.");
+  if (intent === "miniaturas") {
+    const s = await refazerMiniaturas(id, (k) => (f.has(k) ? String(f.get(k)) : null));
+    return s === "ok" ? voltar("ok=miniaturas") : erro(s);
+  }
   if (intent === "salvar" || intent === "aprovar" || intent.startsWith("mover_")) {
     if (!l.script) return erro("Ainda não há roteiro.");
     let r: RoteiroLongo = aplicarFormulario(l.script, (k) => (f.has(k) ? String(f.get(k)) : null));
@@ -95,6 +101,7 @@ const MSG: Record<string, string> = {
   aprovado: "Aprovado: o servidor monta o vídeo em segundo plano. A barra mostra o andamento; pode fechar a página.",
   cancelado: "Cancelado: a montagem para no fim da parte em andamento. As partes prontas ficam guardadas para a próxima vez.",
   descartado: "Vídeo excluído.",
+  miniaturas: "Miniaturas refeitas (o vídeo não mudou, 0 crédito).",
 };
 const ROTULO: Record<string, string> = { aguardando: "rascunho", aprovado: "na fila", gerando: "montando", pronto: "pronto", falhou: "falhou", descartado: "excluído" };
 const PILL: Record<string, string> = { aguardando: "draft", aprovado: "new", gerando: "running", pronto: "ok", falhou: "failed" };
@@ -119,7 +126,7 @@ export default function VideosLongos({ loaderData: d }: Route.ComponentProps) {
       <PageTitle aside={<Link to="/admin/videos" className="font-mono text-xs text-muted hover:text-acc">← Vídeos verticais</Link>}>Vídeos longos (YouTube)</PageTitle>
       {d.msg && MSG[d.msg] && <Notice>{MSG[d.msg]}</Notice>}
       {d.erro && <Notice tone="warn">{d.erro}</Notice>}
-      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} busy={busy} /> : <Editor l={d.l} avisos={d.avisos} credito={d.credito} busy={busy} />}
+      {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} busy={busy} /> : <Editor l={d.l} artes={d.artes} avisos={d.avisos} credito={d.credito} busy={busy} />}
     </>
   );
 }
@@ -171,7 +178,7 @@ function Lista({ longos, artigos, busy }: { longos: Longo[]; artigos: { id: numb
   );
 }
 
-function Editor({ l, avisos, credito, busy }: { l: Longo; avisos: string[]; credito: { limite: number; usados: number }; busy: boolean }) {
+function Editor({ l, artes, avisos, credito, busy }: { l: Longo; artes: string[]; avisos: string[]; credito: { limite: number; usados: number }; busy: boolean }) {
   const r = l.script;
   const editavel = (l.status === "aguardando" || l.status === "falhou") && !!r && l.progress !== "roteiro";
   const custo = r ? caracteresDoLongo(r) : 0;
@@ -201,6 +208,17 @@ function Editor({ l, avisos, credito, busy }: { l: Longo; avisos: string[]; cred
 
         {(l.status === "aprovado" || l.status === "gerando") && <Montagem l={l} g={g} busy={busy} />}
         {l.status === "pronto" && <Pronto l={l} />}
+        {l.status === "pronto" && r && (
+          <Form method="post">
+            <Card title="Refazer as miniaturas">
+              <div className="flex flex-col gap-3">
+                <p className="text-xs text-muted">Troque a arte ou as palavras e refaça só as 2 imagens: o vídeo não muda e não gasta crédito.</p>
+                <CamposMiniatura r={r} artes={artes} />
+                <div><Button name="intent" value="miniaturas" disabled={busy}>Refazer miniaturas</Button></div>
+              </div>
+            </Card>
+          </Form>
+        )}
 
         {r && editavel && (
           <Form method="post" className="flex flex-col gap-4">
@@ -238,17 +256,7 @@ function Editor({ l, avisos, credito, busy }: { l: Longo; avisos: string[]; cred
                 <Field label="Resumo para a descrição">
                   <textarea name="yt_resumo" defaultValue={r.youtube.resumo} rows={2} className={inputCls} />
                 </Field>
-                <div className="grid gap-3 sm:grid-cols-[1fr_120px_1fr]">
-                  <Field label="Miniatura A (até 3 palavras)">
-                    <input name="mini_a" defaultValue={r.miniatura.a.join(" ")} className={inputCls} />
-                  </Field>
-                  <Field label="Destaque (nº)">
-                    <input name="mini_destaque" type="number" min={0} max={2} defaultValue={r.miniatura.destaqueA} className={inputCls} />
-                  </Field>
-                  <Field label="Miniatura B (2 palavras)">
-                    <input name="mini_b" defaultValue={r.miniatura.b.join(" ")} className={inputCls} />
-                  </Field>
-                </div>
+                <CamposMiniatura r={r} artes={artes} />
               </div>
             </Card>
             <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-line bg-ink/95 py-3">
@@ -295,6 +303,59 @@ function Editor({ l, avisos, credito, busy }: { l: Longo; avisos: string[]; cred
           </Card>
         )}
       </aside>
+    </div>
+  );
+}
+
+/** Arte de fundo (entre as candidatas do nº 1) e palavras das miniaturas A e B. */
+function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: string[] }) {
+  const [arte, setArte] = useState(Math.min(r.miniatura.arte ?? 0, Math.max(0, artes.length - 1)));
+  const [a, setA] = useState(r.miniatura.a.join(" "));
+  const [dA, setDA] = useState(r.miniatura.destaqueA);
+  const palavrasA = a.trim().split(/[\s,]+/).filter(Boolean).slice(0, 3).map((x) => x.toUpperCase());
+  return (
+    <div className="flex flex-col gap-3">
+      {artes.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-mono text-[11px] uppercase tracking-wider text-muted">Arte de fundo (do nº 1)</legend>
+          <input type="hidden" name="mini_arte" value={arte} />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {artes.map((src, k) => (
+              <button
+                key={src}
+                type="button"
+                onClick={() => setArte(k)}
+                aria-pressed={arte === k}
+                aria-label={k === 0 ? "Arte grande" : `Imagem ${k}`}
+                className={`relative aspect-video overflow-hidden border-2 ${arte === k ? "border-acc" : "border-transparent opacity-70 hover:opacity-100"}`}
+              >
+                <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+                {arte === k && <span className="absolute left-1 top-1 bg-acc px-1.5 font-mono text-[10px] font-bold text-ink">ESCOLHIDA</span>}
+              </button>
+            ))}
+          </div>
+          {/* Prévia aproximada da miniatura A (a final sai do servidor, com recorte pela parte mais chamativa). */}
+          <div className="relative aspect-video w-full max-w-sm overflow-hidden border border-line bg-ink">
+            <img src={artes[arte]} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[rgba(6,8,7,0.92)] via-[rgba(6,8,7,0.5)] to-transparent" />
+            <div className="absolute inset-y-0 left-3 flex flex-col justify-center font-display text-3xl uppercase leading-[0.92]">
+              {palavrasA.map((w, k) => <span key={k} className={k === dA ? "text-acc" : "text-paper"}>{w}</span>)}
+            </div>
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-acc" />
+          </div>
+        </fieldset>
+      )}
+      <div className="grid gap-3 sm:grid-cols-[1fr_120px_1fr]">
+        <Field label="Miniatura A (até 3 palavras)">
+          <input name="mini_a" value={a} onChange={(e) => setA(e.target.value)} className={inputCls} />
+        </Field>
+        <Field label="Destaque (nº)">
+          <input name="mini_destaque" type="number" min={0} max={2} value={dA} onChange={(e) => setDA(Number(e.target.value))} className={inputCls} />
+        </Field>
+        <Field label="Miniatura B (2 palavras)">
+          <input name="mini_b" defaultValue={r.miniatura.b.join(" ")} className={inputCls} />
+        </Field>
+      </div>
     </div>
   );
 }
@@ -439,8 +500,18 @@ function Pronto({ l }: { l: Longo }) {
                 <Copiar texto={t} rotulo={`Copiar título ${k + 1}`} />
               </div>
             ))}
+            {l.captions.capitulos && l.captions.capitulos.length === 0 && (
+              <Notice tone="warn">Sem capítulos: o YouTube pede pelo menos 3, cada um com 10 s ou mais. A descrição sai sem eles.</Notice>
+            )}
             <pre className="max-h-72 overflow-auto whitespace-pre-wrap border border-line bg-ink p-3 font-mono text-xs text-body">{l.captions.descricao}</pre>
             <div><Copiar texto={l.captions.descricao} rotulo="Copiar descrição" /></div>
+            {!!l.captions.tags?.length && (
+              <div className="flex flex-col gap-2">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-muted">Tags (campo Tags do YouTube Studio)</p>
+                <p className="text-xs text-body">{l.captions.tags.join(", ")}</p>
+                <div><Copiar texto={l.captions.tags.join(", ")} rotulo="Copiar tags" /></div>
+              </div>
+            )}
           </>
         )}
       </div>

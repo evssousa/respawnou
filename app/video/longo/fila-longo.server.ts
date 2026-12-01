@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { mediaDir } from "../../../server-paths.mjs";
 import { horaBR } from "~/social/core/agenda";
 import { MARCA } from "~/marca";
@@ -15,13 +15,14 @@ import { exec, hasDatabase, query } from "../db";
 import { dicionarioCompleto } from "../pronuncia.server";
 import { imagensDisponiveis } from "../roteiro.server";
 import { pegarVez, soltarVez } from "../vez.server";
+import { aplicarFormulario, indiceNumeroUm, opcoesArte } from "./editor-longo";
 import { gerarLongo } from "./gerador-longo.server";
 import { gerarRoteiroLongo, materiaLongaDoPost } from "./roteiro-longo.server";
 import type { MateriaLonga } from "./roteiro-longo";
 import { validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "./roteiro-longo";
 import { periodoDaSemana } from "./selecao";
 import { noticiasDaSemana } from "./site.server";
-import { textoYoutube } from "./youtube-texto";
+import { textoYoutube, type TextoYoutube } from "./youtube-texto";
 
 export type StatusLongo = "aguardando" | "aprovado" | "gerando" | "pronto" | "falhou" | "descartado";
 
@@ -50,7 +51,7 @@ export interface Longo {
   duration_s: number | null;
   video: string | null;
   covers: string[];
-  captions: { titulos: string[]; descricao: string } | null;
+  captions: TextoYoutube | null;
   error: string | null;
   attempts: number;
   created_at: string;
@@ -252,25 +253,86 @@ export async function recuperarPresosLongos(): Promise<void> {
 /** Caminho absoluto de uma imagem da matéria (só as guardadas no servidor, em /media). */
 const absMedia = (src: string) => (src.startsWith("/media/") ? join(mediaDir(), src.slice("/media/".length)) : "");
 
-/** Trailer, screenshots e arte de cada bloco: Steam (cache de 7 dias) ou, sem trailer, as imagens da própria matéria. */
-async function materiaisDosBlocos(l: Longo, r: RoteiroLongo): Promise<RoteiroLongo> {
+/** Item (matéria) e appid de um bloco: no Resumo pela matéria de origem; na Lista pela posição. */
+function itemDoBloco(l: Longo, b: BlocoLongo): { item: ItemLongo | undefined; appid: number | null } {
+  const item = (l.tipo === "resumo" ? l.itens.find((i) => i.postId === b.postId) : undefined) ?? l.itens[b.posicao - 1];
+  return { item, appid: b.appid ?? item?.appid ?? null };
+}
+
+/** Trailer, screenshots e arte de um bloco: Steam (cache de 7 dias) ou, sem trailer, as imagens da própria matéria. */
+async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
   const { materiaisSteam } = await import("../fontes/steam.server");
-  const blocos: BlocoLongo[] = [];
-  for (const b of r.blocos) {
-    const item = (l.tipo === "resumo" ? l.itens.find((i) => i.postId === b.postId) : undefined) ?? l.itens[b.posicao - 1];
-    const appid = b.appid ?? item?.appid ?? null;
-    const m = appid ? await materiaisSteam(appid) : null;
-    let imagens = m?.imagens ?? [];
-    let arte = m?.arte ?? undefined;
-    if (imagens.length < 2 && item) {
-      const e = await lerEntrada(item.postId).catch(() => null);
-      const daMateria = e ? imagensDisponiveis(e).map((x) => absMedia(x.src)).filter((x) => x && existsSync(x)) : [];
-      imagens = [...imagens, ...daMateria].slice(0, 6);
-      arte ??= daMateria[0];
-    }
-    blocos.push({ ...b, materiais: { trailer: m?.trailer ?? undefined, imagens, arte, credito: m?.trailer ? m.credito : undefined } });
+  const { item, appid } = itemDoBloco(l, b);
+  const m = appid ? await materiaisSteam(appid) : null;
+  let imagens = m?.imagens ?? [];
+  let arte = m?.arte ?? undefined;
+  if (imagens.length < 2 && item) {
+    const e = await lerEntrada(item.postId).catch(() => null);
+    const daMateria = e ? imagensDisponiveis(e).map((x) => absMedia(x.src)).filter((x) => x && existsSync(x)) : [];
+    imagens = [...imagens, ...daMateria].slice(0, 6);
+    arte ??= daMateria[0];
   }
+  return { ...b, materiais: { trailer: m?.trailer ?? undefined, imagens, arte, credito: m?.trailer ? m.credito : undefined, publishers: m?.trailer ? m.publishers : undefined } };
+}
+
+async function materiaisDosBlocos(l: Longo, r: RoteiroLongo): Promise<RoteiroLongo> {
+  const blocos: BlocoLongo[] = [];
+  for (const b of r.blocos) blocos.push(await materiaisDoBloco(l, b));
   return { ...r, blocos };
+}
+
+/** URL pública de um arquivo em MEDIA_DIR (o painel mostra as candidatas a arte). */
+const urlMedia = (abs: string) => `/media/${relative(mediaDir(), abs).split(sep).join("/")}`;
+
+/**
+ * Candidatas à arte das miniaturas (bloco nº 1), na mesma ordem que a montagem usa (`opcoesArte`): arte grande da Steam e
+ * screenshots (do cache, ou os links da Steam se ainda não baixou) ou, sem jogo na Steam, as imagens da matéria.
+ */
+export async function opcoesArteDoLongo(l: Longo): Promise<string[]> {
+  if (!l.script?.blocos.length) return [];
+  const { item, appid } = itemDoBloco(l, l.script.blocos[indiceNumeroUm(l.script)]);
+  if (appid) {
+    const { imagensSteamParaPainel } = await import("../fontes/steam.server");
+    const s = await imagensSteamParaPainel(appid, urlMedia).catch(() => null);
+    if (s && s.imagens.length >= 2) return opcoesArte(s.arte, s.imagens);
+  }
+  if (!item) return [];
+  const e = await lerEntrada(item.postId).catch(() => null);
+  const daMateria = e ? imagensDisponiveis(e).map((x) => x.src).filter((x) => x.startsWith("/media/") && existsSync(absMedia(x))) : [];
+  return opcoesArte(daMateria[0], daMateria);
+}
+
+/**
+ * Vídeo pronto: troca a arte e/ou as palavras das miniaturas e refaz só as 2 imagens (sem montar o vídeo de novo, 0 crédito).
+ * Os arquivos ganham nome novo (o navegador e o YouTube não ficam com a versão velha em cache).
+ */
+export async function refazerMiniaturas(id: number, get: (k: string) => string | null): Promise<string> {
+  const l = await obterLongo(id);
+  if (!l?.script || l.status !== "pronto") return "Só dá para refazer as miniaturas de um vídeo pronto.";
+  const novo = aplicarFormulario(l.script, (k) => (k.startsWith("mini_") ? get(k) : null));
+  const k = indiceNumeroUm(novo);
+  const blocos = [...novo.blocos];
+  blocos[k] = await materiaisDoBloco(l, blocos[k]);
+  const { miniaturasDoLongo } = await import("./gerador-longo.server");
+  const { pngFundoGrade } = await import("../render/quadros-h.server");
+  const tmp = join(dirLongos(), "trabalho", `mini-l${id}`);
+  await mkdir(tmp, { recursive: true });
+  try {
+    const fundo = join(tmp, "fundo-grade.png");
+    await writeFile(fundo, await pngFundoGrade());
+    const mini = await miniaturasDoLongo({ ...novo, blocos }, (x) => x ?? "", fundo);
+    const rel = (l.covers[0] ?? "").replace(/^\/media\//, "").replace(/\/[^/]+$/, "") || `video/${new Date().toISOString().slice(0, 7).replace("-", "/")}`;
+    const base = `l${id}-${createHash("sha1").update(`${id}-${Date.now()}`).digest("hex").slice(0, 8)}`;
+    await mkdir(join(mediaDir(), rel), { recursive: true });
+    const covers = [`/media/${rel}/${base}-a.jpg`, `/media/${rel}/${base}-b.jpg`];
+    await writeFile(absMedia(covers[0]), mini.a);
+    await writeFile(absMedia(covers[1]), mini.b);
+    await exec("UPDATE video_longos SET script = ?, covers = ? WHERE id = ? AND status = 'pronto'", [JSON.stringify(novo), JSON.stringify(covers), id]);
+    for (const c of l.covers) await rm(absMedia(c), { force: true }).catch(() => undefined);
+    return "ok";
+  } finally {
+    await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 let montando = false;
@@ -372,7 +434,7 @@ async function concluirLongo(l: Longo, roteiro: RoteiroLongo, dir: string, out: 
     await copyFile(m, join(mediaDir(), rel, nome));
     covers.push(`/media/${rel}/${nome}`);
   }
-  const yt = textoYoutube(roteiro, out.capitulos, { avisoVoz: MARCA.video.avisoVoz, hashtags: ["games", "noticiasdegames", "gamesbr"] });
+  const yt = textoYoutube(roteiro, out.capitulos, { total: out.duracao, avisoVoz: MARCA.video.avisoVoz, hashtags: MARCA.video.longo.hashtags, tags: MARCA.video.longo.tags });
   await exec(
     "UPDATE video_longos SET status = 'pronto', progress = NULL, video = ?, covers = ?, captions = ?, chars = ?, duration_s = ?, error = NULL, locked_at = NULL, rendered_at = UTC_TIMESTAMP() WHERE id = ?",
     [`/media/${rel}/${base}.mp4`, JSON.stringify(covers), JSON.stringify(yt), Math.round(out.caracteres), Math.round(out.duracao * 10) / 10, l.id],

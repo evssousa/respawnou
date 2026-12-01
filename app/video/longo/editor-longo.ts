@@ -22,6 +22,22 @@ export function moverBloco(r: RoteiroLongo, i: number, dir: -1 | 1): RoteiroLong
   return numerarBlocos({ ...r, blocos });
 }
 
+/** Índice do bloco nº 1 (a arte das miniaturas sai dele): no Resumo é o último; na Lista, o primeiro. */
+export function indiceNumeroUm(r: Pick<RoteiroLongo, "blocos">): number {
+  const k = r.blocos.findIndex((b) => b.posicao === 1);
+  return k >= 0 ? k : r.blocos.length - 1;
+}
+
+/** Candidatas à arte das miniaturas, na ordem do painel: a arte grande (library_hero) e as primeiras imagens, sem repetir (até 4). */
+export function opcoesArte<T>(arte: T | null | undefined, imagens: T[], max = 4): T[] {
+  const out: T[] = [];
+  for (const x of [arte, ...imagens]) if (x && !out.includes(x)) out.push(x);
+  return out.slice(0, max);
+}
+
+/** A arte escolhida (índice fora do alcance = a 1ª). */
+export const arteEscolhida = <T,>(opcoes: T[], k: number | undefined): T | undefined => opcoes[Number.isInteger(k) && k! >= 0 && k! < opcoes.length ? k! : 0];
+
 const limpa = (v: string | null | undefined, max = 600) => (v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const palavras = (v: string | null | undefined) =>
   limpa(v, 200)
@@ -82,6 +98,7 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
   const titulos = [0, 1].map((k) => (tem(`yt_titulo_${k}`) ? limpa(get(`yt_titulo_${k}`), 100) : (r.youtube.titulos[k] ?? ""))).filter(Boolean);
   const miniA = tem("mini_a") ? palavras(get("mini_a")).slice(0, 3) : r.miniatura.a;
   const dA = tem("mini_destaque") && get("mini_destaque") !== "" ? Number(get("mini_destaque")) : Number.NaN;
+  const arte = tem("mini_arte") && get("mini_arte") !== "" ? Number(get("mini_arte")) : Number.NaN;
   return {
     ...r,
     gancho: { fala: tem("gancho") ? limpa(get("gancho"), 300) : r.gancho.fala },
@@ -94,6 +111,7 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
       a: miniA,
       destaqueA: Number.isInteger(dA) && dA >= 0 && dA < miniA.length ? dA : Math.min(r.miniatura.destaqueA, Math.max(0, miniA.length - 1)),
       b: tem("mini_b") ? palavras(get("mini_b")).slice(0, 2) : r.miniatura.b,
+      ...(Number.isInteger(arte) && arte >= 0 && arte < 4 ? { arte } : r.miniatura.arte != null ? { arte: r.miniatura.arte } : {}),
     },
   };
 }

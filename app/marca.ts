@@ -156,7 +156,13 @@ export const MARCA = {
   video: {
     /** Vídeo horizontal longo (docs/video-horizontal.md). fonteVideo: "steam" baixa trailer, screenshots e arte da loja
      *  (cache de 7 dias); "nenhuma" = só imagens (sites sem fonte oficial de vídeo, como o animeprofile). */
-    longo: { fonteVideo: "steam" as "steam" | "nenhuma" },
+    longo: {
+      fonteVideo: "steam" as "steam" | "nenhuma",
+      /** 3 hashtags em minúsculas no fim da descrição do YouTube (decisão de 2026-11-29). */
+      hashtags: ["games", "noticiasdegames", "gamesbr"],
+      /** Tags fixas do YouTube (somadas aos nomes dos jogos). */
+      tags: ["notícias de games", "resumo da semana", "games", "jogos", "Respawnou"],
+    },
     /** Frase fixa do fechamento (falada) e texto do botão do cartão final. */
     fechamento: "Matéria completa no Respawnou. O link está no perfil.",
     /** Fechamento quando há pergunta: a pergunta vem antes (falada e no cartão). */
