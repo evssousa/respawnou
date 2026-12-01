@@ -560,7 +560,15 @@ estiver sobrecarregado.
 **Pronto quando:** `teste-horizontal.ts --gemini` (lê 3 matérias reais pela URL pública ou do banco local) gera um
 roteiro que passa na validação; teste puro do validador.
 
-### VH6 (M) Seleção das notícias da semana
+### VH6 (M) Seleção das notícias da semana ✅ código (2026-12-01; falta o dono conferir a prévia no ar)
+
+Feito: `app/video/longo/selecao.ts` (NÚCLEO, puro: `escolherDaSemana` com 1 por jogo pelo `game_id` ou pelo nome, peso
+0,7 para quem não tem appid, mínimo de 2 imagens sem trailer, empate → mais recente; `periodoDaSemana` = 7 dias até
+ontem; `itensDoCorpo`/`jogoDoIntertitulo` para o artigo-lista) e `app/video/longo/site.server.ts` (DO SITE:
+`noticiasDaSemana` em `posts` + `games` + `visit_pages`, caminho `/<seção>/<slug>`, visitas do início do período até hoje;
+`itensDaLista`). Painel: `/admin/videos?aba=config` → "RESUMO DA SEMANA · PRÉVIA DA SELEÇÃO" (só leitura). Teste
+`scripts/video/testes/selecao.teste.ts`. A consulta SQL só foi testada no ar (sem banco no PC).
+
 
 `site.server.ts` (DO SITE): `noticiasDaSemana(ini, fim, n = 7)`: matérias da seção `noticias` publicadas no período,
 ordenadas pela soma de `visit_pages.views` do período (casando `path` com o endereço da matéria; conferir o formato do

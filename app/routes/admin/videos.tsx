@@ -26,6 +26,9 @@ import { ErroUpload } from "~/social/server/uploads.server";
 import { getContaTikTok } from "~/social/server/tiktok-conta.server";
 import { enfileirarVideo, estadoDosVideos } from "~/social/server/tiktok-fila.server";
 import { adicionarImagem, adicionarVideo, analisarVideoEnviado, trailerAutomatico, aprovar, cancelarGeracao, descartar, lerPrevia, obterJob, listarJobs, listarPublicados, pedirPreviaVoz, pedirRoteiro, publicarReel, reabrir, resumoMes, salvarRoteiro } from "~/video/fila.server";
+import { periodoDaSemana } from "~/video/longo/selecao";
+import { noticiasDaSemana } from "~/video/longo/site.server";
+import { horaBR } from "~/social/core/agenda";
 import { caracteresDoRoteiro, palavrasDoRoteiro, textoFalado } from "~/video/roteiro";
 
 export const meta = () => adminMeta("Vídeos");
@@ -73,12 +76,19 @@ async function carregar(request: Request) {
   } catch {
     /* sem TikTok */
   }
+  // Vídeo longo (VH6): prévia das notícias que entrariam no Resumo desta semana. Só na aba Configuração; falha não derruba a tela.
+  let semana: { ini: string; fim: string; itens: Awaited<ReturnType<typeof noticiasDaSemana>>; erro?: string } | null = null;
+  if (aba === "config") {
+    const p = periodoDaSemana(horaBR(new Date()).dia);
+    semana = await noticiasDaSemana(p.ini, p.fim, 7).then((itens) => ({ ...p, itens }), (e) => ({ ...p, itens: [], erro: String((e as Error)?.message ?? e).slice(0, 200) }));
+  }
   const previas: Record<number, PreviaVoz | null> = {};
   for (const j of jobs) if ((j.status === "aguardando" || j.status === "falhou") && j.script) previas[j.id] = await lerPrevia(j);
   return {
     semBanco: false as const,
     aba,
     previas,
+    semana,
     jobs,
     publicados,
     pronunciaDono,
@@ -446,6 +456,28 @@ function CapaEscolha({ j, dividido, topo, enqTopo, ssCena1 }: { j: Job; dividido
     {alinhando === "baixo" && imagemReal && <AlinharImagem src={real!} aspecto={ASPECTO_BAIXO} inicial={focoB} titulo="PARTE DE BAIXO · enquadramento (1080×960)" onSalvar={(f) => { setFocoB(f); setAlinhando(null); }} onFechar={() => setAlinhando(null)} />}
     {alinhando === "capa" && imagemReal && <AlinharImagem src={real!} aspecto={9 / 16} inicial={foco} titulo={dividido ? "CAPA DO REEL · enquadramento (9:16)" : "CAPA E ABERTURA · enquadramento (9:16)"} onSalvar={(f) => { setFoco(f); setAlinhando(null); }} onFechar={() => setAlinhando(null)} />}
     </>
+  );
+}
+
+/** Prévia da seleção do "Resumo da semana" (VH6): as mais lidas dos últimos 7 dias, na ordem do ranking. Só leitura. */
+function PreviaSemana({ s }: { s: { ini: string; fim: string; itens: { postId: number; titulo: string; views: number; appid: number | null; jogo: string | null; imagens: number }[]; erro?: string } }) {
+  const br = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
+  return (
+    <details className="mt-2 border border-line p-3">
+      <summary className="cursor-pointer font-mono text-xs font-bold text-acc">RESUMO DA SEMANA · PRÉVIA DA SELEÇÃO ({br(s.ini)} a {br(s.fim)})</summary>
+      <p className="mt-2 text-xs text-muted">As notícias mais lidas do período, no máximo 1 por jogo; sem trailer da Steam, a matéria vale 70% das visitas e precisa de 2 imagens. O nº 1 aparece por último no vídeo. Ainda não gera nada: é só para conferir a escolha.</p>
+      {s.erro && <Notice tone="warn">{s.erro}</Notice>}
+      {!s.erro && !s.itens.length && <p className="mt-2 text-sm text-muted">Nenhuma notícia elegível no período.</p>}
+      <ol className="mt-2 flex flex-col gap-1 text-sm">
+        {s.itens.map((x, i) => (
+          <li key={x.postId} className="flex flex-wrap items-baseline gap-2">
+            <span className="font-mono text-xs font-bold text-acc">#{i + 1}</span>
+            <span className="text-paper">{x.titulo}</span>
+            <span className="font-mono text-[11px] text-muted">{x.views} visitas · {x.appid ? `trailer Steam (${x.jogo ?? x.appid})` : `sem trailer · ${x.imagens} imagens`}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 
@@ -1025,6 +1057,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
         </Form>
       </details>
       )}
+      {d.aba === "config" && d.semana && <PreviaSemana s={d.semana} />}
     </>
   );
 }

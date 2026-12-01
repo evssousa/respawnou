@@ -1,0 +1,98 @@
+// NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts e app/video/longo/site.server.ts)
+// Seleção das matérias do vídeo longo (docs/video-horizontal.md, VH6), pura: período da semana, ranking das mais lidas e
+// itens de um artigo-lista.
+import type { Block } from "~/lib/types";
+
+export interface CandidatoSemana {
+  postId: number;
+  titulo: string;
+  /** "AAAA-MM-DD HH:MM:SS" (UTC). */
+  publicadoEm: string;
+  /** Páginas vistas da matéria no período. */
+  views: number;
+  gameId: number | null;
+  jogo: string | null;
+  appid: number | null;
+  /** Imagens utilizáveis da própria matéria (capa + corpo). */
+  imagens: number;
+}
+
+export const SELECAO = {
+  /** Sem trailer (sem appid), a matéria vale 70% das visitas na disputa: o vídeo dela sai só com imagens. */
+  pesoSemTrailer: 0.7,
+  /** Sem trailer, precisa de pelo menos 2 imagens próprias. */
+  minImagensSemTrailer: 2,
+};
+
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Chave do jogo para "no máximo 1 por jogo": o jogo ligado, senão o nome, senão a própria matéria. */
+export const chaveDoJogo = (c: CandidatoSemana) => (c.gameId ? `g${c.gameId}` : c.jogo && norm(c.jogo) ? `n${norm(c.jogo)}` : `p${c.postId}`);
+
+/** Pontos da matéria na disputa (visitas, com o desconto de quem não tem trailer). */
+export const pontosDaMateria = (c: CandidatoSemana) => c.views * (c.appid ? 1 : SELECAO.pesoSemTrailer);
+
+/**
+ * As `n` mais lidas, no máximo 1 por jogo, preferindo as que têm trailer; sem trailer, só com 2+ imagens. Empate → a mais
+ * recente. A ordem devolvida é a do ranking (0 = a número 1 da semana).
+ */
+export function escolherDaSemana(cands: CandidatoSemana[], n = 7): CandidatoSemana[] {
+  const elegiveis = cands.filter((c) => c.appid || c.imagens >= SELECAO.minImagensSemTrailer);
+  const ord = [...elegiveis].sort((a, b) => pontosDaMateria(b) - pontosDaMateria(a) || b.publicadoEm.localeCompare(a.publicadoEm) || b.postId - a.postId);
+  const vistos = new Set<string>();
+  const out: CandidatoSemana[] = [];
+  for (const c of ord) {
+    const k = chaveDoJogo(c);
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    out.push(c);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+const somaDias = (dia: string, n: number) => {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Os 7 dias que terminam ontem (datas de Brasília): no sábado 29/11 → 22/11 a 28/11. `hoje` = "AAAA-MM-DD" de Brasília. */
+export const periodoDaSemana = (hoje: string) => ({ ini: somaDias(hoje, -7), fim: somaDias(hoje, -1) });
+
+export interface ItemLista {
+  titulo: string;
+  /** Nome provável do jogo (o intertítulo sem numeração nem complemento). */
+  jogo: string;
+  /** Os parágrafos do item (até 2). */
+  texto: string;
+}
+
+/** "3. Elden Ring – o chefe mais difícil" → "Elden Ring". Mantém o "Nightreign" de "Elden Ring: Nightreign". */
+export function jogoDoIntertitulo(t: string): string {
+  return t
+    .replace(/^\s*(#?\d{1,2}\s*[.)º°:-]?\s*[-–—]?\s*)/, "")
+    .split(/\s+[-–—|]\s+/)[0]
+    .replace(/[.!?]+$/, "")
+    .trim();
+}
+
+/** Itens de um artigo-lista: os intertítulos h2 (ou h3, se não houver h2) e os parágrafos de cada um. Menos de 3 → []. */
+export function itensDoCorpo(corpo: Block[], limparTexto: (t: string) => string = (t) => t): ItemLista[] {
+  const nivel = corpo.some((b) => b.type === "h2") ? "h2" : "h3";
+  const itens: (ItemLista & { ps: string[] })[] = [];
+  for (const b of corpo) {
+    if (b.type === nivel) {
+      const titulo = limparTexto(b.text).trim();
+      itens.push({ titulo, jogo: jogoDoIntertitulo(titulo), texto: "", ps: [] });
+    } else if ((b.type === "p" || b.type === "quote") && itens.length) itens[itens.length - 1].ps.push(limparTexto(b.text));
+  }
+  const bons = itens.filter((i) => i.jogo.length >= 2 && i.ps.length);
+  return bons.length >= 3 ? bons.map(({ ps, ...i }) => ({ ...i, texto: ps.slice(0, 2).join("\n").slice(0, 1200) })) : [];
+}
