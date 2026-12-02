@@ -309,8 +309,10 @@ function itemDoBloco(l: Longo, b: BlocoLongo): { item: ItemLongo | undefined; ap
 
 /** Trailer, screenshots e arte de um bloco: Steam (cache de 7 dias) ou, sem trailer, as imagens da própria matéria. */
 async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
-  const { materiaisSteam } = await import("../fontes/steam.server");
-  const { item, appid } = itemDoBloco(l, b);
+  const { materiaisSteam, appidDoPost } = await import("../fontes/steam.server");
+  const { item, appid: appidGravado } = itemDoBloco(l, b);
+  // Resumo criado antes de o jogo estar ligado (ou antes da busca pelo nome): procura de novo na hora de montar.
+  const appid = appidGravado ?? (l.tipo === "resumo" && item ? await appidDoPost(item.postId).catch(() => null) : null);
   const m = appid ? await materiaisSteam(appid) : null;
   let imagens = m?.imagens ?? [];
   let arte = m?.arte ?? undefined;
@@ -326,6 +328,17 @@ async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
     imagens = [...imagens, ...daMateria].slice(0, 6);
     arte ??= daMateria[0];
   }
+  // Diagnóstico: de onde veio (ou por que faltou) o trailer deste item. Aparece no log do servidor.
+  const porque = daMateriaVideo
+    ? `trailer do vídeo da matéria (${daMateriaVideo.canal ?? "YouTube"})`
+    : m?.trailer
+      ? `trailer da Steam (appid ${appid})`
+      : !appid
+        ? "SEM trailer: matéria sem jogo da Steam ligado e sem vídeo do YouTube baixável"
+        : m
+          ? `SEM trailer: a Steam (appid ${appid}) não tem trailer baixável (só imagens)`
+          : `SEM trailer: a Steam não respondeu para o appid ${appid}`;
+  console.log(`[longo] #${l.id}: item "${b.titulo_curto}": ${porque}`);
   if (daMateriaVideo) {
     return { ...b, materiais: { trailer: daMateriaVideo.arquivo, imagens, arte, credito: daMateriaVideo.credito, publishers: daMateriaVideo.canal ? [daMateriaVideo.canal] : undefined, origem: "materia" as const } };
   }
