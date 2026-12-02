@@ -12,7 +12,7 @@ import { LIMITES_LONGO, limitesDoBloco, montarRoteiroLongo, validarRoteiroLongo,
 
 const L = LIMITES_LONGO;
 
-/** Instruções fixas do roteiro longo (tom aprovado pelo dono no VH1: gíria gamer leve e uma piada curta por bloco). */
+/** Instruções fixas do roteiro longo (tom aprovado pelo dono no VH1: sem gíria e uma piada curta por bloco). */
 export function systemLongo(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["lista"]): string {
   const LB = limitesDoBloco(tipo).alvo;
   // Lista: ranking em contagem regressiva (o nº 1 por último), ranking 1..N ou lista comum (o item mais forte é prometido).
@@ -40,7 +40,7 @@ export function systemLongo(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["list
   return `Você escreve o roteiro de ${formato} Canal do ${MARCA.site}, ${MARCA.descricao}. O texto será LIDO EM VOZ ALTA por um narrador, então escreva para o ouvido, em português do Brasil.
 
 TOM
-- Descontraído, de quem joga para quem joga, com gíria gamer leve e natural ("deu ruim", "tá on", "zerou", "bora", "hype", "parceiro"), no máximo 2 gírias por bloco. ${MARCA.tom}
+- Descontraído e divertido, de quem joga para quem joga, mas em português correto e claro, SEM gírias (nada de "deu ruim", "tá on", "bora", "hype", "parceiro", "mano", "top", "brabo", "rolê"). O humor vem das piadas e do ritmo, não de gíria. Termos próprios dos jogos (boss, DLC, patch) são permitidos. ${MARCA.tom}
 - Cada bloco termina com UMA piada ou comentário curto e espirituoso (até 15 palavras), ligado ao assunto, sem ofender ninguém.
 - Frases curtas, no máximo 18 palavras. Ritmo de apresentador animado, não de telejornal.
 - PROIBIDO: saudação ("olá", "fala, galera", "bem-vindos"), "nesta matéria", "neste vídeo", "no vídeo de hoje", "vamos ver", emoji, despedida e pedido para se inscrever (o fechamento é fixo).
