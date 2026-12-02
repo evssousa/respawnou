@@ -990,3 +990,11 @@ pico −4 dBFS. O vertical (`ffmpeg.ts`) não foi alterado.
 **Música real (opcional):** `app/video/longo/faixas-musica.server.ts` usa arquivos de `assets/musica/` (repositório, ver o
 `LEIAME.md` de lá) ou `MEDIA_DIR/video/musica/`, uma faixa por edição em rodízio e em loop; sem arquivos, continua a trilha
 sintetizada. Só use músicas com licença de uso comercial no YouTube. Testes: `horizontal.teste.ts`.
+
+## Excluir vídeo pronto (2026-12-01)
+
+Pedido do dono: poder excluir um vídeo longo já pronto (ex.: o que saiu só com imagens). `excluirLongo(id)` (fila-longo): some da lista,
+apaga a pasta de trabalho, o MP4 e as miniaturas e **exclui os vídeos curtos (cortes) que saíram dele**, tirando da fila do TikTok o que
+ainda não saiu. O que já foi para o TikTok/Instagram ou estava marcado como publicado no YouTube só o dono apaga nos aplicativos: a tela
+avisa depois de excluir. Botão "Excluir este vídeo" em "Outras ações" no Publicar (vídeo pronto), na fila e na falha da montagem; em
+montagem em andamento é preciso cancelar antes.

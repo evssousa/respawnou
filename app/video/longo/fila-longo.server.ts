@@ -283,10 +283,44 @@ export async function aprovarLongo(id: number): Promise<string> {
   return "ok";
 }
 
-export async function descartarLongo(id: number): Promise<boolean> {
+/**
+ * Exclui o vídeo longo de verdade: some da lista, apaga a pasta de trabalho, o MP4 e as miniaturas e exclui os vídeos curtos
+ * (cortes) que saíram dele, tirando da fila do TikTok o que ainda não foi. Não mexe em vídeo sendo montado (cancele antes).
+ * `aviso` diz o que já tinha saído em outras redes e só o dono apaga nos aplicativos.
+ */
+export async function excluirLongo(id: number): Promise<{ ok: boolean; aviso?: string }> {
+  const l = await obterLongo(id);
+  if (!l) return { ok: false };
   const r = await exec("UPDATE video_longos SET status = 'descartado', progress = NULL WHERE id = ? AND status <> 'gerando'", [id]);
-  if (r.affected) await rm(dirTrabalho(id), { recursive: true, force: true }).catch(() => undefined);
-  return r.affected > 0;
+  if (!r.affected) return { ok: false };
+  await rm(dirTrabalho(id), { recursive: true, force: true }).catch(() => undefined);
+  for (const f of [l.video, ...l.covers]) if (f) await rm(absMedia(f), { force: true }).catch(() => undefined);
+  // Vídeos curtos do longo: fora da fila do TikTok (o que não saiu) e excluídos (arquivos apagados).
+  const { descartar } = await import("../fila.server");
+  const cortes = await query<{ id: number; ig_status: string | null }>("SELECT id, ig_status FROM video_jobs WHERE longo_id = ? AND status <> 'descartado'", [id]).catch(() => [] as { id: number; ig_status: string | null }[]);
+  let noTikTok = 0;
+  let noInstagram = 0;
+  let presos = 0;
+  for (const c of cortes) {
+    const [pub] = await query<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM social_posts WHERE network = 'tiktok' AND status IN ('published','inbox','sending') AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.videoJobId')) AS UNSIGNED) = ?",
+      [c.id],
+    ).catch(() => [{ n: 0 }]);
+    noTikTok += Number(pub?.n ?? 0) ? 1 : 0;
+    noInstagram += c.ig_status === "publicado" ? 1 : 0;
+    await exec("DELETE FROM social_posts WHERE network = 'tiktok' AND status IN ('pending','preview','failed','skipped') AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.videoJobId')) AS UNSIGNED) = ?", [c.id]).catch(() => undefined);
+    if (!(await descartar(c.id).catch(() => false))) presos++;
+  }
+  const partes: string[] = [];
+  if (l.youtube_status === "publicado") partes.push("o vídeo estava marcado como publicado no YouTube: apague lá também");
+  if (noTikTok) partes.push(`${noTikTok} vídeo(s) curto(s) já foram para o TikTok: apague no app`);
+  if (noInstagram) partes.push(`${noInstagram} já saíram no Instagram: apague no app`);
+  if (presos) partes.push(`${presos} vídeo(s) curto(s) estavam sendo montados: exclua em /admin/videos quando terminarem`);
+  return { ok: true, ...(partes.length ? { aviso: `Excluído. Atenção: ${partes.join("; ")}.` } : {}) };
+}
+
+export async function descartarLongo(id: number): Promise<boolean> {
+  return (await excluirLongo(id)).ok;
 }
 
 /** `gerando` sem sinal de vida há 15 min (o app reiniciou no meio): volta para `aprovado` e retoma; depois de 3 tentativas, `falhou`. */

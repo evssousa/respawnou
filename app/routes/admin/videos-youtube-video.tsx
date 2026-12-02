@@ -22,7 +22,7 @@ import {
   cancelarLongo,
   creditosLongosMes,
   criarCortesDoLongo,
-  descartarLongo,
+  excluirLongo,
   desmarcarPublicado,
   gerarRoteiroDoLongo,
   marcarPublicado,
@@ -79,7 +79,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     return voltar("ok=roteiro");
   }
   if (intent === "cancelar") return (await cancelarLongo(id)) ? voltar("ok=cancelado") : erro("Esse vídeo não está na fila nem montando.");
-  if (intent === "descartar") return (await descartarLongo(id)) ? redirect("/admin/videos/youtube?ok=descartado") : erro("Não dá para excluir um vídeo que está sendo montado.");
+  if (intent === "descartar") {
+    const x = await excluirLongo(id);
+    if (!x.ok) return erro("Não dá para excluir um vídeo que está sendo montado: cancele a montagem antes.");
+    return redirect(`/admin/videos/youtube?ok=descartado${x.aviso ? `&erro=${encodeURIComponent(x.aviso)}` : ""}`);
+  }
   if (intent === "cortes") {
     const s = await criarCortesDoLongo(id);
     return s === "ok" ? voltar("ok=cortes") : erro(s);
@@ -220,9 +224,12 @@ function FalhaDoRoteiro({ busy }: { busy: boolean }) {
   );
 }
 
-function ExcluirForm({ busy }: { busy: boolean }) {
+function ExcluirForm({ busy, pronto = false }: { busy: boolean; pronto?: boolean }) {
+  const aviso = pronto
+    ? "Excluir este vídeo? O arquivo, as miniaturas e os vídeos curtos que saíram dele (os que ainda não foram ao TikTok) são apagados. O que já foi publicado no YouTube, no TikTok ou no Instagram você apaga nos aplicativos."
+    : "Excluir este vídeo? O roteiro e as partes montadas somem.";
   return (
-    <Form method="post" onSubmit={(e) => { if (!confirm("Excluir este vídeo? O roteiro e as partes montadas somem.")) e.preventDefault(); }}>
+    <Form method="post" onSubmit={(e) => { if (!confirm(aviso)) e.preventDefault(); }}>
       <Button tone="danger" name="intent" value="descartar" disabled={busy} className="min-h-11">Excluir este vídeo</Button>
     </Form>
   );
@@ -667,6 +674,11 @@ function Montar({ l, busy }: { l: Longo; busy: boolean }) {
           </div>
         </Card>
       )}
+      {(falhou || fila) && (
+        <MenuOutrasAcoes>
+          <ExcluirForm busy={busy} />
+        </MenuOutrasAcoes>
+      )}
     </div>
   );
 }
@@ -732,6 +744,9 @@ function Publicar({ l, cortes, artes, agendar, busy }: { l: Longo; cortes: Corte
             </Form>
           </details>
         )}
+        <MenuOutrasAcoes>
+          <ExcluirForm busy={busy} pronto />
+        </MenuOutrasAcoes>
       </div>
 
       <section aria-labelledby="publicar" className="border border-line bg-ink-2 p-4 lg:sticky lg:top-4 lg:self-start">
