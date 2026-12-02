@@ -3,7 +3,7 @@ import { AdminTabs } from "./AdminTabs";
 import { tema } from "./tema";
 import type { Grupo, Pendencia } from "./tipos";
 
-/** Cabeçalho de um grupo: rótulo, abas e faixa "Precisa de você". */
+/** Cabeçalho de um grupo: abas e faixa "Precisa de você". */
 export function AdminSection({ grupo, pendencias }: { grupo: Grupo; pendencias: Pendencia[] }) {
   const doGrupo = pendencias
     .filter((p) => p.grupo === grupo.id)
@@ -11,7 +11,6 @@ export function AdminSection({ grupo, pendencias }: { grupo: Grupo; pendencias: 
     .slice(0, 4);
   return (
     <div className="flex flex-col gap-3">
-      <p className={tema.rotulo}>// {grupo.rotulo}</p>
       <AdminTabs grupo={grupo} pendencias={pendencias} />
       {doGrupo.length > 0 && (
         <ul aria-label="Precisa de você" className="flex flex-wrap gap-2">
