@@ -944,7 +944,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
             {a.id === "publicados" ? ` (${d.publicados.total})` : ""}
           </Link>
         ))}
-        <Link to="/admin/videos/longos" className="-mb-px border-b-2 border-transparent px-1 py-2 text-muted hover:text-paper">Longos (YouTube)</Link>
+        <Link to="/admin/videos/youtube" className="-mb-px border-b-2 border-transparent px-1 py-2 text-muted hover:text-paper">YouTube</Link>
       </nav>
 
       {d.aba === "fila" && (
@@ -1075,7 +1075,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
       </details>
       )}
       {d.aba === "config" && d.semana && <PreviaSemana s={d.semana} />}
-      {d.aba === "config" && <p className="mt-2 text-xs text-muted">Os vídeos longos do YouTube (Resumo da semana e Lista) ficam na aba <Link to="/admin/videos/longos" className="text-acc underline">Longos</Link>.</p>}
+      {d.aba === "config" && <p className="mt-2 text-xs text-muted">Os vídeos longos do YouTube (Resumo da semana e Lista) ficam na aba <Link to="/admin/videos/youtube" className="text-acc underline">YouTube</Link>.</p>}
     </>
   );
 }

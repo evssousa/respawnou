@@ -648,7 +648,7 @@ sem prazo.
 **Pronto quando:** na VPS, um Resumo criado à mão (3 blocos) passa de `aprovado` a `pronto`; matar o processo no meio e
 rodar de novo retoma da parte seguinte; o vertical normal continua funcionando.
 
-### VH8 (G) Painel do horizontal (`/admin/videos/longos`, aba "Longos" em `/admin/videos`) ✅ (2026-12-01; falta o dono usar no ar)
+### VH8 (G) Painel do horizontal ✅ (2026-12-01; **substituído em 2026-12-01 pela página nova `/admin/videos/youtube`, ver `video-horizontal-pagina.md`; `/admin/videos/longos` agora só redireciona**; falta o dono usar no ar)
 
 Feito: rota `app/routes/admin/videos-longos.tsx` (lista + `:id`), aba "Longos (YouTube)" em `/admin/videos` (o bloco
 provisório do VH7 na Configuração saiu). Lista com "+ Novo resumo" (3/5/7 notícias) e "+ Nova lista" (artigos dos últimos
