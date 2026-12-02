@@ -3,6 +3,8 @@
 Criado em 2026-11-22 pelo planejador. Status: ⏳ aprovado para execução, **antes do pedido do AdSense e antes de
 qualquer outra demanda**. Complementa `adsense.md` (aprovação e consentimento) e `arcade.md` (regra dos jogos).
 
+> **Atualização (2026-12-02):** o card de anúncios, os IDs dos blocos e o botão "Ver espaços" saíram de `/admin/config` e agora ficam em **Anúncios → AdSense** (`/admin/anuncios/adsense`). Onde este documento diz `/admin/config`, leia esse endereço.
+>
 > **Status (2026-11-22):** fase A (AN2 a AN12) implementada e testada em modo "ver espaços" (375 e 1440 px). Tudo fica inerte (nada no HTML) até existirem `ADSENSE_CLIENT`, o interruptor e os 4 IDs de bloco em `/admin/config`. AN1 (PageSpeed) ficou como pendência do dono (a API pública recusou por cota); AN13 falta só o dono olhar as capturas.
 
 ## Objetivo

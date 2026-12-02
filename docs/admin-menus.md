@@ -1,6 +1,6 @@
 # Plano: juntar menus do painel /admin (módulo copiável `app/admin-menus/`)
 
-Status: ✅ AM1–AM9 feitos em 2026-12-02 (typecheck, test:menus e build ok); faltam AM10 (AdSense em Anúncios), AM11 (teclado/Lighthouse) e AM12 (capturas). Planejado em 2026-12-02 (planejador). Piloto: respawnou. Depois: vibecoin e criasite (seção "Como levar para outro
+Status: ✅ AM1–AM9 feitos em 2026-12-02 (typecheck, test:menus e build ok); AM10 feito (AdSense em Anúncios → AdSense); faltam AM11 (teclado/Lighthouse) e AM12 (capturas). Planejado em 2026-12-02 (planejador). Piloto: respawnou. Depois: vibecoin e criasite (seção "Como levar para outro
 site"). O painel do animeprofile é diferente e fica fora.
 
 ## Objetivo

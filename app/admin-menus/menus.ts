@@ -32,6 +32,7 @@ export const MENUS: Grupo[] = [
     abas: [
       { id: "patrocinado", rotulo: "Patrocinado", to: "/admin/patrocinado", prefixos: ["/admin/patrocinado"] },
       { id: "receita", rotulo: "Receita", to: "/admin/receita", prefixos: ["/admin/receita"] },
+      { id: "adsense", rotulo: "AdSense", to: "/admin/anuncios/adsense", prefixos: ["/admin/anuncios/adsense"] },
     ],
   },
   {
@@ -43,7 +44,7 @@ export const MENUS: Grupo[] = [
       { id: "robo", rotulo: "Robô", to: "/admin/robo", prefixos: ["/admin/robo"] },
       { id: "fila", rotulo: "Fila de pautas", to: "/admin/fila", prefixos: ["/admin/fila"] },
       { id: "fontes", rotulo: "Fontes", to: "/admin/fontes", prefixos: ["/admin/fontes"] },
-      { id: "geral", rotulo: "Geral", to: "/admin/config", prefixos: ["/admin/config"] },
+      { id: "geral", rotulo: "Ajustes", to: "/admin/config", prefixos: ["/admin/config"] },
     ],
   },
 ];

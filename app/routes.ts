@@ -78,6 +78,7 @@ export default [
       route("patrocinado", "routes/admin/patrocinado.tsx"),
       route("patrocinado/:id", "routes/admin/patrocinado-pedido.tsx"),
       route("receita", "routes/admin/receita.tsx"),
+      route("anuncios/adsense", "routes/admin/anuncios-adsense.tsx"),
     ]),
     layout("routes/admin/grupo.tsx", { id: "admin-grupo-config" }, [
       route("robo", "routes/admin/robot.tsx"),

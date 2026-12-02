@@ -1,4 +1,4 @@
-// Configuração dos blocos de anúncio (painel /admin/config): interruptor geral e os 4 números dos blocos do AdSense.
+// Configuração dos blocos de anúncio (painel /admin/anuncios/adsense): interruptor geral e os 4 números dos blocos do AdSense.
 // Fica na tabela settings (sem migration). Cache de 60 s; sem banco (dados de exemplo) devolve tudo desligado.
 import { db, hasDatabase, json, query } from "./db.server";
 import type { AdsConfig, AdUnit } from "./ads";

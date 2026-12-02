@@ -13,6 +13,7 @@ assert.equal(t("/admin/tiktok"), "redes/tiktok");
 assert.equal(t("/admin/instagram"), "redes/instagram");
 assert.equal(t("/admin/patrocinado/7"), "anuncios/patrocinado");
 assert.equal(t("/admin/receita"), "anuncios/receita");
+assert.equal(t("/admin/anuncios/adsense"), "anuncios/adsense");
 assert.equal(t("/admin/config"), "config/geral");
 assert.equal(t("/admin/fila"), "config/fila");
 assert.equal(t("/admin/login"), "null/-");
