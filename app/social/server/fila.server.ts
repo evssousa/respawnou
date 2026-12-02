@@ -143,9 +143,16 @@ async function carregar(id: number): Promise<LinhaFila | null> {
  * A tentativa anterior desta linha já criou um contêiner: ele foi publicado? A Meta às vezes PUBLICA e mesmo assim devolve erro
  * (ex.: "Application request limit reached" no media_publish); sem esta conferência o post saía de novo a cada nova tentativa
  * (posts duplicados e triplicados em 2026-11-26).
- * "sim" = já está no Instagram (a linha é marcada como publicada); "nao" = pode enviar; "incerto" = não deu para conferir agora.
+ * "sim" = já está no Instagram (a linha é marcada como publicada); "nao" = pode enviar; "incerto" = não deu para conferir agora;
+ * "limite" = a própria conferência bateu no limite da API da Meta (vale para o app todo: pausa a fila em vez de marcar cada linha).
  */
-async function conferirContainer(l: LinhaFila, token: string | null): Promise<"sim" | "nao" | "incerto"> {
+/** O erro é o limite de requisições da Meta (vale para o app inteiro, então todas as linhas esbarram nele ao mesmo tempo). */
+function limiteDaApi(e: unknown): boolean {
+  const a = classificar(e).acao;
+  return a === "limite" || a === "pausa";
+}
+
+async function conferirContainer(l: LinhaFila, token: string | null): Promise<"sim" | "nao" | "incerto" | "limite"> {
   const legenda = (l.caption ?? "").trim().slice(0, 60);
   const mesmaLegenda = (x: { caption?: string }) => legenda.length >= 20 && (x.caption ?? "").trim().slice(0, 60) === legenda;
   const marcar = async (m: { id: string; permalink?: string } | undefined, como: string) => {
@@ -161,8 +168,8 @@ async function conferirContainer(l: LinhaFila, token: string | null): Promise<"s
         await marcar(m, "contêiner publicado");
         return "sim";
       }
-    } catch {
-      return "incerto";
+    } catch (e) {
+      return limiteDaApi(e) ? "limite" : "incerto";
     }
   }
   // 2) Feed: já existe no perfil um post com a mesma legenda? Pega o que o item 1 não pega (contêiner de uma tentativa mais antiga,
@@ -174,7 +181,8 @@ async function conferirContainer(l: LinhaFila, token: string | null): Promise<"s
         await marcar(m, "mesma legenda no perfil");
         return "sim";
       }
-    } catch {
+    } catch (e) {
+      if (limiteDaApi(e)) return l.container_id || l.attempts > 0 ? "limite" : "nao";
       return l.container_id || l.attempts > 0 ? "incerto" : "nao";
     }
   }
@@ -187,8 +195,17 @@ async function enviar(l: LinhaFila, conta: Conta, token: string): Promise<void> 
   const antes = await conferirContainer(l, token);
   console.log(`[social] enviar linha ${l.id} (matéria ${l.post_id}, ${l.kind}, tentativa ${l.attempts + 1}): conferência antes = ${antes}`);
   if (antes === "sim") return;
+  if (antes === "limite") {
+    // Limite da API: pausa a fila 1 h e devolve a linha para "na fila", sem gravar erro (senão toda linha da fila ficava com a mesma mensagem).
+    await pausar(1, "Limite de requisições da API do Instagram: fila pausada por 1 h (as conferências também esbarram nele).");
+    await exec("UPDATE social_posts SET status = 'pending', locked_at = NULL WHERE id = ?", [l.id]);
+    return;
+  }
   if (antes === "incerto") {
-    await exec("UPDATE social_posts SET status = 'failed', error = ?, next_try_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE), locked_at = NULL WHERE id = ?", ["não deu para conferir se a tentativa anterior foi publicada; confiro de novo em 30 min", l.id]);
+    // Conta como tentativa: depois de 3 conferências sem resposta a linha para de tentar e pede conferência manual (antes repetia para sempre).
+    const tent = l.attempts + 1;
+    const msg = tent >= 3 ? "não consegui conferir se já foi publicada: veja no perfil do Instagram; se não estiver lá, use Postar agora" : "não deu para conferir a tentativa anterior; confiro de novo em 30 min";
+    await exec("UPDATE social_posts SET status = 'failed', attempts = ?, error = ?, next_try_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE), locked_at = NULL WHERE id = ?", [tent, msg, l.id]);
     return;
   }
   try {
@@ -251,7 +268,7 @@ async function recuperarPresas(token: string | null): Promise<void> {
     const r = await conferirContainer(l, token);
     if (r === "sim") continue;
     // Não publicada: volta para a fila. Sem como conferir agora: espera 30 min (o envio confere de novo antes de postar).
-    if (r === "nao") await exec("UPDATE social_posts SET status = 'pending', locked_at = NULL WHERE id = ?", [l.id]);
+    if (r === "nao" || r === "limite") await exec("UPDATE social_posts SET status = 'pending', locked_at = NULL WHERE id = ?", [l.id]);
     else await exec("UPDATE social_posts SET status = 'failed', next_try_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE), locked_at = NULL WHERE id = ?", [l.id]);
   }
 }

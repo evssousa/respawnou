@@ -161,8 +161,8 @@ async function conferirAnterior(l: LinhaTikTok, conta: ContaTikTok, token: strin
 }
 
 async function adiarIncerto(l: LinhaTikTok) {
-  await exec("UPDATE social_posts SET status = 'failed', error = ?, next_try_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE), locked_at = NULL WHERE id = ?", [
-    "não deu para conferir se a tentativa anterior foi publicada; confiro de novo em 30 min",
+  await exec("UPDATE social_posts SET status = 'failed', attempts = attempts + 1, error = ?, next_try_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE), locked_at = NULL WHERE id = ?", [
+    l.attempts + 1 >= 3 ? "não consegui conferir se já foi publicada: veja no app do TikTok e use Postar agora se não estiver lá" : "não deu para conferir a tentativa anterior; confiro de novo em 30 min",
     l.id,
   ]);
 }
