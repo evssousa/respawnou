@@ -35,6 +35,7 @@ e o que vem a seguir.
 | [modulo-video.md](modulo-video.md) | Guia permanente do módulo de vídeos e checklist para copiar para outro site (núcleo × do site, campos de `app/marca.ts`) |
 | [video-melhorias.md](video-melhorias.md) | Plano (2026-11-24): melhorias dos vídeos curtos em 13 etapas: cartões de dados animados, legenda com destaque, 3 ganchos + pergunta, pronúncia e pausas, efeitos sonoros, séries fixas, métricas dos Reels, montagem em partes, arquivo de marca único (módulo copiável) |
 | [video-horizontal.md](video-horizontal.md) | **Plano (2026-11-30):** vídeo horizontal 1920×1080 para o YouTube: "Resumo da semana" (dom, 5–6 min, #7→#1 das mais lidas) e "Artigo-lista" (qui, semana sim semana não), receita de retenção fixa, render por partes, trailers automáticos da Steam (também no vertical dividido), cortes verticais com a mesma voz (0 crédito), calendário, notícia quente sem revisão, orçamento ElevenLabs, migration 024; **VH0 = protótipo local primeiro** (voz do Windows), VH0–VH15 |
+| [video-horizontal-pagina.md](video-horizontal-pagina.md) | **Plano (2026-12-01):** página nova e guiada do gerador de vídeos do YouTube (Resumo e Lista) em `/admin/videos/youtube`: 4 passos (Escolher → Conferir → Montar → Publicar), situação do vídeo em uma frase, prévia das notícias com selo TRAILER/SÓ IMAGENS antes de criar, roteiro simplificado com "Ajustes avançados" e "Falta corrigir" ao vivo, montagem com etapas nomeadas, checklist "Publicar"; sem migration; passos YP0–YP13 |
 | [video-tela-dividida.md](video-tela-dividida.md) | Plano (2026-11-26): vídeo vertical em tela dividida quando há vídeo enviado (vídeo em cima desde o quadro 0, capa ou imagem por cena embaixo com alinhamento 9:8, legenda na divisa), passos DV1–DV11 |
 
 ## Status
@@ -114,10 +115,16 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
 | 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | ✅ fase A no ar (2026-11-29): TT0 a TT15; vídeos vão para a caixa de entrada do app e o dono publica público (funciona sem auditoria). Fase B (publicar direto, TT16–TT18) é opcional; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
 | 7 | **Vídeo horizontal (YouTube longo)** + cortes verticais + trailer automático da Steam (`video-horizontal.md`, VH0–VH15; migration 024) | 🚧 VH0 feito (2026-11-30): protótipo `scripts/video/saida/resumo-teste/resumo.mp4` (2:39); **VH0 e VH1 feitos** (animações aprovadas; montagem de 37 → 12 min no PC); **VH2 feito** (2026-12-01: Guias, Promoções e Lançamentos fora da escolha automática; séries grátis/lançamentos escondidas); **VH3 feito** (2026-12-01: `app/video/fontes/steam.server.ts`, trailer + imagens + arte com cache de 7 dias e análise do trailer guardada); **VH4 feito** (2026-12-01: o 1º roteiro de um vídeo vertical busca sozinho o trailer da Steam e liga a tela dividida; painel com "Outro trailer" e "Buscar trailer na Steam"); **VH5 feito no código** (2026-12-01: roteiro longo pelo Gemini com montagem, validação e 1 correção; falta 1 rodada com a chave real); **VH6 feito no código** (2026-12-01: seleção das mais lidas, prévia em Vídeos → Configuração); **VH7 feito no código** (2026-12-01: migration 024, fila do longo com retomada, voz da ElevenLabs com cache, painel provisório em Vídeos → Configuração); **VH8 feito** (2026-12-01: painel `/admin/videos/longos` com lista, editor por bloco, montagem com cancelar e pronto com copiar); **VH9 feito** (2026-12-01: capítulos na regra do YouTube, créditos por trailer, links com UTM, tags, escolha da arte da miniatura entre 4 e "Refazer miniaturas" sem montar de novo); **VH10 feito no código** (2026-12-01: longo pronto cria 3 cortes verticais já aprovados com a voz do cache do longo, chip "#N DA SEMANA", trailer do bloco na tela dividida, fila do TikTok aceita vários cortes da mesma matéria pela migration 025; lista dos cortes no painel); **VH11 feito no código** (2026-12-01: Lista lê o formato do artigo (ranking 7..1, 1..N ou lista comum), vinheta "LISTA" + título, blocos de 60–90 palavras, prévia "AINDA VEM: <item mais forte>" na lista comum, sugestão do artigo-lista mais lido das 2 semanas no painel); **VH12 feito no código** (2026-12-01: rascunho automático do Resumo no sábado 3h e da Lista na quarta 3h da semana A; sem aprovação até domingo 9h o Resumo não sai; cada corte com data de saída no TikTok pela tabela da Decisão 10; migration 026); **VH13 feito no código** (2026-12-01: notícia quente vertical sem revisão: automática com 150+ visitas nas 3 primeiras horas na qui/sáb da semana B ou pelo botão na matéria; precisa de trailer; confere números e rumor e aprova sozinha; no máximo 2 por semana; "Tirar do ar" no painel); **VH14 e VH15 adiados** (decisão do dono, 2026-12-01: primeiro usar o que existe; YouTube pela API e animeprofile ficam para depois) |
+| 7 | **Página nova do gerador do YouTube** (`video-horizontal-pagina.md`, YP0–YP13): fluxo guiado em 4 passos em `/admin/videos/youtube`, a antiga fica até o dono aprovar | ⏳ planejado (2026-12-01) |
 | 9 | **Patrocinado, melhorias** (2026-11-28): preços no painel, modelos de resposta, antecipar fim/varredura, prorrogação pelo link + aviso 15 dias, tela `/admin/receita` com CSV (migration 020) | ✅ |
 
 ## Próximos passos
 
+- **Página nova do gerador do YouTube (`video-horizontal-pagina.md`, planejado 2026-12-01):** o dono achou o painel dos
+  vídeos longos confuso. Implementar YP0 → YP12 na ordem (rota nova `/admin/videos/youtube` em paralelo à antiga; sem
+  migration; 4 acréscimos pequenos no servidor no YP2), mandar as capturas do YP12 ao dono e, com a aprovação, YP13
+  (antiga redireciona). YP5, YP7 e YP10 rendem mais em `/model opus`. Até lá, a tela antiga segue valendo para o 1º
+  Resumo automático de sábado 05/12.
 - **Vídeo horizontal:** VH0 a VH13 feitos (2026-12-01); falta a 1ª montagem na VPS (ver Pendências suas). Conferir no próximo vídeo vertical de matéria com jogo ligado
   se o trailer entrou sozinho (selo "TRAILER AUTOMÁTICO (STEAM)"). Agora: usar e testar na VPS (ver Pendências suas). **Adiados pelo dono (2026-12-01):** VH14 (YouTube pela API; recomendado só
   depois de 4 Resumos subidos à mão) e VH15 (levar ao animeprofile). Plano em [video-horizontal.md](video-horizontal.md).
@@ -181,6 +188,11 @@ Em ordem (atualizado em 2026-11-22):
     verificado.
 
 ## Pendências suas
+
+- **Página nova do YouTube (2026-12-01, `video-horizontal-pagina.md`):** responder, se quiser, as 6 decisões do fim do
+  plano (rota nova em paralelo, marcas do checklist no navegador, trocar notícias antes de criar, salvar rascunho com
+  pendências, "fato ou rumor" à vista, nome "YouTube" no menu); sem resposta, seguem as recomendações. Depois do YP12:
+  olhar as capturas (celular e computador) e aprovar a tela nova para a antiga sair.
 
 - **Vídeo horizontal, notícia quente (VH13, 2026-12-01):** testar uma vez pelo botão "Notícia quente (sai sem revisão)" na
   edição de uma notícia com jogo da Steam: o vertical tem de sair com o trailer em cima, sem você aprovar, e entrar no

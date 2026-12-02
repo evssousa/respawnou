@@ -142,6 +142,9 @@ export default function VideosLongos({ loaderData: d }: Route.ComponentProps) {
   return (
     <>
       <PageTitle aside={<Link to="/admin/videos" className="font-mono text-xs text-muted hover:text-acc">← Vídeos verticais</Link>}>Vídeos longos (YouTube)</PageTitle>
+      <Notice>
+        Tela nova em teste: <Link to="/admin/videos/youtube" className="text-acc underline">abrir em Vídeos do YouTube</Link>.
+      </Notice>
       {d.msg && MSG[d.msg] && <Notice>{MSG[d.msg]}</Notice>}
       {d.erro && <Notice tone="warn">{d.erro}</Notice>}
       {d.modo === "lista" ? <Lista longos={d.longos} artigos={d.artigos} sugestao={d.sugestao} calendario={d.calendario} busy={busy} /> : <Editor l={d.l} artes={d.artes} cortes={d.cortes} avisos={d.avisos} credito={d.credito} busy={busy} />}

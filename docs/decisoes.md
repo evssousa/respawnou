@@ -2,6 +2,20 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-12-01 — Página nova e guiada do gerador de vídeos do YouTube (`video-horizontal-pagina.md`)
+
+- **Dono:** "Achei o gerador de vídeos longos confuso." Causas achadas no código: tudo na mesma tela sem ordem, jargão
+  interno (gancho, bloco, cena, clima, prévia, cortes, PRAZO), tamanho em palavras e não em tempo, validação que recusa
+  salvar e **perde o texto digitado** (redirect), Resumo criado às cegas, estado sem história e sem "publicado", pronto
+  sem sequência de publicação, montagem com "Parte 4 de 9".
+- **Plano (recomendações, valem até o dono dizer outra coisa):** rota nova `/admin/videos/youtube` em paralelo (a antiga
+  fica até a aprovação e depois redireciona), fluxo em 4 passos (Escolher → Conferir → Montar → Publicar) com um único
+  botão principal por tela; prévia das notícias com selo TRAILER/SÓ IMAGENS e reservas antes de criar; avançado
+  recolhido; "Falta corrigir" ao vivo com link até o campo; salvar rascunho mesmo com pendências (só aprovar exige tudo
+  certo); checklist "Publicar" com marcas no navegador e "publicado" no banco (colunas `youtube_id`/`youtube_status` da
+  024, sem migration). Servidor: só 4 acréscimos compatíveis (`criarLongo` com `postIds`, `salvarLongo` com
+  `exigirValido`, `marcarPublicado`, `previaDaLista`).
+
 
 
 
