@@ -45,7 +45,7 @@ export interface BlocoLongo {
   /** Índice da matéria/item no pedido (na Lista, o item do artigo; não muda ao reordenar). */
   materia?: number;
   /** Materiais já baixados (caminhos locais no teste; no servidor, /media/...). */
-  materiais?: { trailer?: string; imagens: string[]; arte?: string; credito?: string; publishers?: string[] };
+  materiais?: { trailer?: string; imagens: string[]; arte?: string; credito?: string; publishers?: string[]; /** De onde veio o trailer: loja da Steam ou o vídeo incorporado na matéria. */ origem?: "steam" | "materia" };
 }
 
 /** Formato do Artigo-lista (VH11), lido do artigo: ranking (intertítulos numerados) e o sentido da contagem. */

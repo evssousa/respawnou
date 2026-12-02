@@ -158,6 +158,8 @@ export const MARCA = {
      *  (cache de 7 dias); "nenhuma" = só imagens (sites sem fonte oficial de vídeo, como o animeprofile). */
     longo: {
       fonteVideo: "steam" as "steam" | "nenhuma",
+      /** Sem trailer na Steam, usa o vídeo do YouTube incorporado na própria matéria (baixa com o yt-dlp do servidor; falhou = só imagens). */
+      videoDaMateria: true,
       /** 3 hashtags em minúsculas no fim da descrição do YouTube (decisão de 2026-11-29). */
       hashtags: ["games", "noticiasdegames", "gamesbr"],
       /** Tags fixas do YouTube (somadas aos nomes dos jogos). */

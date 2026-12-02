@@ -64,7 +64,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       nome: nomeDoLongo(l),
       sit,
       dados,
-      comTrailer: blocos.filter((b) => b.appid).length,
+      comTrailer: blocos.filter((b) => b.appid || l.itens.some((i) => i.postId === b.postId && i.temVideo)).length,
       total: blocos.length,
       mostrarMedidor: !!l.script && l.status !== "pronto",
       duracao: mmss(l.duration_s),

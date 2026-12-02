@@ -44,7 +44,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       periodo,
       erroBusca,
       jaExiste,
-      noticias: noticias.map((c) => ({ postId: c.postId, titulo: c.titulo, views: c.views, jogo: c.jogo, appid: c.appid })),
+      noticias: noticias.map((c) => ({ postId: c.postId, titulo: c.titulo, views: c.views, jogo: c.jogo, appid: c.appid, temVideo: !!c.temVideo })),
     };
   }
   const artigos = await artigosParaLista({ orcamentoMs: 12_000 }).catch(() => [] as ArtigoParaLista[]);
@@ -140,7 +140,7 @@ function EscolherResumo({ d, enviando, substituiId }: { d: ResumoData; enviando:
   const [aviso, setAviso] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const n = marcadas.size;
-  const comTrailer = d.noticias.filter((x) => marcadas.has(x.postId) && x.appid).length;
+  const comTrailer = d.noticias.filter((x) => marcadas.has(x.postId) && (x.appid || x.temVideo)).length;
   const est = estimativaLongo("resumo", n);
   const periodo = `${dataCurta(d.periodo.ini)} a ${dataCurta(d.periodo.fim)}`;
   const mudar = (id: number, marcar: boolean) => {
@@ -187,6 +187,7 @@ function EscolherResumo({ d, enviando, substituiId }: { d: ResumoData; enviando:
                     posicao={`#${i + 1}`}
                     marcar={{ name: "post", value: String(x.postId), checked: marcadas.has(x.postId), onChange: (v) => mudar(x.postId, v), rotulo: `Incluir: ${x.titulo}` }}
                     appid={x.appid}
+                    videoMateria={!x.appid && x.temVideo}
                     titulo={x.titulo}
                     apoio={`${x.views.toLocaleString("pt-BR")} visitas${x.jogo ? ` · ${x.jogo}` : ""}`}
                   />
@@ -194,7 +195,7 @@ function EscolherResumo({ d, enviando, substituiId }: { d: ResumoData; enviando:
               ))}
             </ul>
             {aviso && <p role="alert" className="text-xs text-warn">{aviso}</p>}
-            <p className="text-xs text-muted">Padrão: trailer em todos os itens. Notícias sem jogo na Steam só entram para completar 4 itens, com as imagens da matéria.</p>
+            <p className="text-xs text-muted">Padrão: trailer em todos os itens: o da Steam ou, sem ele, o vídeo do YouTube que a própria matéria tem (selo VÍDEO DA MATÉRIA). Notícias sem nenhum dos dois só entram para completar 4 itens, com as imagens da matéria.</p>
           </Form>
         )}
       </section>

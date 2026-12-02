@@ -55,9 +55,9 @@ export function tituloYoutube(t: string, r: Pick<RoteiroLongo, "tipo" | "edicao"
 const publisherDoCredito = (c?: string) => (c ?? "").replace(/^trailers?:\s*/i, "").replace(/\s*\(steam\)\s*$/i, "").replace(/^steam$/i, "").trim();
 
 /** Uma linha por trailer usado: "Hollow Knight: Silksong (Team Cherry)". */
-export function creditosTrailers(blocos: BlocoLongo[]): string[] {
+export function creditosTrailers(blocos: BlocoLongo[], origem?: "steam" | "materia"): string[] {
   const linhas = blocos
-    .filter((b) => b.materiais?.trailer)
+    .filter((b) => b.materiais?.trailer && (!origem || (b.materiais.origem ?? "steam") === origem))
     .map((b) => {
       const pub = (b.materiais?.publishers?.length ? b.materiais.publishers.slice(0, 2).join(", ") : publisherDoCredito(b.materiais?.credito)) || "";
       const jogo = b.jogo ?? b.titulo_curto;
@@ -106,13 +106,15 @@ export function textoYoutube(
     vistos.add(b.url);
     links.push(r.tipo === "resumo" ? `#${b.posicao} ${b.titulo_curto}: ${comUtm(b.url, campanha)}` : comUtm(b.url, campanha));
   }
-  const creditos = creditosTrailers(r.blocos);
+  const creditos = creditosTrailers(r.blocos, "steam");
+  const creditosMateria = creditosTrailers(r.blocos, "materia");
   const linhas = [
     r.youtube.resumo,
     "",
     ...(capitulos.length ? [...capitulos.map((c) => `${mmss(c.t)} ${c.rotulo}`), ""] : []),
     ...(links.length ? [r.tipo === "resumo" ? "Matérias citadas:" : "Matéria completa:", ...links, ""] : []),
     ...(creditos.length ? [`Trailers: material de divulgação (Steam) de ${creditos.join(" · ")}.`] : []),
+    ...(creditosMateria.length ? [`Vídeos de divulgação incorporados nas matérias (YouTube): ${creditosMateria.join(" · ")}.`] : []),
     o.avisoVoz ?? "",
     "",
     (o.hashtags ?? []).slice(0, 3).map((h) => `#${h.replace(/^#/, "").replace(/\s+/g, "")}`.toLocaleLowerCase("pt-BR")).join(" "),

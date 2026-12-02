@@ -15,6 +15,10 @@ RUN npm run build && npm prune --omit=dev \
 FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
+# yt-dlp: baixa o vídeo do YouTube que a matéria tem incorporado (trailer quando a Steam não tem). Sem ele (ou se o download
+# falhar), o item do vídeo segue só com as imagens: por isso a instalação não derruba o build.
+RUN (curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o /usr/local/bin/yt-dlp && chmod 0755 /usr/local/bin/yt-dlp) \
+ || echo "yt-dlp não instalado: vídeos das matérias ficam desligados"
 WORKDIR /app
 # MEDIA_DIR: imagens e vídeos das matérias ficam num volume (/srv/sites/respawnou/media no servidor).
 ENV NODE_ENV=production PORT=3000 MEDIA_DIR=/data/media

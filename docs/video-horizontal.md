@@ -947,3 +947,24 @@ calendário), 1º Resumo real subido no YouTube (capítulos aparecem, miniaturas
 ## Trailer em todos os blocos (2026-12-01)
 
 O Resumo escolhe só matérias com trailer da Steam; as sem trailer entram apenas para completar `SELECAO.minBlocos` (4) blocos, para o vídeo ficar sempre parecido com o exemplo. O editor do longo mostra um aviso (não bloqueia) quando algum bloco está sem trailer, mais forte se forem mais da metade. Lista: os itens vêm do artigo, então o aviso é o recurso (ligar o jogo/appid). Teste: `scripts/video/testes/selecao.teste.ts`.
+
+## Vídeo da própria matéria como trailer (2026-12-01)
+
+Pedido do dono: item sem trailer na Steam usa o vídeo do YouTube que a **própria matéria** tem incorporado (bloco `video` do
+corpo), em vez de ficar só com imagens. Decisão do dono: não precisa avisar o canal no editor, só informar que o vídeo vem da
+matéria (selo **VÍDEO DA MATÉRIA**); a maioria é trailer.
+
+Feito: `app/video/fontes/video-materia.ts` (puro: `youtubeIdDoCorpo`, `argsYtDlp`) e `video-materia.server.ts`
+(`videoDaMateria(postId)`: yt-dlp do servidor, só os 90 s iniciais, até 720p e 120 MB, cache de 7 dias em
+`MEDIA_DIR/video/fontes/yt-<id>/`, falha lembrada por 6 h, nunca lança erro; canal e título pelo oEmbed, sem chave).
+`materiaisDoBloco` (fila-longo): sem trailer da Steam e no **Resumo**, tenta o vídeo da matéria (`materiais.origem = "materia"`,
+crédito "Trailer: <canal>"). A seleção (`selecao.ts`) conta `temVideo` como trailer (mesma prioridade das com appid); o selo
+aparece no Passo 1, na Ordem do vídeo e no card do item; a descrição do YouTube cita "Vídeos de divulgação incorporados nas
+matérias (YouTube): jogo (canal)" separado dos da Steam. `MARCA.video.longo.videoDaMateria` (padrão ligado) desliga tudo.
+Dockerfile instala o `yt-dlp` (se a instalação falhar o build segue e o recurso fica inerte).
+
+Limites: (1) **Lista** não usa (o vídeo é do artigo inteiro, não de cada item); (2) os **vídeos curtos (cortes)** desses itens
+continuam em tela cheia, sem o trailer em cima; (3) o YouTube pode bloquear o IP do servidor ("confirme que não é um robô"): se
+acontecer, o item segue só com as imagens (log `[video] yt-dlp: ...`); o remédio é um `cookies.txt` do dono em `YTDLP_COOKIES`
+(caminho no servidor); (4) **não testado com o yt-dlp real** (o ambiente de desenvolvimento não pôde baixar o binário): o 1º
+teste é na VPS. Teste: `scripts/video/testes/video-materia.teste.ts`.

@@ -199,7 +199,7 @@ function Escrevendo({ l }: { l: Longo }) {
       </Card>
       <ul className="flex flex-col divide-y divide-line border border-line opacity-60">
         {l.itens.map((it, k) => (
-          <LinhaItem key={`${it.postId}-${k}`} posicao={l.tipo === "resumo" ? `#${l.itens.length - k}` : k + 1} appid={it.appid} titulo={it.jogo ?? it.titulo} />
+          <LinhaItem key={`${it.postId}-${k}`} posicao={l.tipo === "resumo" ? `#${l.itens.length - k}` : k + 1} appid={it.appid} videoMateria={!it.appid && !!it.temVideo} titulo={it.jogo ?? it.titulo} />
         ))}
       </ul>
     </div>
@@ -254,7 +254,9 @@ function Editor({ l, r, artes, problemas: inicial, credito, busy }: { l: Longo; 
   const est = estimativaLongo(r.tipo, r.blocos.length, r.previas.length);
   const custo = caracteresDoLongo(r);
   const sobra = credito.limite - credito.usados;
-  const comTrailer = r.blocos.filter((b) => b.appid).length;
+  // Trailer: o da Steam ou o vídeo do YouTube que a própria matéria tem (informado no selo).
+  const videoMateria = (b: BlocoLongo) => !b.appid && !!l.itens.find((i) => i.postId === b.postId)?.temVideo;
+  const comTrailer = r.blocos.filter((b) => b.appid || videoMateria(b)).length;
   const rank = mostraRanking(r);
   const pos = (b: BlocoLongo, i: number) => (rank ? `#${b.posicao}` : String(i + 1));
   const retomar = l.status === "falhou" && !!l.partes?.feitas.length;
@@ -276,6 +278,7 @@ function Editor({ l, r, artes, problemas: inicial, credito, busy }: { l: Longo; 
                   key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`}
                   posicao={pos(b, i)}
                   appid={b.appid}
+                  videoMateria={videoMateria(b)}
                   titulo={b.titulo_curto}
                   apoio={`≈ ${segundosDaFala(palavrasDoBloco(b))} s${b.jogo ? ` · ${b.jogo}` : ""}`}
                   acoes={
@@ -294,10 +297,11 @@ function Editor({ l, r, artes, problemas: inicial, credito, busy }: { l: Longo; 
             {comTrailer < r.blocos.length && (
               <p className="text-xs text-body">Itens SÓ IMAGENS usam as fotos da matéria. Para ter trailer, ligue o jogo da Steam na matéria (Matérias → editar → Jogo) ou troque as notícias.</p>
             )}
+            {r.blocos.some(videoMateria) && <p className="text-xs text-body">Itens VÍDEO DA MATÉRIA usam como trailer o vídeo do YouTube que a própria matéria tem; se o download falhar na montagem, o item segue só com as imagens.</p>}
           </section>
 
           {r.blocos.map((b, i) => (
-            <ItemCard key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} tipo={r.tipo} posicao={pos(b, i)} />
+            <ItemCard key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} tipo={r.tipo} posicao={pos(b, i)} videoMateria={videoMateria(b)} />
           ))}
 
           <AberturaEFinal r={r} />
@@ -378,7 +382,7 @@ function ContadorLetras({ id, inicial, max }: { id: string; inicial: string; max
   return <span className={n > max ? "text-warn" : "text-muted"}>{n}/{max}</span>;
 }
 
-function ItemCard({ b, i, tipo, posicao }: { b: BlocoLongo; i: number; tipo: RoteiroLongo["tipo"]; posicao: string }) {
+function ItemCard({ b, i, tipo, posicao, videoMateria }: { b: BlocoLongo; i: number; tipo: RoteiroLongo["tipo"]; posicao: string; videoMateria: boolean }) {
   const p = `b${i}_`;
   const [textos, setTextos] = useState<string[]>([b.gancho, ...b.cenas.map((c) => c.fala)]);
   const [titulo, setTitulo] = useState(b.titulo_curto);
@@ -392,7 +396,7 @@ function ItemCard({ b, i, tipo, posicao }: { b: BlocoLongo; i: number; tipo: Rot
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {b.jogo && <span className="text-sm text-paper">{b.jogo}</span>}
           <span className="flex flex-wrap items-center gap-2">
-            <Selo tipo={b.appid ? "trailer" : "imagens"} />
+            <Selo tipo={b.appid ? "trailer" : videoMateria ? "materia" : "imagens"} />
             {b.url && <a href={b.url} target="_blank" rel="noreferrer" className="font-mono text-[11px] text-acc underline">Ler a matéria ↗</a>}
           </span>
         </div>

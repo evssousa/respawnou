@@ -1,6 +1,8 @@
 // DO SITE (adaptar ao copiar o módulo para outro site)
 // Ponte da seleção do vídeo longo com as tabelas do respawnou (docs/video-horizontal.md, VH6): posts, games e visit_pages.
 // O caminho guardado em visit_pages é o location.pathname: "/<seção>/<slug>".
+import { MARCA } from "~/marca";
+import { youtubeIdDoCorpo } from "../fontes/video-materia";
 import { limparLinks } from "~/social/core/texto";
 import { lerEntrada } from "~/social/site.server";
 import { query } from "../db";
@@ -36,13 +38,15 @@ export async function noticiasDaSemana(ini: string, fim: string, n = 7): Promise
   for (const [i, l] of linhas.entries()) {
     let imagens = 0;
     let appid = l.steam_appid ? Number(l.steam_appid) : null;
+    let temVideo = false;
     if (i < n * 4) {
       const e = await lerEntrada(l.id).catch(() => null);
+      temVideo = MARCA.video.longo.videoDaMateria !== false && !!e && youtubeIdDoCorpo(e.corpo) != null;
       imagens = e ? imagensDisponiveis(e).filter((x) => !x.src.startsWith("arte:")).length : 0;
       // O jogo sem steam_appid gravado ainda pode estar na Steam: procura pelo nome (como o vertical e a notícia quente fazem).
       if (!appid && l.name) appid = (await steamGame(l.name).catch(() => null))?.appId ?? null;
     }
-    cands.push({ postId: l.id, titulo: l.title, publicadoEm: l.published_at, views: Number(l.v ?? 0), gameId: l.game_id, jogo: l.name, appid, imagens });
+    cands.push({ postId: l.id, titulo: l.title, publicadoEm: l.published_at, views: Number(l.v ?? 0), gameId: l.game_id, jogo: l.name, appid, imagens, temVideo });
   }
   return escolherDaSemana(cands, n);
 }

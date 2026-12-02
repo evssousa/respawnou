@@ -188,6 +188,10 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
+- **Vídeo da própria matéria como trailer (2026-12-01):** depois do deploy, montar um Resumo em que alguma notícia **não** tenha
+  jogo na Steam mas tenha vídeo do YouTube incorporado: o item deve sair com o selo VÍDEO DA MATÉRIA e com o trailer na tela. Se
+  aparecer `[video] yt-dlp: ...` no log do Coolify (ex.: "confirm you're not a bot"), me mande a linha: o YouTube pode bloquear o IP
+  do servidor e aí eu configuro o `cookies.txt` (`YTDLP_COOKIES`). Sem o download, o item segue só com as imagens.
 - **Testar a página nova do YouTube (2026-12-01):** abrir `/admin/videos/youtube` e fazer um ciclo completo com um Resumo de 3 a 5
   notícias: Escolher → Conferir (estragar um item de propósito e ver o "Falta corrigir") → Aprovar → Montar (cancelar uma vez e
   aprovar de novo) → Publicar (marcar o checklist e "Marcar como publicado" com um link). Dizer o que ficou confuso. A tela antiga já

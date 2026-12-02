@@ -34,6 +34,8 @@ export interface ItemLongo {
   views: number;
   /** Na Lista: o jogo do item (intertítulo). */
   jogo?: string | null;
+  /** Resumo: a matéria tem vídeo do YouTube incorporado (trailer quando a Steam não tem). */
+  temVideo?: boolean;
 }
 
 export interface Longo {
@@ -137,7 +139,7 @@ export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; per
     escolhidas = escolhidas.filter((c) => quer.has(c.postId));
   }
   if (escolhidas.length < 3) return { erro: `só ${escolhidas.length} notícias elegíveis entre ${periodo.ini} e ${periodo.fim} (precisa de 3)` };
-  const itens: ItemLongo[] = escolhidas.map((c) => ({ postId: c.postId, titulo: c.titulo, appid: c.appid, views: c.views }));
+  const itens: ItemLongo[] = escolhidas.map((c) => ({ postId: c.postId, titulo: c.titulo, appid: c.appid, views: c.views, ...(c.temVideo ? { temVideo: true } : {}) }));
   const [u] = await query<{ n: number | null }>("SELECT MAX(edicao) AS n FROM video_longos WHERE tipo = 'resumo'");
   const edicao = Number(u?.n ?? 0) + 1;
   const r = await exec("INSERT INTO video_longos (tipo, edicao, periodo_ini, periodo_fim, origin, itens, progress, locked_at) VALUES ('resumo', ?, ?, ?, ?, ?, 'roteiro', UTC_TIMESTAMP())", [
@@ -312,13 +314,22 @@ async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
   const m = appid ? await materiaisSteam(appid) : null;
   let imagens = m?.imagens ?? [];
   let arte = m?.arte ?? undefined;
+  // Sem trailer na Steam: o vídeo do YouTube incorporado na própria matéria (só no Resumo; na Lista o vídeo é do artigo inteiro).
+  let daMateriaVideo: { arquivo: string; canal: string | null; credito: string } | null = null;
+  if (!m?.trailer && l.tipo === "resumo" && item) {
+    const { videoDaMateria } = await import("../fontes/video-materia.server");
+    daMateriaVideo = await videoDaMateria(item.postId);
+  }
   if (imagens.length < 2 && item) {
     const e = await lerEntrada(item.postId).catch(() => null);
     const daMateria = e ? imagensDisponiveis(e).map((x) => absMedia(x.src)).filter((x) => x && existsSync(x)) : [];
     imagens = [...imagens, ...daMateria].slice(0, 6);
     arte ??= daMateria[0];
   }
-  return { ...b, materiais: { trailer: m?.trailer ?? undefined, imagens, arte, credito: m?.trailer ? m.credito : undefined, publishers: m?.trailer ? m.publishers : undefined } };
+  if (daMateriaVideo) {
+    return { ...b, materiais: { trailer: daMateriaVideo.arquivo, imagens, arte, credito: daMateriaVideo.credito, publishers: daMateriaVideo.canal ? [daMateriaVideo.canal] : undefined, origem: "materia" as const } };
+  }
+  return { ...b, materiais: { trailer: m?.trailer ?? undefined, imagens, arte, credito: m?.trailer ? m.credito : undefined, publishers: m?.trailer ? m.publishers : undefined, ...(m?.trailer ? { origem: "steam" as const } : {}) } };
 }
 
 async function materiaisDosBlocos(l: Longo, r: RoteiroLongo): Promise<RoteiroLongo> {

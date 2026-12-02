@@ -86,7 +86,13 @@ const IconeImagens = () => (
   </svg>
 );
 
-export function Selo({ tipo }: { tipo: "trailer" | "imagens" }) {
+export function Selo({ tipo }: { tipo: "trailer" | "materia" | "imagens" }) {
+  if (tipo === "materia")
+    return (
+      <span title="Sem trailer na Steam: o vídeo incorporado na própria matéria entra como trailer (o canal vai nos créditos da descrição)" className="inline-flex shrink-0 items-center gap-1 border border-acc/60 px-1.5 py-0.5 font-mono text-[10px] font-bold text-acc">
+        <IconePlay /> VÍDEO DA MATÉRIA
+      </span>
+    );
   return tipo === "trailer" ? (
     <span title="Tem trailer oficial da Steam" className="inline-flex shrink-0 items-center gap-1 border border-acc px-1.5 py-0.5 font-mono text-[10px] font-bold text-acc">
       <IconePlay /> TRAILER
@@ -141,6 +147,7 @@ export function LinhaItem({
   posicao,
   marcar,
   appid,
+  videoMateria = false,
   titulo,
   apoio,
   acoes,
@@ -149,6 +156,8 @@ export function LinhaItem({
   posicao?: number | string;
   marcar?: { name: string; value: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; rotulo: string };
   appid?: number | null;
+  /** Sem appid, mas a matéria tem vídeo do YouTube que entra como trailer. */
+  videoMateria?: boolean;
   titulo: ReactNode;
   apoio?: ReactNode;
   acoes?: ReactNode;
@@ -176,7 +185,7 @@ export function LinhaItem({
         <span className="line-clamp-2 text-sm text-paper">{titulo}</span>
         {apoio && <span className="mt-0.5 block font-mono text-[11px] text-muted">{apoio}</span>}
       </span>
-      <Selo tipo={appid ? "trailer" : "imagens"} />
+      <Selo tipo={appid ? "trailer" : videoMateria ? "materia" : "imagens"} />
       {acoes && <span className="ml-auto flex shrink-0 items-center gap-1">{acoes}</span>}
     </li>
   );

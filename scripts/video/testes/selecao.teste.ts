@@ -31,6 +31,11 @@ assert.equal(mix.filter((m) => !m.appid).length, 2);
 assert.equal(mix[0].views, 900 * 0.7 > 500 ? 900 : 500, "ranking por pontos");
 // Pedido de 3 notícias: o mínimo nunca passa de n.
 assert.equal(escolherDaSemana([c(500), ...semMuitas], 3).length, 3);
+// Vídeo do YouTube na própria matéria conta como trailer: entra antes de quem não tem nada, mesmo com menos visitas.
+const comVideo = c(800, { appid: null, temVideo: true });
+const semNada = c(2000, { appid: null });
+const r4 = escolherDaSemana([semNada, comVideo, c(100), c(90), c(80)], 4);
+assert.ok(r4.some((m) => m.postId === comVideo.postId) && !r4.some((m) => m.postId === semNada.postId), "com vídeo da matéria entra; sem nada fica de fora");
 // Sem trailer e com menos de 2 imagens: fora.
 assert.equal(escolherDaSemana([c(5000, { appid: null, imagens: 1 })]).length, 0);
 // Empate: a mais recente.

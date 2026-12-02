@@ -15,6 +15,8 @@ export interface CandidatoSemana {
   appid: number | null;
   /** Imagens utilizáveis da própria matéria (capa + corpo). */
   imagens: number;
+  /** A matéria tem um vídeo do YouTube incorporado: serve de trailer quando a Steam não tem. */
+  temVideo?: boolean;
 }
 
 export interface ArtigoParaLista {
@@ -49,14 +51,17 @@ const norm = (s: string) =>
 export const chaveDoJogo = (c: CandidatoSemana) => (c.gameId ? `g${c.gameId}` : c.jogo && norm(c.jogo) ? `n${norm(c.jogo)}` : `p${c.postId}`);
 
 /** Pontos da matéria na disputa (visitas, com o desconto de quem não tem trailer). */
-export const pontosDaMateria = (c: CandidatoSemana) => c.views * (c.appid ? 1 : SELECAO.pesoSemTrailer);
+/** Tem trailer: o da Steam ou o vídeo incorporado na matéria. */
+export const temTrailer = (c: Pick<CandidatoSemana, "appid" | "temVideo">) => !!(c.appid || c.temVideo);
+
+export const pontosDaMateria = (c: CandidatoSemana) => c.views * (temTrailer(c) ? 1 : SELECAO.pesoSemTrailer);
 
 /**
  * As `n` mais lidas, no máximo 1 por jogo, preferindo as que têm trailer; sem trailer, só com 2+ imagens. Empate → a mais
  * recente. A ordem devolvida é a do ranking (0 = a número 1 da semana).
  */
 export function escolherDaSemana(cands: CandidatoSemana[], n = 7): CandidatoSemana[] {
-  const elegiveis = cands.filter((c) => c.appid || c.imagens >= SELECAO.minImagensSemTrailer);
+  const elegiveis = cands.filter((c) => temTrailer(c) || c.imagens >= SELECAO.minImagensSemTrailer);
   const cmp = (a: CandidatoSemana, b: CandidatoSemana) => pontosDaMateria(b) - pontosDaMateria(a) || b.publicadoEm.localeCompare(a.publicadoEm) || b.postId - a.postId;
   const ord = [...elegiveis].sort(cmp);
   const vistos = new Set<string>();
@@ -72,8 +77,8 @@ export function escolherDaSemana(cands: CandidatoSemana[], n = 7): CandidatoSema
   };
   // Primeiro só as com trailer (o vídeo fica sempre parecido: trailer em cada bloco); as sem trailer só entram para
   // completar o mínimo de blocos.
-  pegar(ord.filter((c) => c.appid), n);
-  pegar(ord.filter((c) => !c.appid), Math.min(n, SELECAO.minBlocos));
+  pegar(ord.filter(temTrailer), n);
+  pegar(ord.filter((c) => !temTrailer(c)), Math.min(n, SELECAO.minBlocos));
   return out.sort(cmp);
 }
 
