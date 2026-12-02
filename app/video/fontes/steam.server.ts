@@ -67,6 +67,8 @@ async function lerCache(appid: number): Promise<MateriaisSteam | null> {
     const m = JSON.parse(await readFile(join(dirFontes(), String(appid), "info.json"), "utf8")) as MateriaisSteam;
     if (!cacheValido(m.baixadoEm, Date.now())) return null;
     if (m.trailer && !existsSync(m.trailer)) return null;
+    // Sem trailer no cache: pode ter sido falha passageira (rede, ffmpeg). Tenta de novo depois de 30 min, não só em 7 dias.
+    if (!m.trailer && Date.now() - m.baixadoEm > 30 * 60_000) return null;
     if (m.imagens.some((x) => !existsSync(x))) return null;
     return { ...m, doCache: true };
   } catch {
@@ -109,6 +111,7 @@ async function baixar(appid: number): Promise<MateriaisSteam | null> {
 
   const filme = escolherFilme(d.movies as FilmeSteam[] | undefined);
   const trailer = filme && (await baixarFilme(filme, join(pasta, "trailer.mp4"))) ? join(pasta, "trailer.mp4") : null;
+  if (!trailer) console.warn(`[steam] appid ${appid}: ${filme ? `falha ao baixar o trailer (${origemDoFilme(filme)?.tipo})` : `a Steam não lista trailer baixável (${Array.isArray(d.movies) ? d.movies.length : 0} filmes)`}`);
   const imagens: string[] = [];
   const shots = ((d.screenshots as { path_full: string }[] | undefined) ?? []).slice(0, STEAM_FONTE.maxScreenshots);
   for (const s of shots) {
