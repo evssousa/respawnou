@@ -139,7 +139,7 @@ export const PROIBIDAS_LONGO = ["nesta matéria", "neste vídeo", "no vídeo de 
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** Contém a frase como palavras inteiras (sem acento): "olá" não casa dentro de "coláveis". */
-const contem = (texto: string, frase: string) => {
+export const contem = (texto: string, frase: string) => {
   const f = semAcento(frase).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(^|[^a-z0-9])${f}($|[^a-z0-9])`).test(semAcento(texto));
 };

@@ -58,6 +58,9 @@ export interface Longo {
   created_at: string;
   approved_at: string | null;
   rendered_at: string | null;
+  /** Publicado no YouTube (marcado pelo dono na página do YouTube): `youtube_status = 'publicado'` e o id do vídeo, se informado. */
+  youtube_id: string | null;
+  youtube_status: string | null;
 }
 
 const json = <T,>(v: unknown, fb: T): T => {
@@ -97,6 +100,8 @@ function linha(r: Record<string, unknown>): Longo {
     created_at: quando(r.created_at) ?? "",
     approved_at: quando(r.approved_at),
     rendered_at: quando(r.rendered_at),
+    youtube_id: (r.youtube_id as string | null) ?? null,
+    youtube_status: (r.youtube_status as string | null) ?? null,
   };
 }
 
@@ -120,10 +125,17 @@ export async function listarLongos(limite = 10): Promise<Longo[]> {
  * Cria um Resumo da semana: escolhe as `n` notícias mais lidas dos últimos 7 dias e pede o roteiro ao Gemini em segundo plano
  * (a tela se atualiza sozinha). Uma edição nova por chamada (edição = a última + 1).
  */
-export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; periodo?: { ini: string; fim: string } }): Promise<{ id: number } | { erro: string }> {
+export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; periodo?: { ini: string; fim: string }; postIds?: number[] }): Promise<{ id: number } | { erro: string }> {
   if (!hasDatabase()) return { erro: "sem banco" };
   const periodo = o.periodo ?? periodoDaSemana(horaBR(new Date()).dia);
-  const escolhidas = await noticiasDaSemana(periodo.ini, periodo.fim, Math.min(7, Math.max(3, o.n ?? 7)));
+  let escolhidas = await noticiasDaSemana(periodo.ini, periodo.fim, o.postIds ? 12 : Math.min(7, Math.max(3, o.n ?? 7)));
+  if (o.postIds) {
+    // Escolha do dono (página do YouTube): só 3 a 7, todas entre as 12 que valem agora, na ordem do ranking.
+    const quer = new Set(o.postIds);
+    if (quer.size < 3 || quer.size > 7) return { erro: "Escolha de 3 a 7 notícias." };
+    if ([...quer].some((id) => !escolhidas.some((c) => c.postId === id))) return { erro: "Uma das notícias não vale mais para esta semana. Recarregue a página." };
+    escolhidas = escolhidas.filter((c) => quer.has(c.postId));
+  }
   if (escolhidas.length < 3) return { erro: `só ${escolhidas.length} notícias elegíveis entre ${periodo.ini} e ${periodo.fim} (precisa de 3)` };
   const itens: ItemLongo[] = escolhidas.map((c) => ({ postId: c.postId, titulo: c.titulo, appid: c.appid, views: c.views }));
   const [u] = await query<{ n: number | null }>("SELECT MAX(edicao) AS n FROM video_longos WHERE tipo = 'resumo'");
@@ -237,11 +249,23 @@ export async function gerarRoteiroDoLongo(id: number): Promise<string> {
 }
 
 /** Grava o roteiro editado pelo dono (só em rascunho). Devolve "ok" ou o motivo da recusa. */
-export async function salvarLongo(id: number, roteiro: RoteiroLongo): Promise<string> {
+export async function salvarLongo(id: number, roteiro: RoteiroLongo, o: { exigirValido?: boolean } = {}): Promise<string> {
   const erros = validarRoteiroLongo(roteiro);
-  if (erros.length) return `Roteiro com problema: ${erros.join("; ")}.`;
+  // `exigirValido: false` (página do YouTube): o rascunho grava mesmo com problemas, para nunca perder o que o dono digitou.
+  if (erros.length && o.exigirValido !== false) return `Roteiro com problema: ${erros.join("; ")}.`;
   const r = await exec("UPDATE video_longos SET script = ?, status = IF(status = 'falhou', 'aguardando', status), error = NULL WHERE id = ? AND status IN ('aguardando','falhou')", [JSON.stringify(roteiro), id]);
   return r.affected ? "ok" : "Só dá para mudar o roteiro enquanto o vídeo está em rascunho.";
+}
+
+/** Marca o vídeo pronto como publicado no YouTube (o id do vídeo é opcional). */
+export async function marcarPublicado(id: number, youtubeId: string | null): Promise<boolean> {
+  const r = await exec("UPDATE video_longos SET youtube_status = 'publicado', youtube_id = ? WHERE id = ? AND status = 'pronto'", [youtubeId, id]);
+  return r.affected > 0;
+}
+
+export async function desmarcarPublicado(id: number): Promise<boolean> {
+  const r = await exec("UPDATE video_longos SET youtube_status = NULL, youtube_id = NULL WHERE id = ? AND status = 'pronto'", [id]);
+  return r.affected > 0;
 }
 
 export async function aprovarLongo(id: number): Promise<string> {

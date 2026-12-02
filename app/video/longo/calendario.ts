@@ -88,3 +88,6 @@ export function semanaPlanejada(domingo: string, cal: CalendarioLongo): Record<n
   }
   return out;
 }
+
+/** Aviso gravado no rascunho do Resumo automático que passou do prazo de aprovação (o painel reconhece por igualdade). */
+export const AVISO_PRAZO = "Passou do prazo de aprovação (domingo 9h): o Resumo desta semana não sai sozinho. Ainda dá para aprovar à mão.";

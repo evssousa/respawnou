@@ -10,7 +10,8 @@ import { criarLista, criarLongo } from "./fila-longo.server";
 import { periodoDaSemana } from "./selecao";
 import { listaMaisLida } from "./site.server";
 
-export const AVISO_PRAZO = "Passou do prazo de aprovação (domingo 9h): o Resumo desta semana não sai sozinho. Ainda dá para aprovar à mão.";
+import { AVISO_PRAZO } from "./calendario";
+export { AVISO_PRAZO };
 
 export async function rodarCalendarioLongo(agora = new Date()): Promise<string[]> {
   const cal = MARCA.video.longo.calendario;

@@ -22,7 +22,7 @@ const longo = (o: Partial<Longo>): Longo => ({
     { postId: 3, titulo: "Lords of the Fallen 2 adiado", appid: 4767480, views: 433 },
   ],
   script: roteiro, partes: null, chars: null, duration_s: null, video: null, covers: [], captions: null, error: null, attempts: 0,
-  created_at: "2026-12-01T10:00:00Z", approved_at: null, rendered_at: null, ...o,
+  created_at: "2026-12-01T10:00:00Z", approved_at: null, rendered_at: null, youtube_id: null, youtube_status: null, ...o,
 });
 const credito = { limite: 30000, usados: 6200 };
 const cor = (c: string, t: string) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="${c}"/><text x="40" y="680" fill="#fff" font-family="monospace" font-size="60">${t}</text></svg>`);

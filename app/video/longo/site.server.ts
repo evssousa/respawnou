@@ -64,16 +64,28 @@ export async function listaMaisLida(dias = 14, excluir: number[] = []): Promise<
 }
 
 /** "O jogo está na Steam?" por nome, lembrado por 6 h (cada busca são 2 chamadas à Steam). */
-const jogoNaSteam = new Map<string, { em: number; ok: boolean }>();
-async function temJogoNaSteam(jogo: string): Promise<boolean> {
+const appidPorNome = new Map<string, { em: number; appid: number | null }>();
+async function appidNaSteam(jogo: string): Promise<number | null> {
   const k = jogo.trim().toLowerCase();
-  const c = jogoNaSteam.get(k);
-  if (c && Date.now() - c.em < 6 * 3600_000) return c.ok;
+  const c = appidPorNome.get(k);
+  if (c && Date.now() - c.em < 6 * 3600_000) return c.appid;
   const r = await steamGame(jogo).catch(() => undefined);
-  if (r === undefined) return false; // falha de rede: não lembra
-  const ok = !!r;
-  jogoNaSteam.set(k, { em: Date.now(), ok });
-  return ok;
+  if (r === undefined) return null; // falha de rede: não lembra
+  appidPorNome.set(k, { em: Date.now(), appid: r?.appId ?? null });
+  return r?.appId ?? null;
+}
+const temJogoNaSteam = async (jogo: string) => (await appidNaSteam(jogo)) != null;
+
+/** Prévia de um artigo-lista para o Passo 1: os itens que `criarLista` usaria, com o appid de cada um (null = só imagens). */
+export async function previaDaLista(postId: number): Promise<{ titulo: string; formato: { ranking: boolean; ordem: "crescente" | "decrescente" }; itens: { titulo: string; jogo: string; appid: number | null }[] } | null> {
+  const e = await lerEntrada(postId);
+  if (!e) return null;
+  const todos = itensDoCorpo(e.corpo, limparLinks);
+  if (todos.length < 3) return null;
+  const formato = formatoDaLista(todos.map((i) => i.titulo));
+  const itens = itensParaOVideo(todos, formato.ordem, 7);
+  const appids = await Promise.all(itens.map((i) => appidNaSteam(i.jogo)));
+  return { titulo: e.titulo, formato, itens: itens.map((i, k) => ({ titulo: i.titulo, jogo: i.jogo, appid: appids[k] })) };
 }
 
 
