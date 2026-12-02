@@ -62,7 +62,7 @@ export async function itensDaLista(postId: number): Promise<ItemLista[]> {
  * automática (VH12). null se nenhum servir.
  */
 export async function listaMaisLida(dias = 14, excluir: number[] = []): Promise<{ postId: number; titulo: string; views: number; itens: number; trailers: number } | null> {
-  const a = await artigosParaLista({ dias, excluir, limite: 12 });
+  const a = await artigosParaLista({ dias, excluir, limite: 12, minTrailers: SELECAO.minTrailersLista });
   const x = a[0];
   return x ? { postId: x.id, titulo: x.title, views: x.views, itens: x.itens, trailers: x.trailers } : null;
 }
@@ -97,7 +97,7 @@ export async function previaDaLista(postId: number): Promise<{ titulo: string; f
  * Artigos-lista que dão um vídeo com trailers: 3+ itens e pelo menos `SELECAO.minTrailersLista` com o jogo na Steam. Do mais
  * lido para o menos. Com `orcamentoMs`, para de checar a Steam quando o tempo acaba (o resto aparece na próxima abertura).
  */
-export async function artigosParaLista(o: { dias?: number; excluir?: number[]; limite?: number; orcamentoMs?: number } = {}): Promise<ArtigoParaLista[]> {
+export async function artigosParaLista(o: { dias?: number; excluir?: number[]; limite?: number; orcamentoMs?: number; /** Mínimo de jogos com trailer na Steam (0: lista todos; quem tem trailers vem primeiro). */ minTrailers?: number } = {}): Promise<ArtigoParaLista[]> {
   type Linha = { id: number; title: string; v: number | null };
   const linhas = await query<Linha>(
     `SELECT p.id, p.title,
@@ -118,7 +118,9 @@ export async function artigosParaLista(o: { dias?: number; excluir?: number[]; l
     const itens = itensParaOVideo(todos, formatoDaLista(todos.map((i) => i.titulo)).ordem, 7);
     const achou = await Promise.all(itens.map((i) => temJogoNaSteam(i.jogo)));
     const trailers = achou.filter(Boolean).length;
-    if (trailers >= SELECAO.minTrailersLista) out.push({ id: l.id, title: l.title, views: Number(l.v ?? 0), itens: itens.length, trailers });
+    if (trailers >= (o.minTrailers ?? 0)) out.push({ id: l.id, title: l.title, views: Number(l.v ?? 0), itens: itens.length, trailers });
   }
-  return out;
+  // Quem já tem trailers suficientes vem primeiro; dentro de cada grupo segue a ordem das visitas.
+  const bons = out.filter((x) => x.trailers >= SELECAO.minTrailersLista);
+  return [...bons, ...out.filter((x) => !bons.includes(x))];
 }

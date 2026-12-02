@@ -218,7 +218,7 @@ function EscolherResumo({ d, enviando, substituiId }: { d: ResumoData; enviando:
 function EscolherLista({ d, nav, enviando, substituiId, sub }: { d: ListaData; nav: ReturnType<typeof useNavigation>; enviando: boolean; substituiId?: number; sub: string }) {
   const trocando = nav.state === "loading" && nav.location?.pathname.endsWith("/novo") && new URLSearchParams(nav.location.search).get("post") !== String(d.escolhido ?? "");
   if (!d.artigos.length)
-    return <Notice tone="warn">Nenhum artigo-lista dos últimos 120 dias tem 3 jogos com trailer na Steam. Escreva um artigo com intertítulos (um jogo por intertítulo) e volte aqui.</Notice>;
+    return <Notice tone="warn">Nenhum artigo-lista dos últimos 120 dias tem 3 ou mais itens. Escreva um artigo com intertítulos (um jogo por intertítulo) e volte aqui.</Notice>;
   const itens = d.previa?.itens ?? [];
   const comTrailer = itens.filter((i) => i.appid).length;
   const est = estimativaLongo("lista", itens.length);
@@ -239,7 +239,7 @@ function EscolherLista({ d, nav, enviando, substituiId, sub }: { d: ListaData; n
             >
               <span className="text-sm text-paper">{a.title}</span>
               <span className="font-mono text-[11px] text-muted">
-                {a.views.toLocaleString("pt-BR")} visitas · {a.trailers} de {a.itens} itens com trailer
+                {a.views.toLocaleString("pt-BR")} visitas · {a.trailers} de {a.itens} itens com trailer na Steam{a.trailers < 3 ? " · envie seus vídeos depois" : ""}
                 {a.id === d.sugestaoId && <span className="ml-2 font-bold text-acc">★ SUGESTÃO</span>}
               </span>
             </Link>
