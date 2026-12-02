@@ -14,7 +14,7 @@ export function Paginas({ itens, filtro, periodo, mais, total }: { itens: Pagina
   const href = (extra: Record<string, string>) => {
     const q = new URLSearchParams({ p: periodo, ...(filtro !== "tudo" ? { tipo: filtro } : {}), ...(mais ? { mais: "1" } : {}), ...extra });
     for (const [k, v] of [...q]) if (v === "") q.delete(k);
-    return `/admin/visitas?${q.toString()}`;
+    return `${VISITAS.rota}?${q.toString()}`;
   };
   const maior = Math.max(...itens.map((i) => i.views), 1);
   return (

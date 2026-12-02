@@ -1,4 +1,5 @@
 // Tela do painel de visitas: título, cartões de números, gráfico de 30 dias e detalhes do período.
+import { VISITAS } from "../config";
 import { Link, useNavigation } from "react-router";
 import { BarChart3 } from "./icones";
 import type { Periodo } from "../core/dia";
@@ -59,12 +60,12 @@ export function Painel({ d }: { d: DadosPainel }) {
   const { cartoes: c } = d;
   const vazio = c.total.pageviews === 0;
   const desde = d.desde ? `${d.desde.slice(8, 10)}/${d.desde.slice(5, 7)}/${d.desde.slice(0, 4)}` : null;
-  const href = (p: Periodo) => `/admin/visitas?${new URLSearchParams({ p, ...(d.filtro !== "tudo" ? { tipo: d.filtro } : {}) }).toString()}`;
+  const href = (p: Periodo) => `${VISITAS.rota}?${new URLSearchParams({ p, ...(d.filtro !== "tudo" ? { tipo: d.filtro } : {}) }).toString()}`;
   return (
     <div className="vp flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em]">Visitas</h1>
+          <h2 className="text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em]">Visitas</h2>
           <p className="mt-1 text-[0.88rem] text-[var(--vp-soft)]">Contagem própria, sem cookies · horário de Brasília · atualizado às {d.hora}</p>
         </div>
         <p className="inline-flex items-center gap-2 rounded-full border border-[var(--vp-line)] bg-[var(--vp-card)] px-3 py-1.5 text-[0.8rem] font-semibold" title="Pessoas diferentes nos últimos 5 minutos (aproximado)">

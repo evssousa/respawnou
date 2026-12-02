@@ -4,6 +4,8 @@ import type { TipoPagina } from "./core/caminho";
 
 export const VISITAS = {
   site: "Respawnou",
+  /** Página do admin onde o painel de visitas aparece (filtros e períodos apontam para ela). */
+  rota: "/admin",
   /** Referrer destes endereços conta como navegação interna. */
   hosts: ["respawnou.com.br", "www.respawnou.com.br", "localhost"],
   /** Cookie da sessão do admin: quando presente, a visita não é contada. */

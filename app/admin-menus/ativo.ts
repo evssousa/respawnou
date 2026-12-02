@@ -17,7 +17,7 @@ export function grupoDaUrl(menus: Grupo[], pathname: string): Grupo | null {
   for (const g of menus) {
     if (g.abas.length) {
       if (abaDoGrupo(g, pathname)) return g;
-    } else if (g.prefixos?.some((x) => casa(pathname, x))) return g;
+    } else if (g.prefixos?.some((x) => casa(pathname, x, g.exato))) return g;
   }
   return null;
 }

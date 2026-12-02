@@ -4,8 +4,8 @@ import { MENUS } from "./menus.ts";
 import type { Pendencia } from "./tipos.ts";
 
 const t = (p: string) => `${grupoDaUrl(MENUS, p)?.id ?? null}/${abaAtiva(MENUS, grupoDaUrl(MENUS, p)?.id ?? "painel", p) ?? "-"}`;
-assert.equal(t("/admin"), "painel/resumo");
-assert.equal(t("/admin/visitas"), "painel/visitas");
+assert.equal(t("/admin"), "painel/-");
+assert.equal(t("/admin/visitas"), "null/-");
 assert.equal(t("/admin/materias/12"), "materias/-");
 assert.equal(t("/admin/redes"), "redes/geral");
 assert.equal(t("/admin/videos/youtube/novo"), "redes/videos");

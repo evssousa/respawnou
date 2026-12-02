@@ -7,10 +7,9 @@ export const MENUS: Grupo[] = [
     rotulo: "Painel",
     rotuloCurto: "Painel",
     to: "/admin",
-    abas: [
-      { id: "resumo", rotulo: "Resumo", to: "/admin", prefixos: ["/admin"], exato: true },
-      { id: "visitas", rotulo: "Visitas", to: "/admin/visitas", prefixos: ["/admin/visitas"] },
-    ],
+    abas: [],
+    prefixos: ["/admin"],
+    exato: true,
   },
   { id: "materias", rotulo: "Matérias", rotuloCurto: "Matérias", to: "/admin/materias", abas: [], prefixos: ["/admin/materias"] },
   {

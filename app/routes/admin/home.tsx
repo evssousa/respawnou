@@ -1,17 +1,20 @@
 import { Link, useRouteLoaderData } from "react-router";
+import "~/visitas/ui/visitas.css";
 import type { Route } from "./+types/home";
 import { adminMeta, Card, PageTitle, Pill, Stat, when } from "~/components/admin-ui";
 import { MENUS } from "~/admin-menus/menus";
 import type { Pendencia } from "~/admin-menus/tipos";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { dashboard, getSettings } from "~/lib/admin/data.server";
+import { carregarVisitas } from "~/lib/admin/visitas-loader.server";
+import { Painel as PainelVisitas } from "~/visitas/ui/Painel";
 
 export const meta = () => adminMeta("Painel");
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const [d, settings] = await Promise.all([dashboard(), getSettings()]);
-  return { ...d, settings };
+  const [d, settings, visitas] = await Promise.all([dashboard(), getSettings(), carregarVisitas(request)]);
+  return { ...d, settings, visitas };
 }
 
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
@@ -65,6 +68,17 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
           )}
         </Card>
       </div>
+
+      {d.visitas.erro ? (
+        <p role="alert" className="border-l-4 border-warn bg-ink-2 px-4 py-3 text-sm text-warn">
+          Não deu para ler as visitas agora.{" "}
+          <Link to="/admin" reloadDocument className="underline">
+            Tentar de novo
+          </Link>
+        </p>
+      ) : (
+        <PainelVisitas d={d.visitas.dados} />
+      )}
     </>
   );
 }

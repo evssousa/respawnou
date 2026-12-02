@@ -19,6 +19,8 @@ export interface Grupo {
   abas: Aba[];
   /** Prefixos que pertencem ao grupo quando não há abas. */
   prefixos?: string[];
+  /** Sem abas: casa só o caminho exato (ex.: /admin). */
+  exato?: boolean;
 }
 
 export interface Pendencia {
