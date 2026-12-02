@@ -22,6 +22,9 @@ import {
   cancelarLongo,
   creditosLongosMes,
   criarCortesDoLongo,
+  enviosDoLongo,
+  removerVideoDoItem,
+  salvarVideoDoItem,
   excluirLongo,
   desmarcarPublicado,
   gerarRoteiroDoLongo,
@@ -49,6 +52,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const [cfg, mes, longosMes] = await Promise.all([lerConfig(), resumoMes(), creditosLongosMes()]);
   // Candidatas à arte da miniatura (rascunho e pronto); montando, a tela recarrega a cada 5 s e não precisa delas.
   const artes = l.status === "aguardando" || l.status === "falhou" || l.status === "pronto" ? await opcoesArteDoLongo(l).catch(() => [] as string[]) : [];
+  const enviados = await enviosDoLongo(l.id);
   const cortes = l.status === "pronto" ? await cortesDoLongo(l.id).catch(() => [] as CorteResumo[]) : [];
   const agendar = l.status === "pronto" ? quandoCurto(diaDePublicacao(l.tipo, diaBR(l.rendered_at ?? l.created_at), cal), l.tipo === "resumo" ? cal.resumo.publicarHora : cal.lista.publicarHora) : null;
   return {
@@ -57,6 +61,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     sit,
     artes,
     cortes,
+    enviados,
     agendar,
     problemas: l.script ? problemasDoRoteiro(l.script) : [],
     credito: { limite: cfg.creditsMonth, usados: mes.creditos + longosMes },
@@ -83,6 +88,16 @@ export async function action({ request, params }: Route.ActionArgs) {
     const x = await excluirLongo(id);
     if (!x.ok) return erro("Não dá para excluir um vídeo que está sendo montado: cancele a montagem antes.");
     return redirect(`/admin/videos/youtube?ok=descartado${x.aviso ? `&erro=${encodeURIComponent(x.aviso)}` : ""}`);
+  }
+  if (intent === "enviar_video") {
+    const arq = f.get("video");
+    if (!(arq instanceof File) || !arq.size) return erro("Escolha um arquivo de vídeo primeiro.");
+    const s = await salvarVideoDoItem(id, Number(f.get("item")), arq, String(f.get("credito") ?? ""));
+    return s === "ok" ? voltar("ok=enviado") : erro(s);
+  }
+  if (intent === "remover_video") {
+    await removerVideoDoItem(id, Number(f.get("item")));
+    return voltar("ok=removido");
   }
   if (intent === "cortes") {
     const s = await criarCortesDoLongo(id);
@@ -138,6 +153,8 @@ const MSG: Record<string, string> = {
   cancelado: "Montagem cancelada. O vídeo voltou para o rascunho; as partes prontas ficam guardadas.",
   publicado: "Marcado como publicado. Ele sai de 'Para você agora'.",
   despublicado: "Marca de publicado desfeita.",
+  enviado: "Vídeo enviado. Ele vai no lugar do trailer desse item quando você montar.",
+  removido: "Vídeo enviado removido.",
   cortes: "Vídeos curtos criados: saem um por dia e entram no TikTok sozinhos.",
   miniaturas: "Miniaturas refeitas (o vídeo não mudou, 0 crédito).",
 };
@@ -183,13 +200,49 @@ export default function VideoYoutube({ loaderData: d }: Route.ComponentProps) {
       ) : l.status === "falhou" && !l.script ? (
         <FalhaDoRoteiro busy={busy} />
       ) : editando && l.script ? (
-        <Editor key={`${l.id}-${l.script.blocos.map((b) => b.materia ?? b.titulo_curto).join("|")}`} l={l} r={l.script} artes={d.artes} problemas={d.problemas} credito={d.credito} busy={busy} />
+        <>
+          <Editor key={`${l.id}-${l.script.blocos.map((b) => b.materia ?? b.titulo_curto).join("|")}`} l={l} r={l.script} artes={d.artes} problemas={d.problemas} credito={d.credito} busy={busy} />
+          <EnviarVideos l={l} r={l.script} enviados={d.enviados} busy={busy} />
+        </>
       ) : passo === 3 ? (
         <Montar l={l} busy={busy} />
       ) : (
         <Publicar l={l} cortes={d.cortes} artes={d.artes} agendar={d.agendar} busy={busy} />
       )}
     </>
+  );
+}
+
+// ---------------------------------------------------------------- Vídeos enviados por você
+
+/** Um vídeo seu por item (o trailer que você baixou): vale no lugar do trailer da Steam e do vídeo da matéria. */
+function EnviarVideos({ l, r, enviados, busy }: { l: Longo; r: RoteiroLongo; enviados: Record<number, string>; busy: boolean }) {
+  return (
+    <section aria-labelledby="enviar-videos" className="mt-6 flex max-w-[720px] flex-col gap-3 border border-line bg-ink-2 p-3 sm:p-4">
+      <h2 id="enviar-videos" className="font-mono text-xs font-bold uppercase text-acc">&gt; SEUS VÍDEOS (OPCIONAL)</h2>
+      <p className="text-sm text-body">Baixou o trailer de algum item? Envie aqui (MP4, WebM ou MOV, até 300 MB; o vídeo usa os primeiros 90 segundos). Ele entra no lugar do trailer da Steam. Envie antes de montar.</p>
+      <ul className="flex flex-col divide-y divide-line">
+        {r.blocos.map((b) => {
+          const item = b.materia ?? b.posicao - 1;
+          const tem = item in enviados;
+          return (
+            <li key={item} className="flex flex-col gap-2 py-3">
+              <span className="text-sm text-paper">
+                #{b.posicao} {b.jogo ?? b.titulo_curto}
+                {tem && <span className="ml-2 font-mono text-[11px] font-bold uppercase text-acc">VÍDEO ENVIADO{enviados[item] ? ` · ${enviados[item]}` : ""}</span>}
+              </span>
+              <Form method="post" encType="multipart/form-data" className="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="item" value={item} />
+                <input type="file" name="video" accept="video/mp4,video/webm,video/quicktime" aria-label={`Vídeo do item ${b.posicao}`} className="max-w-full text-xs text-body" />
+                <input name="credito" placeholder="Crédito (ex.: Bandai Namco)" maxLength={60} defaultValue={enviados[item] ?? ""} className={cx(inputCls, "min-h-11 max-w-[240px]")} />
+                <Button name="intent" value="enviar_video" disabled={busy || l.status === "gerando"} className="min-h-11">{tem ? "Trocar o vídeo" : "Enviar"}</Button>
+                {tem && <Button name="intent" value="remover_video" disabled={busy} className="min-h-11">Remover</Button>}
+              </Form>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

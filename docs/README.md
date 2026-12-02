@@ -215,7 +215,7 @@ Em ordem (atualizado em 2026-11-22):
   (~2.300 créditos da ElevenLabs). Me dizer quanto tempo levou (aparece no log do Coolify como `[longo] #N: pronto em X min`)
   e o que achou do vídeo. É também a 1ª prova real do roteiro do Gemini (VH5) e da seleção (VH6). Antes de aprovar, escolher
   a imagem de fundo da miniatura na seção "Miniatura e título" (VH9). Ao subir no YouTube Studio: colar a descrição e conferir se os capítulos aparecem na
-  barra do vídeo; colar as tags; usar as miniaturas A e B no "Testar e comparar". Quando o longo ficar pronto, os 3 cortes verticais saem sozinhos
+  barra do vídeo; colar as tags; usar as miniaturas A e B no "Testar e comparar". Quando o longo ficar pronto, os cortes verticais NÃO são mais criados sozinhos (botão "Criar os vídeos curtos" se quiser); dá para enviar o seu vídeo de cada item na tela do roteiro
   (seção "Vídeos curtos" no passo Publicar): conferir no log do Coolify se o fechamento foi o único texto que gastou crédito
   (o corte mostra "chars" no painel dos verticais; o esperado é ~55 no 1º e 0 nos outros).
 - **Vídeo horizontal, seleção da semana (VH6, 2026-12-01):** depois do deploy, abrir `/admin/videos?aba=config`, clicar em

@@ -294,6 +294,7 @@ export async function excluirLongo(id: number): Promise<{ ok: boolean; aviso?: s
   const r = await exec("UPDATE video_longos SET status = 'descartado', progress = NULL WHERE id = ? AND status <> 'gerando'", [id]);
   if (!r.affected) return { ok: false };
   await rm(dirTrabalho(id), { recursive: true, force: true }).catch(() => undefined);
+  await rm(dirEnvios(id), { recursive: true, force: true }).catch(() => undefined);
   for (const f of [l.video, ...l.covers]) if (f) await rm(absMedia(f), { force: true }).catch(() => undefined);
   // Vídeos curtos do longo: fora da fila do TikTok (o que não saiu) e excluídos (arquivos apagados).
   const { descartar } = await import("../fila.server");
@@ -341,18 +342,63 @@ function itemDoBloco(l: Longo, b: BlocoLongo): { item: ItemLongo | undefined; ap
   return { item, appid: b.appid ?? item?.appid ?? null };
 }
 
+// ---- Vídeos enviados pelo dono (um por item): valem no lugar do trailer da Steam e do vídeo da matéria.
+const dirEnvios = (id: number) => join(dirLongos(), "envios", `l${id}`);
+/** Número do item do bloco (o mesmo que o bloco usa para achar a matéria; não muda ao reordenar). */
+export const itemDoEnvio = (b: BlocoLongo) => b.materia ?? b.posicao - 1;
+const EXT_VIDEO: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+
+export async function enviosDoLongo(id: number): Promise<Record<number, string>> {
+  const out: Record<number, string> = {};
+  for (const n of await readdir(dirEnvios(id)).catch(() => [] as string[])) {
+    const m = /^v(\d+)\.json$/.exec(n);
+    if (!m) continue;
+    const j = JSON.parse(await readFile(join(dirEnvios(id), n), "utf8").catch(() => "{}")) as { arquivo?: string; credito?: string };
+    if (j.arquivo && existsSync(join(dirEnvios(id), j.arquivo))) out[Number(m[1])] = j.credito ?? "";
+  }
+  return out;
+}
+
+export async function salvarVideoDoItem(id: number, item: number, file: File, credito: string): Promise<string> {
+  const l = await obterLongo(id);
+  if (!l || l.status === "descartado") return "Vídeo não encontrado.";
+  if (l.status === "gerando") return "O vídeo está sendo montado: envie depois que terminar ou cancele a montagem.";
+  if (!Number.isInteger(item) || item < 0) return "Item inválido.";
+  if (!file.size) return "Escolha um arquivo de vídeo primeiro.";
+  const ext = EXT_VIDEO[file.type] ?? (/\.(mp4|webm|mov)$/i.exec(file.name)?.[1]?.toLowerCase() ?? "");
+  if (!ext) return "Formato não aceito: envie um vídeo MP4, WebM ou MOV.";
+  if (file.size > 300 * 1024 * 1024) return "Vídeo maior que 300 MB: corte um trecho de até 1 minuto e envie de novo.";
+  const dir = dirEnvios(id);
+  await mkdir(dir, { recursive: true });
+  for (const n of await readdir(dir).catch(() => [] as string[])) if (n.startsWith(`v${item}.`)) await rm(join(dir, n), { force: true });
+  await writeFile(join(dir, `v${item}.${ext}`), Buffer.from(await file.arrayBuffer()));
+  await writeFile(join(dir, `v${item}.json`), JSON.stringify({ arquivo: `v${item}.${ext}`, credito: credito.trim().slice(0, 60) }));
+  return "ok";
+}
+
+export async function removerVideoDoItem(id: number, item: number): Promise<void> {
+  for (const n of await readdir(dirEnvios(id)).catch(() => [] as string[])) if (n.startsWith(`v${item}.`)) await rm(join(dirEnvios(id), n), { force: true });
+}
+
+async function envioDoItem(id: number, item: number): Promise<{ arquivo: string; credito: string } | null> {
+  const j = JSON.parse(await readFile(join(dirEnvios(id), `v${item}.json`), "utf8").catch(() => "null")) as { arquivo?: string; credito?: string } | null;
+  const arquivo = j?.arquivo ? join(dirEnvios(id), j.arquivo) : "";
+  return arquivo && existsSync(arquivo) ? { arquivo, credito: j?.credito ?? "" } : null;
+}
+
 /** Trailer, screenshots e arte de um bloco: Steam (cache de 7 dias) ou, sem trailer, as imagens da própria matéria. */
 async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
   const { materiaisSteam, appidDoPost } = await import("../fontes/steam.server");
   const { item, appid: appidGravado } = itemDoBloco(l, b);
   // Resumo criado antes de o jogo estar ligado (ou antes da busca pelo nome): procura de novo na hora de montar.
   const appid = appidGravado ?? (l.tipo === "resumo" && item ? await appidDoPost(item.postId).catch(() => null) : null);
+  const envio = await envioDoItem(l.id, itemDoEnvio(b));
   const m = appid ? await materiaisSteam(appid) : null;
   let imagens = m?.imagens ?? [];
   let arte = m?.arte ?? undefined;
   // Sem trailer na Steam: o vídeo do YouTube incorporado na própria matéria (só no Resumo; na Lista o vídeo é do artigo inteiro).
   let daMateriaVideo: { arquivo: string; canal: string | null; credito: string } | null = null;
-  if (!m?.trailer && l.tipo === "resumo" && item) {
+  if (!envio && !m?.trailer && l.tipo === "resumo" && item) {
     const { videoDaMateria } = await import("../fontes/video-materia.server");
     daMateriaVideo = await videoDaMateria(item.postId);
   }
@@ -363,7 +409,9 @@ async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
     arte ??= daMateria[0];
   }
   // Diagnóstico: de onde veio (ou por que faltou) o trailer deste item. Aparece no log do servidor.
-  const porque = daMateriaVideo
+  const porque = envio
+    ? `vídeo enviado por você (${envio.credito || "sem crédito"})`
+    : daMateriaVideo
     ? `trailer do vídeo da matéria (${daMateriaVideo.canal ?? "YouTube"})`
     : m?.trailer
       ? `trailer da Steam (appid ${appid})`
@@ -373,6 +421,9 @@ async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
           ? `SEM trailer: a Steam (appid ${appid}) não tem trailer baixável (só imagens)`
           : `SEM trailer: a Steam não respondeu para o appid ${appid}`;
   console.log(`[longo] #${l.id}: item "${b.titulo_curto}": ${porque}`);
+  if (envio) {
+    return { ...b, materiais: { trailer: envio.arquivo, imagens, arte, credito: envio.credito || undefined, publishers: envio.credito ? [envio.credito] : undefined, origem: "steam" as const } };
+  }
   if (daMateriaVideo) {
     return { ...b, materiais: { trailer: daMateriaVideo.arquivo, imagens, arte, credito: daMateriaVideo.credito, publishers: daMateriaVideo.canal ? [daMateriaVideo.canal] : undefined, origem: "materia" as const } };
   }
@@ -559,9 +610,7 @@ async function concluirLongo(l: Longo, roteiro: RoteiroLongo, dir: string, out: 
     [`/media/${rel}/${base}.mp4`, JSON.stringify(covers), JSON.stringify(yt), Math.round(out.caracteres), Math.round(out.duracao * 10) / 10, l.id],
   );
   await rm(dir, { recursive: true, force: true }).catch(() => undefined);
-  // Cortes verticais (VH10): entram na fila do vertical já aprovados; saem depois que este longo solta a vez do ffmpeg.
-  const { criarCortes } = await import("./cortes.server");
-  await criarCortes(l, roteiro).catch((e) => console.warn(`[longo] #${l.id}: cortes: ${String((e as Error)?.message ?? e).slice(0, 160)}`));
+  // Sem vídeos verticais automáticos: quem faz o horizontal não quer o vertical junto. Dá para criar à mão na tela do vídeo pronto.
 }
 
 /** Limpeza diária: falas com mais de 14 dias e pastas de trabalho de longos que não estão mais na fila. */
