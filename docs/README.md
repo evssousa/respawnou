@@ -202,17 +202,17 @@ Em ordem (atualizado em 2026-11-22):
   TikTok. Se a conferência recusar, o motivo aparece no card do vídeo. A automática começa na próxima qui/sáb da semana B.
 
 - **Vídeo horizontal, calendário (VH12, 2026-12-01):** a partir deste sábado (05/12, 3h) o Resumo aparece sozinho como
-  rascunho na aba "Longos": revisar e aprovar até domingo 9h (sem aprovação ele não sai; segui a recomendação da pergunta 3
+  rascunho na aba "YouTube" (em "Para você agora"): revisar e aprovar até domingo 9h (sem aprovação ele não sai; segui a recomendação da pergunta 3
   do plano; se preferir outra regra, me diga). Na quarta 09/12, 3h, a 1ª Lista automática (artigo-lista mais lido). Para
   desligar o automático: `MARCA.video.longo.calendario.ligado = false`.
 
 - **Vídeo horizontal, 1º vídeo longo no servidor (VH7/VH8, 2026-12-01):** depois do deploy, em Vídeos → aba
-  "Longos (YouTube)": "+ Novo resumo" com 3 notícias, esperar o roteiro, ler/ajustar no editor e "Aprovar e montar"
+  "YouTube": "Escolher as notícias" com 3 notícias, esperar o roteiro, conferir e "Aprovar e montar o vídeo"
   (~2.300 créditos da ElevenLabs). Me dizer quanto tempo levou (aparece no log do Coolify como `[longo] #N: pronto em X min`)
   e o que achou do vídeo. É também a 1ª prova real do roteiro do Gemini (VH5) e da seleção (VH6). Antes de aprovar, escolher
-  a arte da miniatura no editor (VH9). Ao subir no YouTube Studio: colar a descrição e conferir se os capítulos aparecem na
+  a imagem de fundo da miniatura na seção "Miniatura e título" (VH9). Ao subir no YouTube Studio: colar a descrição e conferir se os capítulos aparecem na
   barra do vídeo; colar as tags; usar as miniaturas A e B no "Testar e comparar". Quando o longo ficar pronto, os 3 cortes verticais saem sozinhos
-  (card "Cortes verticais" no fim da página): conferir no log do Coolify se o fechamento foi o único texto que gastou crédito
+  (seção "Vídeos curtos" no passo Publicar): conferir no log do Coolify se o fechamento foi o único texto que gastou crédito
   (o corte mostra "chars" no painel dos verticais; o esperado é ~55 no 1º e 0 nos outros).
 - **Vídeo horizontal, seleção da semana (VH6, 2026-12-01):** depois do deploy, abrir `/admin/videos?aba=config`, clicar em
   "RESUMO DA SEMANA · PRÉVIA DA SELEÇÃO" e dizer se as 7 notícias fazem sentido (ou se aparecer erro, mandar o texto).
