@@ -499,6 +499,18 @@ export function comandoTrilhaParte(estilo: Estilo, dur: number, saida: string): 
   return ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-t", s3(dur), "-i", `aevalsrc=exprs='${expressaoMusica(estilo)}':s=44100:c=mono`, "-af", "highpass=f=35,lowpass=f=9000,volume=0.8", "-ar", "44100", "-ac", "1", saida];
 }
 
+/**
+ * Música de uma faixa real (arquivo do dono) para o vídeo inteiro: repete se for mais curta que o vídeo, entra com fade de 2 s
+ * e sai com fade de 3 s no fim. O nível final é acertado na mistura (comandoAudioLongo).
+ */
+export function comandoMusicaFaixa(faixa: string, total: number, saida: string): string[] {
+  return [
+    "-y", "-hide_banner", "-loglevel", "error", "-stream_loop", "-1", "-i", faixa, "-t", s3(total),
+    "-af", `aresample=44100,afade=t=in:st=0:d=2,afade=t=out:st=${s3(Math.max(0, total - 3))}:d=3`,
+    "-ar", "44100", "-ac", "1", saida,
+  ];
+}
+
 /** Emenda áudios na ordem (concat de wav). */
 export function comandoConcatAudio(arquivos: string[], saida: string, fadeOutFinal?: { st: number; d: number }): string[] {
   const args = ["-y", "-hide_banner", "-loglevel", "error"];
@@ -509,8 +521,9 @@ export function comandoConcatAudio(arquivos: string[], saida: string, fadeOutFin
 }
 
 /**
- * Mistura final: voz normalizada (+ respiros do trailer a −8 dB) é a chave do abaixamento da música (sidechain, mesmos
- * parâmetros do vertical); efeitos por cima, sem abaixar.
+ * Mistura final do vídeo longo. Níveis (LUFS integrados): voz −16; música de fundo −24 ("média"; −30 baixa, −20,5 alta) que
+ * abaixa só uns 5 dB quando alguém fala e volta devagar; efeitos −6 dB; limitador no fim. O abaixamento é suave de propósito:
+ * com o padrão do ffmpeg (ganho de compensação 2× e limiar baixo) a música sumia sob a voz e estourava nas pausas.
  */
 export function comandoAudioLongo(o: { voz: string; respiro?: string; musica: string; efeitos?: string; volumeMusica: number; razao: number; total: number; saida: string }): string[] {
   const args = ["-y", "-hide_banner", "-loglevel", "error", "-i", o.voz, "-i", o.musica];
@@ -518,12 +531,19 @@ export function comandoAudioLongo(o: { voz: string; respiro?: string; musica: st
   if (o.efeitos) args.push("-i", o.efeitos);
   const iR = o.respiro ? 2 : -1;
   const iE = o.efeitos ? (o.respiro ? 3 : 2) : -1;
-  const f: string[] = [`[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=whole_dur=${s3(o.total)}[vz]`];
+  // Nível da música pelo botão (0,3 = baixa, 0,6 = média, 0,9 = alta): −24 LUFS na média (baixa −30, alta −20,5).
+  const lufsMusica = Math.round((-24 + 20 * Math.log10(Math.max(0.05, o.volumeMusica) / 0.6)) * 10) / 10;
+  const f: string[] = [`[0:a]loudnorm=I=-16:TP=-2:LRA=11,apad=whole_dur=${s3(o.total)}[vz]`];
   if (iR >= 0) f.push(`[${iR}:a]volume=0.4,apad=whole_dur=${s3(o.total)}[rs]`, "[vz][rs]amix=inputs=2:duration=first:dropout_transition=0,volume=2[fala]");
   else f.push("[vz]anull[fala]");
-  f.push("[fala]asplit=2[f1][f2]", `[1:a]volume=${o.volumeMusica.toFixed(2)},apad=whole_dur=${s3(o.total)}[mus]`, `[mus][f2]sidechaincompress=threshold=0.02:ratio=${o.razao}:attack=15:release=450[duck]`);
-  if (iE >= 0) f.push(`[${iE}:a]apad=whole_dur=${s3(o.total)}[efx]`, "[f1][duck][efx]amix=inputs=3:duration=first:dropout_transition=0,volume=3,alimiter=limit=0.95[out]");
-  else f.push("[f1][duck]amix=inputs=2:duration=first:dropout_transition=0,volume=2,alimiter=limit=0.95[out]");
+  f.push(
+    "[fala]asplit=2[f1][f2]",
+    `[1:a]loudnorm=I=${lufsMusica}:TP=-4:LRA=7,apad=whole_dur=${s3(o.total)}[mus]`,
+    // Sem ganho extra (makeup=1) e abaixamento leve: a música continua audível sob a voz.
+    "[mus][f2]sidechaincompress=threshold=0.1:ratio=2:attack=30:release=800:makeup=1[duck]",
+  );
+  if (iE >= 0) f.push(`[${iE}:a]volume=0.5,apad=whole_dur=${s3(o.total)}[efx]`, "[f1][duck][efx]amix=inputs=3:duration=first:dropout_transition=0,volume=3,alimiter=limit=0.89:level=false[out]");
+  else f.push("[f1][duck]amix=inputs=2:duration=first:dropout_transition=0,volume=2,alimiter=limit=0.89:level=false[out]");
   args.push("-filter_complex", f.join(";"), "-map", "[out]", "-t", s3(o.total), "-ar", "44100", "-ac", "2", o.saida);
   return args;
 }

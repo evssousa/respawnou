@@ -11,7 +11,7 @@ import sharp from "sharp";
 import { MARCA } from "~/marca";
 import { classificar, gerarAss, palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
 import { comandoEfeitos, somDoCartao, type EventoEfeito } from "../../../scripts/video/efeitos";
-import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoRespiros, comandoTrilhaParte, definirThreads, comandoVozGlobal, H, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
+import { capitulos, comandoAudioLongo, comandoConcatAudio, comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMusicaFaixa, comandoMux, comandoParte, comandoRespiros, comandoTrilhaParte, definirThreads, comandoVozGlobal, H, planoLongo, tempoDeTrailer, segmentosTrilho, type CamadaPng, type DuracoesVoz, type Parte } from "../../../scripts/video/horizontal";
 import { ESTILOS } from "../../../scripts/video/musica";
 import { sintetizar } from "../../../scripts/video/elevenlabs";
 import type { ItemPronuncia } from "../../../scripts/video/falar";
@@ -22,6 +22,7 @@ import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngPalavraGigante, png
 import { faladosPorGrupo, falasComId } from "./cortes";
 import { arteEscolhida, indiceNumeroUm, opcoesArte } from "./editor-longo";
 import { mostraRanking, textoDaPrevia, type RoteiroLongo } from "./roteiro-longo";
+import { faixaDaEdicao } from "./faixas-musica.server";
 import { textoYoutube } from "./youtube-texto";
 import { analisarTrailer } from "../fontes/steam.server";
 
@@ -332,12 +333,19 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
     const nome = x.tipo === "bloco" ? (r.blocos[x.bloco!].clima ?? "energia") : x.tipo === "previa" ? "tensao" : "energia";
     return ESTILOS.find((e) => e.nome === nome) ?? ESTILOS[0];
   };
-  const trilhas: string[] = [];
-  for (const [k, x] of plano.partes.entries()) {
-    await ff1(comandoTrilhaParte(estiloDe(x), x.dur, `mus${k}.wav`));
-    trilhas.push(`mus${k}.wav`);
+  // Música de fundo: faixa real do dono (assets/musica ou MEDIA_DIR/video/musica), se houver; senão a trilha sintetizada.
+  const faixa = await faixaDaEdicao(r.edicao).catch(() => null);
+  if (faixa) {
+    log(`música de fundo: ${basename(faixa)}`);
+    await ff1(comandoMusicaFaixa(faixa, plano.total, "musica.wav"));
+  } else {
+    const trilhas: string[] = [];
+    for (const [k, x] of plano.partes.entries()) {
+      await ff1(comandoTrilhaParte(estiloDe(x), x.dur, `mus${k}.wav`));
+      trilhas.push(`mus${k}.wav`);
+    }
+    await ff1(comandoConcatAudio(trilhas, "musica.wav", { st: Math.max(0, plano.total - 3), d: 3 }));
   }
-  await ff1(comandoConcatAudio(trilhas, "musica.wav", { st: Math.max(0, plano.total - 3), d: 3 }));
   await ff1(comandoEfeitos(eventos.sort((a, b) => a.t - b.t), plano.total, "efeitos.wav", p.leve));
   const vol = VIDEO.musica.media;
   await ff1(comandoAudioLongo({ voz: "voz.wav", respiro, musica: "musica.wav", efeitos: "efeitos.wav", volumeMusica: vol.volume, razao: vol.razao, total: plano.total, saida: "audio.wav" }));

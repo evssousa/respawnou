@@ -977,3 +977,16 @@ Pedido do dono: mostrar a logo do site e o título só em 2 linhas, para uma cap
 comprimento; a palavra em verde segue a posição original; tamanho da letra pelo comprimento da linha mais longa), gradiente
 mais largo e sombra embaixo para a leitura. A prévia da miniatura no editor segue a mesma quebra. Teste:
 `scripts/video/testes/miniatura-linhas.teste.ts`. Quem já tem vídeo pronto refaz a capa em "Refazer as miniaturas" (0 crédito).
+
+## Áudio do vídeo longo: estouro e música inaudível (2026-12-01)
+
+Problema relatado pelo dono: o áudio "estourou do nada" e a música de fundo não dava para ouvir. Causa (medida com o áudio do teste
+local): em `comandoAudioLongo` o `sidechaincompress` usava o ganho de compensação padrão do ffmpeg (2×) e limiar muito baixo, então
+sob a voz a música ficava ~30 dB abaixo (inaudível) e, quando a voz parava (vinheta, pausas, trechos só de trailer), ela voltava ao
+volume cheio (~−24 LUFS, 24 dB de salto), o "estouro"; os efeitos (impacto) entravam sem ajuste de volume.
+Corrigido: voz −16 LUFS, música normalizada a **−24 LUFS** (baixa −30, alta −20,5) com abaixamento leve (limiar 0,1, razão 2, sem
+ganho extra: ~5 dB sob a voz, salto de 9 dB), efeitos −6 dB, limitador −1 dB no fim. Medido no mesmo áudio: mistura −15 LUFS,
+pico −4 dBFS. O vertical (`ffmpeg.ts`) não foi alterado.
+**Música real (opcional):** `app/video/longo/faixas-musica.server.ts` usa arquivos de `assets/musica/` (repositório, ver o
+`LEIAME.md` de lá) ou `MEDIA_DIR/video/musica/`, uma faixa por edição em rodízio e em loop; sem arquivos, continua a trilha
+sintetizada. Só use músicas com licença de uso comercial no YouTube. Testes: `horizontal.teste.ts`.

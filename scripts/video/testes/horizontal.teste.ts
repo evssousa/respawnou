@@ -4,7 +4,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import type { RoteiroLongo } from "../../../app/video/longo/roteiro-longo";
 import { validarRoteiroLongo } from "../../../app/video/longo/roteiro-longo";
-import { capitulos, comandoCorteH, tempoDeTrailer, FPS_H, LONGO, ordemPartes, planoLongo, segmentosTrilho, type DuracoesVoz } from "../horizontal";
+import { capitulos, comandoAudioLongo, comandoCorteH, comandoMusicaFaixa, tempoDeTrailer, FPS_H, LONGO, ordemPartes, planoLongo, segmentosTrilho, type DuracoesVoz } from "../horizontal";
 
 const r = JSON.parse(readFileSync("scripts/video/fixtures/resumo-exemplo.json", "utf8")) as RoteiroLongo;
 assert.deepEqual(validarRoteiroLongo(r), [], "roteiro de exemplo válido");
@@ -58,5 +58,24 @@ assert.deepEqual(sem(a), sem(b));
 for (const resp of [true, false]) {
   const tt = tempoDeTrailer(planoLongo(r, d, { respiro: resp }));
   assert.ok(tt.fracao <= 0.4, `trailer em ${(tt.fracao * 100).toFixed(0)}% do vídeo`);
+}
+
+// Mistura de áudio (música audível e sem estourar): níveis por LUFS, abaixamento leve sem ganho extra, limitador no fim.
+{
+  const mix = (v: number) => comandoAudioLongo({ voz: "v.wav", musica: "m.wav", efeitos: "e.wav", volumeMusica: v, razao: 5, total: 100, saida: "o.wav" }).join(" ");
+  const media = mix(0.6);
+  assert.ok(/loudnorm=I=-16:TP=-2/.test(media), "voz a -16 LUFS");
+  assert.ok(/\[1:a\]loudnorm=I=-24(\.0)?:TP=-4/.test(media), "música média a -24 LUFS");
+  assert.ok(/makeup=1/.test(media) && /ratio=2:/.test(media), "abaixamento leve, sem ganho de compensação extra");
+  assert.ok(/\[2:a\]volume=0\.5/.test(media), "efeitos 6 dB abaixo");
+  assert.ok(/alimiter=limit=0\.89/.test(media), "limitador no fim");
+  assert.ok(/I=-30/.test(mix(0.3)) && /I=-20.5/.test(mix(0.9)), "baixa -30 e alta -20,5 LUFS");
+}
+// Faixa real do dono: em loop, do começo ao fim do vídeo, com fade.
+{
+  const a = comandoMusicaFaixa("/m/faixa.mp3", 120, "musica.wav");
+  assert.ok(a.includes("-stream_loop") && a[a.indexOf("-stream_loop") + 1] === "-1");
+  assert.ok(a.includes("/m/faixa.mp3") && a.includes("120.000") || a.includes("120"));
+  assert.ok(a.join(" ").includes("afade=t=out:st=117"));
 }
 console.log("ok");
