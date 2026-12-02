@@ -1,11 +1,12 @@
 // DO SITE (adaptar ao copiar o módulo para outro site)
 // Ponte da seleção do vídeo longo com as tabelas do respawnou (docs/video-horizontal.md, VH6): posts, games e visit_pages.
 // O caminho guardado em visit_pages é o location.pathname: "/<seção>/<slug>".
+import { steamGame } from "~/lib/robot/enrich.server";
 import { limparLinks } from "~/social/core/texto";
 import { lerEntrada } from "~/social/site.server";
 import { query } from "../db";
 import { imagensDisponiveis } from "../roteiro.server";
-import { escolherDaSemana, itensDoCorpo, type CandidatoSemana, type ItemLista } from "./selecao";
+import { escolherDaSemana, formatoDaLista, itensDoCorpo, itensParaOVideo, SELECAO, type CandidatoSemana, type ItemLista } from "./selecao";
 
 /** Seção das notícias do Resumo. */
 const SECAO_NOTICIAS = "noticias";
@@ -31,11 +32,14 @@ export async function noticiasDaSemana(ini: string, fim: string, n = 7): Promise
   const cands: CandidatoSemana[] = [];
   for (const [i, l] of linhas.entries()) {
     let imagens = 0;
+    let appid = l.steam_appid ? Number(l.steam_appid) : null;
     if (i < n * 4) {
       const e = await lerEntrada(l.id).catch(() => null);
       imagens = e ? imagensDisponiveis(e).filter((x) => !x.src.startsWith("arte:")).length : 0;
+      // O jogo sem steam_appid gravado ainda pode estar na Steam: procura pelo nome (como o vertical e a notícia quente fazem).
+      if (!appid && l.name) appid = (await steamGame(l.name).catch(() => null))?.appId ?? null;
     }
-    cands.push({ postId: l.id, titulo: l.title, publicadoEm: l.published_at, views: Number(l.v ?? 0), gameId: l.game_id, jogo: l.name, appid: l.steam_appid ? Number(l.steam_appid) : null, imagens });
+    cands.push({ postId: l.id, titulo: l.title, publicadoEm: l.published_at, views: Number(l.v ?? 0), gameId: l.game_id, jogo: l.name, appid, imagens });
   }
   return escolherDaSemana(cands, n);
 }
@@ -50,7 +54,39 @@ export async function itensDaLista(postId: number): Promise<ItemLista[]> {
  * O artigo-lista mais lido das últimas `dias` (padrão 14) com 3 ou mais itens: a sugestão do painel e a fonte da Lista
  * automática (VH12). null se nenhum servir.
  */
-export async function listaMaisLida(dias = 14, excluir: number[] = []): Promise<{ postId: number; titulo: string; views: number; itens: number } | null> {
+export async function listaMaisLida(dias = 14, excluir: number[] = []): Promise<{ postId: number; titulo: string; views: number; itens: number; trailers: number } | null> {
+  const a = await artigosParaLista({ dias, excluir, limite: 12 });
+  const x = a[0];
+  return x ? { postId: x.id, titulo: x.title, views: x.views, itens: x.itens, trailers: x.trailers } : null;
+}
+
+/** "O jogo está na Steam?" por nome, lembrado por 6 h (cada busca são 2 chamadas à Steam). */
+const jogoNaSteam = new Map<string, { em: number; ok: boolean }>();
+async function temJogoNaSteam(jogo: string): Promise<boolean> {
+  const k = jogo.trim().toLowerCase();
+  const c = jogoNaSteam.get(k);
+  if (c && Date.now() - c.em < 6 * 3600_000) return c.ok;
+  const r = await steamGame(jogo).catch(() => undefined);
+  if (r === undefined) return false; // falha de rede: não lembra
+  const ok = !!r;
+  jogoNaSteam.set(k, { em: Date.now(), ok });
+  return ok;
+}
+
+export interface ArtigoParaLista {
+  id: number;
+  title: string;
+  views: number;
+  /** Itens que entram no vídeo (até 7) e quantos deles têm o jogo na Steam (trailer). */
+  itens: number;
+  trailers: number;
+}
+
+/**
+ * Artigos-lista que dão um vídeo com trailers: 3+ itens e pelo menos `SELECAO.minTrailersLista` com o jogo na Steam. Do mais
+ * lido para o menos. Com `orcamentoMs`, para de checar a Steam quando o tempo acaba (o resto aparece na próxima abertura).
+ */
+export async function artigosParaLista(o: { dias?: number; excluir?: number[]; limite?: number; orcamentoMs?: number } = {}): Promise<ArtigoParaLista[]> {
   type Linha = { id: number; title: string; v: number | null };
   const linhas = await query<Linha>(
     `SELECT p.id, p.title,
@@ -58,13 +94,20 @@ export async function listaMaisLida(dias = 14, excluir: number[] = []): Promise<
        FROM posts p
       WHERE p.section = 'artigos' AND p.status = 'published' AND p.sponsor_order_id IS NULL
         AND p.published_at > UTC_TIMESTAMP() - INTERVAL ? DAY AND p.published_at <= UTC_TIMESTAMP()
-      ORDER BY v DESC, p.published_at DESC LIMIT 12`,
-    [dias],
+      ORDER BY v DESC, p.published_at DESC LIMIT ?`,
+    [o.dias ?? 120, o.limite ?? 25],
   ).catch(() => [] as Linha[]);
+  const fim = Date.now() + (o.orcamentoMs ?? 20_000);
+  const out: ArtigoParaLista[] = [];
   for (const l of linhas) {
-    if (excluir.includes(l.id)) continue;
-    const itens = await itensDaLista(l.id).catch(() => []);
-    if (itens.length >= 3) return { postId: l.id, titulo: l.title, views: Number(l.v ?? 0), itens: itens.length };
+    if (o.excluir?.includes(l.id)) continue;
+    if (Date.now() > fim) break;
+    const todos = await itensDaLista(l.id).catch(() => []);
+    if (todos.length < 3) continue;
+    const itens = itensParaOVideo(todos, formatoDaLista(todos.map((i) => i.titulo)).ordem, 7);
+    const achou = await Promise.all(itens.map((i) => temJogoNaSteam(i.jogo)));
+    const trailers = achou.filter(Boolean).length;
+    if (trailers >= SELECAO.minTrailersLista) out.push({ id: l.id, title: l.title, views: Number(l.v ?? 0), itens: itens.length, trailers });
   }
-  return null;
+  return out;
 }

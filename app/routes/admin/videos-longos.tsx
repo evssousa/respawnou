@@ -15,7 +15,7 @@ import { aplicarFormulario, caracteresDoLongo, CARTOES_LONGO, moverBloco } from 
 import { aprovarLongo, cancelarLongo, creditosLongosMes, criarCortesDoLongo, criarLista, criarLongo, descartarLongo, gerarRoteiroDoLongo, listarLongos, obterLongo, opcoesArteDoLongo, refazerMiniaturas, salvarLongo, type Longo } from "~/video/longo/fila-longo.server";
 import { cortesDoLongo, type CorteResumo } from "~/video/longo/cortes.server";
 import { contarPalavras, indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
-import { listaMaisLida } from "~/video/longo/site.server";
+import { artigosParaLista, listaMaisLida, type ArtigoParaLista } from "~/video/longo/site.server";
 import { ehSemanaA, proximoDia, somarDias } from "~/video/longo/calendario";
 import { horaBR } from "~/social/core/agenda";
 import { MARCA } from "~/marca";
@@ -38,11 +38,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return { ...base, modo: "editor" as const, l, artes, cortes, avisos: l.script ? validarRoteiroLongo(l.script) : [] };
   }
   const longos = await listarLongos(30).catch(() => [] as Longo[]);
-  // Candidatas a Artigo-lista: artigos recentes (a checagem dos itens acontece ao criar).
-  const artigos = await query<{ id: number; title: string }>(
-    "SELECT id, title FROM posts WHERE section = 'artigos' AND status = 'published' AND published_at > UTC_TIMESTAMP() - INTERVAL 120 DAY ORDER BY published_at DESC LIMIT 25",
-  ).catch(() => []);
-  // Sugestão: o artigo-lista mais lido das 2 últimas semanas (vem primeiro e já marcado).
+  // Só artigos que dão vídeo com trailers (3+ itens com o jogo na Steam), do mais lido ao menos lido.
+  const artigos = await artigosParaLista({ orcamentoMs: 12_000 }).catch(() => [] as ArtigoParaLista[]);
+  // Sugestão: o mais lido das 2 últimas semanas entre eles (já marcado).
   const sugestao = await listaMaisLida().catch(() => null);
   // Calendário (VH12): próximos rascunhos automáticos.
   const cal = MARCA.video.longo.calendario;
@@ -51,7 +49,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   let lista = proximo(cal.lista.criarDia, cal.lista.criarHora);
   for (let k = 0; k < 3 && !ehSemanaA(proximoDia(lista, cal.lista.publicarDia), cal); k++) lista = somarDias(lista, 7);
   const calendario = cal.ligado ? { resumo: proximo(cal.resumo.criarDia, cal.resumo.criarHora), lista, horaResumo: cal.resumo.criarHora, horaLista: cal.lista.criarHora } : null;
-  return { ...base, modo: "lista" as const, longos, calendario, artigos: sugestao ? [{ id: sugestao.postId, title: sugestao.titulo }, ...artigos.filter((a) => a.id !== sugestao.postId)] : artigos, sugestao };
+  return { ...base, modo: "lista" as const, longos, calendario, artigos, sugestao };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -162,8 +160,8 @@ function Lista({
   busy,
 }: {
   longos: Longo[];
-  artigos: { id: number; title: string }[];
-  sugestao: { postId: number; titulo: string; views: number; itens: number } | null;
+  artigos: ArtigoParaLista[];
+  sugestao: { postId: number; titulo: string; views: number; itens: number; trailers: number } | null;
   calendario: { resumo: string; lista: string; horaResumo: number; horaLista: number } | null;
   busy: boolean;
 }) {
@@ -188,11 +186,15 @@ function Lista({
           <Form method="post" className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="intent" value="nova_lista" />
             <select name="post" aria-label="Artigo com lista" defaultValue={sugestao?.postId} className="min-h-10 w-full max-w-md border border-line-soft bg-ink px-2 text-xs text-paper">
-              {artigos.map((a) => <option key={a.id} value={a.id}>{a.id === sugestao?.postId ? `★ ${a.title}` : a.title}</option>)}
+              {artigos.map((a) => <option key={a.id} value={a.id}>{`${a.id === sugestao?.postId ? "★ " : ""}${a.title} · ${a.trailers} de ${a.itens} com trailer`}</option>)}
             </select>
             <Button disabled={busy || !artigos.length}>+ Nova lista</Button>
             <span className="text-xs text-muted">
-              {sugestao ? `★ sugestão: o artigo-lista mais lido das 2 semanas (${sugestao.views.toLocaleString("pt-BR")} visitas, ${sugestao.itens} itens)` : "artigo com 3 a 7 intertítulos"}
+              {!artigos.length
+                ? "nenhum artigo-lista com pelo menos 3 jogos da Steam (trailer) nos últimos 120 dias"
+                : sugestao
+                  ? `★ sugestão: o mais lido das 2 semanas (${sugestao.views.toLocaleString("pt-BR")} visitas, ${sugestao.trailers} de ${sugestao.itens} itens com trailer). Só aparecem artigos com 3+ trailers.`
+                  : "só aparecem artigos com 3 ou mais itens com trailer da Steam"}
             </span>
           </Form>
         </div>

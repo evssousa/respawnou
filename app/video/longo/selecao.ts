@@ -24,6 +24,8 @@ export const SELECAO = {
   minImagensSemTrailer: 2,
   /** Só entram matérias sem trailer se faltar para chegar a este número de blocos (o resto do vídeo tem trailer). */
   minBlocos: 4,
+  /** Artigo-lista: só serve se ao menos este número de itens tiver o jogo na Steam (trailer), para o vídeo ficar com trailers. */
+  minTrailersLista: 3,
 };
 
 const norm = (s: string) =>
