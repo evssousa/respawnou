@@ -9,12 +9,21 @@ import { contarPalavras, contem, indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, mo
 export type Tom = "acc" | "warn" | "neutro";
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const dataCurta = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/");
+export const dataCurta = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/");
 const diaSemana = (dia: string) => SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()];
 /** "dom 06/12 9h". */
 export const quandoCurto = (dia: string, hora: number) => `${diaSemana(dia)} ${dataCurta(dia)} ${hora}h`;
 /** Dia (Brasília) de um instante guardado em UTC ("2026-11-29T06:00:00.000Z" ou "2026-11-29 06:00:00"). */
 export const diaBR = (utc: string) => new Date(new Date(/Z|[+-]\d\d:?\d\d$/.test(utc) ? utc : `${utc.replace(" ", "T")}Z`).getTime() - 3 * 3600_000).toISOString().slice(0, 10);
+
+/** Nome do vídeo na tela: "Resumo #3 · 23/11 a 29/11" / "Lista #2 · título do artigo". */
+export const nomeDoLongo = (l: Pick<Longo, "tipo" | "edicao" | "periodo_ini" | "periodo_fim" | "script">, maxTitulo = 48) =>
+  l.tipo === "resumo"
+    ? `Resumo #${l.edicao} · ${dataCurta(l.periodo_ini)} a ${dataCurta(l.periodo_fim)}`
+    : `Lista #${l.edicao}${l.script?.lista?.titulo ? ` · ${l.script.lista.titulo.length > maxTitulo ? `${l.script.lista.titulo.slice(0, maxTitulo - 1)}…` : l.script.lista.titulo}` : ` · ${dataCurta(l.periodo_ini)}`}`;
+
+/** "5:12" (minutos:segundos); "" sem duração. */
+export const mmss = (s: number | null | undefined) => (s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
 
 /** "faltam 1 d 6 h" / "faltam 5 h" / "passou". */
 export function faltam(horas: number): string {
