@@ -1,12 +1,15 @@
 // DO SITE (adaptar ao copiar o módulo para outro site)
 // Ponte da seleção do vídeo longo com as tabelas do respawnou (docs/video-horizontal.md, VH6): posts, games e visit_pages.
 // O caminho guardado em visit_pages é o location.pathname: "/<seção>/<slug>".
-import { steamGame } from "~/lib/robot/enrich.server";
 import { limparLinks } from "~/social/core/texto";
 import { lerEntrada } from "~/social/site.server";
 import { query } from "../db";
 import { imagensDisponiveis } from "../roteiro.server";
+import type { ArtigoParaLista } from "./selecao";
 import { escolherDaSemana, formatoDaLista, itensDoCorpo, itensParaOVideo, SELECAO, type CandidatoSemana, type ItemLista } from "./selecao";
+
+/** Busca na Steam (import dinâmico: o módulo puxa o banco e não pode entrar no pacote do cliente). */
+const steamGame = async (nome: string) => (await import("~/lib/robot/enrich.server")).steamGame(nome);
 
 /** Seção das notícias do Resumo. */
 const SECAO_NOTICIAS = "noticias";
@@ -73,14 +76,6 @@ async function temJogoNaSteam(jogo: string): Promise<boolean> {
   return ok;
 }
 
-export interface ArtigoParaLista {
-  id: number;
-  title: string;
-  views: number;
-  /** Itens que entram no vídeo (até 7) e quantos deles têm o jogo na Steam (trailer). */
-  itens: number;
-  trailers: number;
-}
 
 /**
  * Artigos-lista que dão um vídeo com trailers: 3+ itens e pelo menos `SELECAO.minTrailersLista` com o jogo na Steam. Do mais

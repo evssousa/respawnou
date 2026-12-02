@@ -17,6 +17,15 @@ export interface CandidatoSemana {
   imagens: number;
 }
 
+export interface ArtigoParaLista {
+  id: number;
+  title: string;
+  views: number;
+  /** Itens que entram no vídeo (até 7) e quantos deles têm o jogo na Steam (trailer). */
+  itens: number;
+  trailers: number;
+}
+
 export const SELECAO = {
   /** Sem trailer (sem appid), a matéria vale 70% das visitas na disputa: o vídeo dela sai só com imagens. */
   pesoSemTrailer: 0.7,
