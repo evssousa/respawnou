@@ -24,10 +24,12 @@ export function useAvailability(): Availability {
 }
 
 export const navFor = (a: Availability) => [
-  ...SECTIONS.filter((s) => a.sections.includes(s.slug)).map((s) => ({ to: `/${s.slug}`, label: s.label })),
+  ...SECTIONS.filter((s) => !s.paga && a.sections.includes(s.slug)).map((s) => ({ to: `/${s.slug}`, label: s.label })),
   ...(a.releases ? [{ to: "/lancamentos", label: "Lançamentos" }] : []),
   // O Arcade não depende do banco: sempre tem conteúdo.
   { to: "/arcade", label: "Arcade" },
+  // Editoria paga (Vitrine) por último, só com a 1ª matéria publicada.
+  ...SECTIONS.filter((s) => s.paga && a.sections.includes(s.slug)).map((s) => ({ to: `/${s.slug}`, label: s.label })),
 ];
 
 export const platformsFor = (a: Availability) => PLATFORMS.filter((p) => a.platforms.includes(p.slug));

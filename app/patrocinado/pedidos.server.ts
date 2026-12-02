@@ -5,13 +5,14 @@ import { randomBytes } from "node:crypto";
 import { absoluteUrl } from "~/lib/site";
 import { apagarImagem, apagarPasta } from "./arquivos.server";
 import { checar } from "./checagem";
-import { MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO } from "./config";
+import { extrasValidos } from "./extras";
+import { MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO, SECAO_DESTINO, SECAO_VITRINE } from "./config";
 import { exec, iso, json, query } from "./db";
 import { cancelarOrder, criarPreferencia } from "./mercadopago.server";
-import { precoCentavos } from "./precos";
+import { precoCentavos, somarExtras } from "./precos";
 import { carregarPrecos } from "./precos.server";
 import { apagarRascunho, montarRascunho } from "./rascunho.server";
-import type { Duracao, Evento, ImagemPedido, ItemChecagem, LinkPedido, Pacote, Pedido, Status } from "./tipos";
+import type { Duracao, Evento, ExtraPedido, FichaJogo, ImagemPedido, ItemChecagem, LeadPedido, LinkPedido, Origem, Pacote, Pedido, Status } from "./tipos";
 
 interface Linha {
   [k: string]: unknown;
@@ -24,9 +25,12 @@ function paraPedido(r: Linha): Pedido {
   return {
     id: Number(r.id),
     token: String(r.token),
+    origin: (r.origin as Origem) ?? "painel",
     status: r.status as Status,
     contactName: s(r.contact_name),
     contactEmail: String(r.contact_email),
+    emailConfirmedAt: iso(s(r.email_confirmed_at)) ?? null,
+    lead: json<LeadPedido | null>(r.lead, null),
     adminNote: s(r.admin_note),
     advertiser: s(r.advertiser),
     package: (r.package as Pacote) ?? null,
@@ -36,6 +40,9 @@ function paraPedido(r: Linha): Pedido {
     title: s(r.title),
     bodyText: s(r.body_text),
     links: json<LinkPedido[]>(r.links, []),
+    game: json<FichaJogo | null>(r.game, null),
+    videoUrl: s(r.video_url),
+    extras: json<ExtraPedido[]>(r.extras, []),
     images: json<ImagemPedido[]>(r.images, []),
     rightsOk: Boolean(Number(r.rights_ok)),
     termsAt: iso(s(r.terms_at)) ?? null,
@@ -94,9 +101,12 @@ export async function pedidoPorToken(token: string): Promise<Pedido | null> {
   return p;
 }
 
+/** Pedido feito pelo site cujo link ainda não foi aberto: some das listas do painel (cancela sozinho em 48 h). */
+export const SITE_NAO_ABERTO = "(origin = 'site' AND email_confirmed_at IS NULL AND status = 'aguardando_envio')";
+
 export async function listarPedidos(statuses: Status[], limite = 50): Promise<Pedido[]> {
   if (!statuses.length) return [];
-  const rows = await query<Linha>(`SELECT * FROM sponsored_orders WHERE status IN (${statuses.map(() => "?").join(",")}) ORDER BY updated_at DESC LIMIT ?`, [
+  const rows = await query<Linha>(`SELECT * FROM sponsored_orders WHERE status IN (${statuses.map(() => "?").join(",")}) AND NOT ${SITE_NAO_ABERTO} ORDER BY updated_at DESC LIMIT ?`, [
     ...statuses,
     limite,
   ]);
@@ -104,10 +114,22 @@ export async function listarPedidos(statuses: Status[], limite = 50): Promise<Pe
 }
 
 export async function contagens(): Promise<Record<Status, number>> {
-  const rows = await query<{ status: Status; n: number }>("SELECT status, COUNT(*) AS n FROM sponsored_orders GROUP BY status");
+  const rows = await query<{ status: Status; n: number }>(`SELECT status, COUNT(*) AS n FROM sponsored_orders WHERE NOT ${SITE_NAO_ABERTO} GROUP BY status`);
   const out = {} as Record<Status, number>;
   for (const r of rows) out[r.status] = Number(r.n);
   return out;
+}
+
+/** Pedidos pelo site com o link ainda não aberto (aparecem só no contador). */
+export async function contarSiteNaoAbertos(): Promise<number> {
+  const [r] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM sponsored_orders WHERE ${SITE_NAO_ABERTO}`);
+  return Number(r?.n ?? 0);
+}
+
+/** Pedidos do site já abertos pelo cliente e ainda sem envio (aviso na home do painel). */
+export async function contarSiteAbertos(): Promise<number> {
+  const [r] = await query<{ n: number }>("SELECT COUNT(*) AS n FROM sponsored_orders WHERE origin = 'site' AND email_confirmed_at IS NOT NULL AND status = 'aguardando_envio'");
+  return Number(r?.n ?? 0);
 }
 
 /** Recebido no mês corrente (horário de Brasília): bruto e líquido, em centavos. */
@@ -120,14 +142,15 @@ export async function recebidoNoMes(): Promise<{ bruto: number; liquido: number 
   return { bruto, liquido: bruto - Number(r?.tarifa ?? 0) };
 }
 
-export async function criarPedido(dados: { contactEmail: string; contactName?: string; adminNote?: string }) {
+export async function criarPedido(dados: { contactEmail: string; contactName?: string; adminNote?: string; origin?: Origem; ipHash?: string; lead?: LeadPedido }) {
   const token = randomBytes(32).toString("base64url");
+  const origin = dados.origin ?? "painel";
   const { insertId } = await exec(
-    `INSERT INTO sponsored_orders (token, contact_email, contact_name, admin_note, link_expires_at)
-     VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ${PRAZO_LINK_DIAS} DAY)`,
-    [token, dados.contactEmail, dados.contactName || null, dados.adminNote || null],
+    `INSERT INTO sponsored_orders (token, origin, contact_email, ip_hash, lead, contact_name, admin_note, link_expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ${PRAZO_LINK_DIAS} DAY)`,
+    [token, origin, dados.contactEmail, dados.ipHash ?? null, dados.lead ? JSON.stringify(dados.lead) : null, dados.contactName || null, dados.adminNote || null],
   );
-  await evento(insertId, "criado");
+  await evento(insertId, "criado", origin === "site" ? { origem: "site" } : undefined);
   return { id: insertId, url: linkDoPedido(token) };
 }
 
@@ -141,6 +164,10 @@ export interface Envio {
   titulo: string;
   texto: string;
   links: LinkPedido[];
+  /** Vitrine: ficha do jogo. */
+  game: FichaJogo | null;
+  videoUrl: string | null;
+  extras: ExtraPedido[];
   /** Imagens já guardadas, na ordem final (a 1ª vira a capa). */
   imagens: ImagemPedido[];
   rightsOk: boolean;
@@ -149,10 +176,22 @@ export interface Envio {
 /** Grava o envio do cliente (só em aguardando_envio/ajuste e com o link no prazo). */
 export async function salvarEnvio(p: Pedido, e: Envio): Promise<boolean> {
   if (!["aguardando_envio", "ajuste"].includes(p.status) || Date.parse(p.linkExpiresAt) < Date.now()) return false;
-  const check = checar({ pacote: e.pacote, titulo: e.titulo, texto: e.texto, links: e.links, imagens: e.imagens.length });
+  const check = checar({
+    pacote: e.pacote,
+    titulo: e.titulo,
+    texto: e.texto,
+    links: e.links,
+    imagens: e.imagens.length,
+    ficha: e.game,
+    videoUrl: e.videoUrl,
+    extras: e.extras,
+    capaLargura: e.imagens[0]?.w ?? null,
+  });
+  // Vitrine só na editoria Vitrine, e a Vitrine nunca para os outros pacotes.
+  const secao = e.pacote === "vitrine" ? SECAO_VITRINE : e.secao === SECAO_VITRINE ? SECAO_DESTINO : e.secao;
   const r = await exec(
     `UPDATE sponsored_orders SET advertiser = ?, contact_email = ?, package = ?, duration = ?, section = ?, publish_at = ?, title = ?, body_text = ?,
-       links = ?, images = ?, rights_ok = ?, terms_at = UTC_TIMESTAMP(), submissions = submissions + 1, submitted_at = UTC_TIMESTAMP(),
+       links = ?, game = ?, video_url = ?, extras = ?, images = ?, rights_ok = ?, terms_at = UTC_TIMESTAMP(), submissions = submissions + 1, submitted_at = UTC_TIMESTAMP(),
        check_result = ?, status = 'em_analise'
      WHERE id = ? AND status IN ('aguardando_envio','ajuste') AND link_expires_at > UTC_TIMESTAMP()`,
     [
@@ -160,11 +199,14 @@ export async function salvarEnvio(p: Pedido, e: Envio): Promise<boolean> {
       e.contactEmail,
       e.pacote,
       e.duracao,
-      e.secao,
+      secao,
       e.publishAt ? sqlData(e.publishAt) : null,
       e.titulo,
       e.texto,
       JSON.stringify(e.links),
+      e.pacote === "vitrine" && e.game ? JSON.stringify(e.game) : null,
+      e.videoUrl || null,
+      e.extras.length ? JSON.stringify(e.extras) : null,
       JSON.stringify(e.imagens),
       e.rightsOk ? 1 : 0,
       JSON.stringify(check),
@@ -205,7 +247,11 @@ export async function removerImagem(p: Pedido, file: string): Promise<string | n
 export type Acao = "aprovar" | "ajuste" | "recusar";
 
 /** Decisão do dono. Devolve uma mensagem de erro (ou null quando deu certo). */
-export async function decidir(id: number, acao: Acao, o: { motivos: string[]; nota: string; valorCentavos: number | null }): Promise<string | null> {
+export async function decidir(
+  id: number,
+  acao: Acao,
+  o: { motivos: string[]; nota: string; valorCentavos: number | null; /** Códigos dos extras mantidos ao aprovar; undefined = todos. */ extrasMantidos?: string[] },
+): Promise<string | null> {
   const p = await pedidoPorId(id);
   if (!p) return "Pedido não encontrado.";
   const nota = o.nota.trim().slice(0, 1000) || null;
@@ -213,16 +259,18 @@ export async function decidir(id: number, acao: Acao, o: { motivos: string[]; no
   if (acao === "aprovar") {
     if (p.status !== "em_analise") return "Só dá para aprovar um pedido em análise.";
     if (!p.package || !p.duration) return "O pedido não tem pacote.";
-    const preco = o.valorCentavos ?? precoCentavos(p.package, p.duration, await carregarPrecos());
-    const pref = await criarPreferencia({ ...p, priceCents: preco });
+    const tabela = await carregarPrecos();
+    const extras = extrasValidos(p.extras, p.package, tabela).filter((x) => !o.extrasMantidos || o.extrasMantidos.includes(x.codigo));
+    const preco = o.valorCentavos ?? precoCentavos(p.package, p.duration, tabela, extras);
+    const pref = await criarPreferencia({ ...p, extras, priceCents: preco });
     if ("erro" in pref) return pref.erro;
     const r = await exec(
-      `UPDATE sponsored_orders SET status = 'aguardando_pagamento', price_cents = ?, mp_preference_id = ?, mp_init_point = ?, mp_pref_expires_at = ?,
+      `UPDATE sponsored_orders SET status = 'aguardando_pagamento', price_cents = ?, extras = ?, mp_preference_id = ?, mp_init_point = ?, mp_pref_expires_at = ?,
          decision_reasons = NULL, decision_note = ?, decided_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'em_analise'`,
-      [preco, pref.id, pref.initPoint, sqlData(pref.expira), nota, id],
+      [preco, extras.length ? JSON.stringify(extras) : null, pref.id, pref.initPoint, sqlData(pref.expira), nota, id],
     );
     if (!r.affected) return "O pedido mudou de situação enquanto você decidia. Recarregue a página.";
-    await evento(id, "aprovado", { preco, combinado: o.valorCentavos != null });
+    await evento(id, "aprovado", { preco, combinado: o.valorCentavos != null, extras: extras.map((x) => `${x.codigo}/${x.opcao}`), extrasCentavos: somarExtras(extras, tabela) });
     return null;
   }
 

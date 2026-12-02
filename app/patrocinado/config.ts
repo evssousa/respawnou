@@ -1,5 +1,5 @@
 // Matérias patrocinadas: o que muda em cada site (ESPECÍFICO DO SITE). Plano: docs/patrocinado.md.
-import type { Duracao, Motivo, Pacote } from "./tipos";
+import type { Duracao, ExtraCodigo, Motivo, Pacote } from "./tipos";
 
 export const PREFIXO = "rsp"; // external_reference no Mercado Pago: rsp-<id> (cada site só processa os seus)
 export const MARCA_FATURA = "RESPAWNOU"; // statement_descriptor: até 13 caracteres, maiúsculas, sem acento/espaço
@@ -36,7 +36,86 @@ export const PACOTES: Record<
 > = {
   pequena: { nome: "Matéria pequena", centavos: 4990, minPalavras: 150, maxPalavras: 600, minImagens: 1, maxImagens: 2, maxLinks: 1 },
   maior: { nome: "Matéria maior", centavos: 8990, minPalavras: 300, maxPalavras: 3000, minImagens: 1, maxImagens: 6, maxLinks: 3 },
+  // Vitrine do jogo: ficha + botão da loja + trailer. Os 2 links são além do link da loja (que fica só no botão).
+  vitrine: { nome: "Vitrine do jogo", centavos: 5990, minPalavras: 150, maxPalavras: 600, minImagens: 1, maxImagens: 5, maxLinks: 2 },
 };
+
+export const SECAO_VITRINE = "vitrine"; // só o pacote "vitrine" vai para cá, e ele só vai para cá
+export const ROTA_INICIO = "/anuncie/pedir";
+export const CAPA_MIN_DESTAQUE = 1200; // largura mínima da capa para o destaque principal da home
+
+export interface ExtraConfig {
+  nome: string;
+  curto: string;
+  descricao: string;
+  opcoes: Record<string, { rotulo: string; horas: number | null; centavos: number }>;
+  /** Anunciantes ao mesmo tempo (null = sem limite). */
+  capacidade: number | null;
+  /** Folga mínima entre o fim de um e o começo do próximo. */
+  intervaloHoras: number;
+  soNaoVitrine?: boolean;
+}
+
+export const EXTRAS: Record<ExtraCodigo, ExtraConfig> = {
+  home_principal: {
+    nome: "Destaque principal",
+    curto: "Destaque",
+    descricao: "Sua matéria no bloco grande do topo da home.",
+    opcoes: {
+      "24h": { rotulo: "24 h", horas: 24, centavos: 2490 },
+      "48h": { rotulo: "48 h", horas: 48, centavos: 4490 },
+      "72h": { rotulo: "72 h", horas: 72, centavos: 5990 },
+    },
+    capacidade: 1,
+    intervaloHoras: 24,
+  },
+  home_log: {
+    nome: "Log de transmissões",
+    curto: "Log",
+    descricao: "Na lista ao lado do destaque, sempre em 3º lugar.",
+    opcoes: {
+      "24h": { rotulo: "24 h", horas: 24, centavos: 990 },
+      "48h": { rotulo: "48 h", horas: 48, centavos: 1790 },
+      "72h": { rotulo: "72 h", horas: 72, centavos: 2490 },
+    },
+    capacidade: 1,
+    intervaloHoras: 0,
+  },
+  lateral: {
+    nome: "Publicidade em destaque",
+    curto: "Lateral",
+    descricao: "Card na lateral das matérias do site (fora de Reviews).",
+    opcoes: {
+      "7d": { rotulo: "7 dias", horas: 7 * 24, centavos: 1490 },
+      "15d": { rotulo: "15 dias", horas: 15 * 24, centavos: 2490 },
+      "30d": { rotulo: "30 dias", horas: 30 * 24, centavos: 3990 },
+    },
+    capacidade: 4,
+    intervaloHoras: 0,
+  },
+  botao: {
+    nome: "Botão de ação",
+    curto: "Botão",
+    descricao: "Botão grande no fim da sua matéria, levando ao seu link.",
+    opcoes: { sempre: { rotulo: "Enquanto estiver no ar", horas: null, centavos: 990 } },
+    capacidade: null,
+    intervaloHoras: 0,
+    soNaoVitrine: true,
+  },
+};
+
+/** Limites do autoatendimento (/anuncie/pedir). */
+export const AUTO = { porIpHora: 3, porIpDia: 6, reenviosPorEmailDia: 2, globalDia: 40, minSegundos: 4, maxIdadeHoras: 24, horasParaAbrir: 48 };
+
+export const PLATAFORMAS_VITRINE: { id: string; rotulo: string; postPlataforma?: string }[] = [
+  { id: "pc", rotulo: "PC", postPlataforma: "pc" },
+  { id: "playstation", rotulo: "PlayStation", postPlataforma: "playstation" },
+  { id: "xbox", rotulo: "Xbox", postPlataforma: "xbox" },
+  { id: "switch", rotulo: "Switch", postPlataforma: "switch" },
+  { id: "celular", rotulo: "Celular", postPlataforma: "mobile" },
+  { id: "navegador", rotulo: "Navegador" },
+  { id: "roblox", rotulo: "Roblox" },
+];
 
 export const DURACOES: Record<Duracao, { nome: string; extraCentavos: number; meses: number | null }> = {
   "6m": { nome: "6 meses", extraCentavos: 0, meses: 6 },

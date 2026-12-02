@@ -3,14 +3,14 @@ import type { Route } from "./+types/home";
 import { adminMeta, Card, Notice, PageTitle, Pill, Stat, when } from "~/components/admin-ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { dashboard, getSettings } from "~/lib/admin/data.server";
-import { contagens } from "~/patrocinado/pedidos.server";
+import { contagens, contarSiteAbertos } from "~/patrocinado/pedidos.server";
 
 export const meta = () => adminMeta("Painel");
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const [d, settings, patrocinado] = await Promise.all([dashboard(), getSettings(), contagens().catch(() => null)]);
-  return { ...d, settings, emAnalise: patrocinado?.em_analise ?? 0 };
+  const [d, settings, patrocinado, doSite] = await Promise.all([dashboard(), getSettings(), contagens().catch(() => null), contarSiteAbertos().catch(() => 0)]);
+  return { ...d, settings, emAnalise: patrocinado?.em_analise ?? 0, doSite };
 }
 
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
@@ -21,6 +21,13 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
         <Notice tone="warn">
           <Link to="/admin/patrocinado" className="underline">
             {d.emAnalise} {d.emAnalise === 1 ? "pedido patrocinado em análise" : "pedidos patrocinados em análise"} →
+          </Link>
+        </Notice>
+      )}
+      {d.doSite > 0 && (
+        <Notice>
+          <Link to="/admin/patrocinado?aba=cliente" className="underline">
+            {d.doSite} {d.doSite === 1 ? "pedido novo pelo site (aberto)" : "pedidos novos pelo site (abertos)"} →
           </Link>
         </Notice>
       )}

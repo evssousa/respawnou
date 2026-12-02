@@ -1,7 +1,7 @@
 // Fonte de dados MySQL (produção). Estrutura das tabelas em db/migrations/.
 import { iso, json, query } from "../db.server";
 import { SECTIONS, type PlatformSlug, type SectionSlug } from "../site";
-import type { ArtVariant, Block, Game, Post, Review } from "../types";
+import type { ArtVariant, Block, Game, Post, Review, SponsorMeta } from "../types";
 import type { PostFilter, RawFreeGame, Repo } from "./types";
 
 interface FreeRow {
@@ -64,6 +64,7 @@ interface PostRow {
   sponsor_order_id: number | null;
   sponsor_name: string | null;
   sponsored_until: string | null;
+  sponsor_meta?: unknown;
 }
 
 interface GameRow {
@@ -122,7 +123,9 @@ function toPost(r: PostRow): Post {
     featured: Boolean(r.featured),
     views: r.views,
     source: r.source_name && r.source_url ? { name: r.source_name, url: r.source_url } : undefined,
-    sponsor: r.sponsor_order_id ? { name: r.sponsor_name ?? "", until: iso(r.sponsored_until) ?? null, orderId: r.sponsor_order_id } : undefined,
+    sponsor: r.sponsor_order_id
+      ? { name: r.sponsor_name ?? "", until: iso(r.sponsored_until) ?? null, orderId: r.sponsor_order_id, meta: json<SponsorMeta | undefined>(r.sponsor_meta, undefined) }
+      : undefined,
   };
 }
 
@@ -215,6 +218,16 @@ export const mysqlRepo: Repo = {
     return rows[0] ? toPost(rows[0]) : null;
   },
 
+  async findBoosted(kind, limit) {
+    const rows = await query<PostRow>(
+      `SELECT ${POST_COLS} ${FROM_POSTS} JOIN sponsored_boosts b ON b.order_id = p.sponsor_order_id
+        WHERE ${PUBLISHED} AND b.kind = ? AND b.status = 'agendado' AND b.starts_at <= UTC_TIMESTAMP() AND (b.ends_at IS NULL OR b.ends_at > UTC_TIMESTAMP())
+        ORDER BY b.starts_at, b.id LIMIT ?`,
+      [kind, limit],
+    );
+    return rows.map(toPost);
+  },
+
   async findMostRead(limit, exclude) {
     const w = where({ exclude });
     // "Mais lidas" da última semana, para a lista não ficar parada nos mesmos posts antigos.
@@ -226,10 +239,13 @@ export const mysqlRepo: Repo = {
   },
 
   async findPost(section, slug, unpublished = false) {
-    const rows = await query<PostRow & { status: string }>(
-      `SELECT ${POST_COLS}, p.body, p.meta_description, p.focus_keyword, p.tags, p.status ${FROM_POSTS} WHERE ${unpublished ? "1 = 1" : PUBLISHED} AND p.section = ? AND p.slug = ? LIMIT 1`,
-      [section, slug],
-    );
+    const sql = (extra: string) =>
+      `SELECT ${POST_COLS}, p.body, p.meta_description, p.focus_keyword, p.tags, p.status${extra} ${FROM_POSTS} WHERE ${unpublished ? "1 = 1" : PUBLISHED} AND p.section = ? AND p.slug = ? LIMIT 1`;
+    // sponsor_meta vem da migration 022: se ela ainda não rodou, a matéria abre sem a ficha em vez de dar erro.
+    const rows = await query<PostRow & { status: string }>(sql(", p.sponsor_meta"), [section, slug]).catch((e: { code?: string }) => {
+      if (e?.code !== "ER_BAD_FIELD_ERROR") throw e;
+      return query<PostRow & { status: string }>(sql(""), [section, slug]);
+    });
     if (!rows[0]) return null;
     const post = toPost(rows[0]);
     // Rascunho nunca publicado não tem data: mostra a de agora na prévia.

@@ -21,6 +21,8 @@ export type RawFreeGame = Omit<FreeGame, "untilLabel" | "daysLeft" | "hoursLeft"
 export interface Repo {
   findPosts(filter: PostFilter, offset: number, limit: number): Promise<{ items: Post[]; total: number }>;
   findFeatured(): Promise<Post | null>;
+  /** Matérias patrocinadas com extra pago ativo agora (destaque principal, Log da home, lateral). */
+  findBoosted(kind: "home_principal" | "home_log" | "lateral", limit: number): Promise<Post[]>;
   findMostRead(limit: number, exclude: string[]): Promise<Post[]>;
   /** unpublished: inclui rascunhos e arquivadas (só para a pré-visualização do admin). */
   findPost(section: string, slug: string, unpublished?: boolean): Promise<Post | null>;

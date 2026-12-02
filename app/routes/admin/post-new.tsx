@@ -36,7 +36,7 @@ export default function AdminPostNew({ actionData }: Route.ComponentProps) {
       <Form method="post" className="flex max-w-2xl flex-col gap-4">
         <Field label="Editoria">
           <select name="section" defaultValue="guias" className={inputCls}>
-            {SECTIONS.map((s) => (
+            {SECTIONS.filter((s) => !s.paga).map((s) => (
               <option key={s.slug} value={s.slug}>
                 {s.label}
               </option>

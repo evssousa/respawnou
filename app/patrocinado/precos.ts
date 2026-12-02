@@ -1,7 +1,9 @@
 // Preços, sempre em centavos. O padrão está no config.ts; o dono muda pelo painel (/admin/patrocinado → Preços), gravado
 // em settings.sponsored_prices e lido por precos.server.ts. As telas recebem a tabela do loader.
-import { DURACOES, PACOTES } from "./config";
-import type { Duracao, Pacote } from "./tipos";
+import { DURACOES, EXTRAS, PACOTES } from "./config";
+import type { Duracao, ExtraCodigo, ExtraPedido, Pacote } from "./tipos";
+
+export const CODIGOS_EXTRA = Object.keys(EXTRAS) as ExtraCodigo[];
 
 export interface TabelaPrecos {
   pacotes: Record<Pacote, number>;
@@ -9,15 +11,30 @@ export interface TabelaPrecos {
   duracoes: Record<Duracao, number>;
   /** Prorrogação de matéria no ar: +6 meses, +12 meses ou tornar permanente. */
   prorrogacao: Record<Duracao, number>;
+  /** Preço de cada opção de cada extra (centavos). */
+  extras: Record<ExtraCodigo, Record<string, number>>;
+  /** Extras oferecidos (o dono liga/desliga no painel). */
+  extrasAtivos: Record<ExtraCodigo, boolean>;
 }
 
 export const TABELA_PADRAO: TabelaPrecos = {
-  pacotes: { pequena: PACOTES.pequena.centavos, maior: PACOTES.maior.centavos },
+  pacotes: { pequena: PACOTES.pequena.centavos, maior: PACOTES.maior.centavos, vitrine: PACOTES.vitrine.centavos },
   duracoes: { "6m": DURACOES["6m"].extraCentavos, "12m": DURACOES["12m"].extraCentavos, perm: DURACOES.perm.extraCentavos },
   prorrogacao: { "6m": 1990, "12m": 3490, perm: 3990 },
+  extras: Object.fromEntries(
+    CODIGOS_EXTRA.map((c) => [c, Object.fromEntries(Object.entries(EXTRAS[c].opcoes).map(([k, o]) => [k, o.centavos]))]),
+  ) as TabelaPrecos["extras"],
+  extrasAtivos: Object.fromEntries(CODIGOS_EXTRA.map((c) => [c, true])) as Record<ExtraCodigo, boolean>,
 };
 
-export const precoCentavos = (pacote: Pacote, duracao: Duracao, t: TabelaPrecos = TABELA_PADRAO) => t.pacotes[pacote] + t.duracoes[duracao];
+type ItemExtra = Pick<ExtraPedido, "codigo" | "opcao">;
+
+/** Soma dos extras (opção desconhecida conta 0). */
+export const somarExtras = (extras: ItemExtra[], t: TabelaPrecos = TABELA_PADRAO) =>
+  extras.reduce((soma, e) => soma + (t.extras[e.codigo]?.[e.opcao] ?? 0), 0);
+
+export const precoCentavos = (pacote: Pacote, duracao: Duracao, t: TabelaPrecos = TABELA_PADRAO, extras: ItemExtra[] = []) =>
+  t.pacotes[pacote] + t.duracoes[duracao] + somarExtras(extras, t);
 
 /** Menor preço possível ("a partir de"). */
 export const aPartirDe = (t: TabelaPrecos = TABELA_PADRAO) => Math.min(...Object.values(t.pacotes)) + Math.min(...Object.values(t.duracoes));

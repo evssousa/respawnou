@@ -2,7 +2,7 @@ import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
 // Editorias de posts: cada uma tem listagem (/noticias) e página de post (/noticias/:slug).
 // Mantenha em sincronia com SECTIONS em app/lib/site.ts.
-const SECTION_SLUGS = ["noticias", "artigos", "reviews", "guias", "promocoes"] as const;
+const SECTION_SLUGS = ["noticias", "artigos", "reviews", "guias", "promocoes", "vitrine"] as const;
 
 export default [
   index("routes/home.tsx"),
@@ -28,6 +28,8 @@ export default [
   route("autores/:slug", "routes/author.tsx"),
   route("como-avaliamos", "routes/review-policy.tsx"),
   route("anuncie", "routes/advertise.tsx"),
+  // Pedido pelo próprio site: nome + e-mail → link pessoal por e-mail (docs/patrocinado-v2.md). Noindex, fora do sitemap.
+  route("anuncie/pedir", "routes/patrocinado-inicio.tsx"),
   route("faq", "routes/faq.tsx"),
   route("acessibilidade", "routes/accessibility.tsx"),
   route("mapa-do-site", "routes/sitemap-page.tsx"),

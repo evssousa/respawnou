@@ -14,6 +14,10 @@ export function normalizar(v: Partial<TabelaPrecos> | null | undefined): TabelaP
   for (const k of Object.keys(t.pacotes) as (keyof TabelaPrecos["pacotes"])[]) if (ok(v?.pacotes?.[k], 100)) t.pacotes[k] = v!.pacotes![k];
   for (const k of Object.keys(t.duracoes) as (keyof TabelaPrecos["duracoes"])[]) if (ok(v?.duracoes?.[k], 0)) t.duracoes[k] = v!.duracoes![k];
   for (const k of Object.keys(t.prorrogacao) as (keyof TabelaPrecos["prorrogacao"])[]) if (ok(v?.prorrogacao?.[k], 100)) t.prorrogacao[k] = v!.prorrogacao![k];
+  for (const c of Object.keys(t.extras) as (keyof TabelaPrecos["extras"])[]) {
+    for (const o of Object.keys(t.extras[c])) if (ok(v?.extras?.[c]?.[o], 100)) t.extras[c][o] = v!.extras![c][o];
+    if (typeof v?.extrasAtivos?.[c] === "boolean") t.extrasAtivos[c] = v.extrasAtivos[c];
+  }
   return t;
 }
 

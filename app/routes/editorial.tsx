@@ -81,8 +81,9 @@ const sections: DocSection[] = [
     body: (
       <>
         <p>
-          Conteúdo pago é marcado como <strong>patrocinado</strong> no topo da matéria e nunca é apresentado como review. Links de afiliados, que podem render
-          comissão quando você compra algo, são sinalizados na própria matéria e não mudam o preço para você.
+          Conteúdo pago é marcado como <strong>patrocinado</strong> no topo da matéria e nunca é apresentado como review. Patrocinadas só aparecem na home e na
+          lateral das matérias como extra pago, por tempo curto e com o selo. Links de afiliados, que podem render comissão quando você compra algo, são
+          sinalizados na própria matéria e não mudam o preço para você.
         </p>
         <p>
           A escolha das promoções segue critério editorial: só entram ofertas que consideramos boas de verdade. Mais detalhes em{" "}

@@ -11,7 +11,7 @@ import { SECTIONS } from "~/lib/site";
 export const meta = () => adminMeta("Configurações");
 
 // Editorias que o robô sabe escrever sozinho (reviews = consenso da crítica, ainda não automatizado).
-const ROBOT_SECTIONS = SECTIONS.filter((s) => s.slug !== "reviews");
+const ROBOT_SECTIONS = SECTIONS.filter((s) => s.slug !== "reviews" && !s.paga);
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);

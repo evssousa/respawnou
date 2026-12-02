@@ -19,26 +19,29 @@ function EmptyModule({ children = "Nenhuma matéria por aqui ainda. Volte em bre
   return <p className="ch bg-ink-2 p-5 font-mono text-xs text-muted">&gt; {children.toUpperCase()}</p>;
 }
 
-export function MainBroadcast({ post, log }: { post: PostView; log: PostView[] }) {
+export function MainBroadcast({ post, log, patrocinado }: { post: PostView; log: PostView[]; patrocinado?: { nome: string } }) {
   return (
     <section aria-label="Destaque" className="flex flex-wrap gap-5">
       <Link to={post.url} className="group ch relative flex min-w-0 flex-[999_1_600px] flex-col justify-end bg-ink-2 sm:min-h-[520px]">
         <Art variant={post.art} image={post.image} eager className="relative aspect-[16/10] sm:absolute sm:inset-0 sm:aspect-auto" />
         <div aria-hidden className="absolute inset-0 hidden bg-linear-to-t from-ink from-10% to-transparent to-75% sm:block" />
         <Hud
-          left="> TRANSMISSÃO PRINCIPAL"
+          left={patrocinado ? "> TRANSMISSÃO PATROCINADA" : "> TRANSMISSÃO PRINCIPAL"}
           right={
-            <>
-              CH-01 <span className="blink">●</span> REC
-            </>
+            patrocinado ? (
+              "PUBLICIDADE"
+            ) : (
+              <>
+                CH-01 <span className="blink">●</span> REC
+              </>
+            )
           }
         />
         <div className="relative flex flex-col gap-4 p-5 sm:p-8">
-          <Badge>
-            {post.kicker} // {post.ago}
-          </Badge>
+          <Badge>{patrocinado ? `PUBLICIDADE // ${patrocinado.nome.toUpperCase()}` : `${post.kicker} // ${post.ago}`}</Badge>
           <h1 className="max-w-3xl font-display text-[40px] uppercase leading-[0.92] transition-colors group-hover:text-acc sm:text-[68px]">{post.title}</h1>
           <p className="max-w-2xl text-base leading-relaxed text-body">{post.excerpt}</p>
+          {patrocinado && <p className="font-mono text-[11px] text-muted">Conteúdo pago por {patrocinado.nome}.</p>}
         </div>
       </Link>
 
@@ -48,12 +51,16 @@ export function MainBroadcast({ post, log }: { post: PostView; log: PostView[] }
           {log.map((p, i) => (
             <li key={p.url} className={cx(i >= 4 && "hidden md:block")}>
               <Link to={p.url} className="group flex gap-3.5 border-b border-dashed border-line-soft py-3.5">
-                <time dateTime={p.publishedAt} className="w-11 shrink-0 pt-0.5 font-mono text-xs font-semibold text-muted">
-                  {/* Até 24h mostra o horário; depois, "ONTEM" / "HÁ 3 DIAS". */}
-                  {p.ago.startsWith("HÁ") && !p.ago.includes("DIAS") ? p.timeLabel : p.ago}
-                </time>
+                {p.sponsor ? (
+                  <span className="w-11 shrink-0 pt-0.5 font-mono text-xs font-bold text-acc">PUBLI</span>
+                ) : (
+                  <time dateTime={p.publishedAt} className="w-11 shrink-0 pt-0.5 font-mono text-xs font-semibold text-muted">
+                    {/* Até 24h mostra o horário; depois, "ONTEM" / "HÁ 3 DIAS". */}
+                    {p.ago.startsWith("HÁ") && !p.ago.includes("DIAS") ? p.timeLabel : p.ago}
+                  </time>
+                )}
                 <span className="flex flex-col gap-1">
-                  <Kicker>{p.kicker}</Kicker>
+                  <Kicker>{p.sponsor ? `PUBLICIDADE · ${p.sponsor.name.toUpperCase()}` : p.kicker}</Kicker>
                   <span className="text-[15px] leading-snug font-semibold transition-colors group-hover:text-acc">{p.title}</span>
                 </span>
               </Link>

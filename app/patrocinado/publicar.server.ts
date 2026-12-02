@@ -2,15 +2,16 @@
 // (roda junto do "coletar"). O vencimento NÃO depende daqui: a condição PUBLISHED do site já esconde a matéria
 // vencida; a varredura só arquiva e fecha o pedido (docs/patrocinado.md, PT9 e PT10).
 import { apagarPasta, publicarImagem, urlAdmin } from "./arquivos.server";
-import { DURACOES } from "./config";
+import { AUTO, DURACOES } from "./config";
 import { formatarReais } from "./precos";
 import { exec, query } from "./db";
 import { cancelarOrder, consultarOrder, mpConfigurado, type Order } from "./mercadopago.server";
 import { lerReferencia } from "./referencia";
-import { aplicarProrrogacao, cancelarPendente, marcarAvisado, paraAvisarVencimento, pendentesParaConferir, registrarInicial } from "./prorrogacao.server";
+import { aplicarExtras, cancelarExtrasDoPedido, reservarExtras } from "./extras.server";
+import { aplicarProrrogacao, cancelarPendente, marcarAvisado, paraAvisarVencimento, pendentesParaConferir, registrarInicial, tipoDoPagamento } from "./prorrogacao.server";
 import { sendMail } from "~/lib/mail.server";
 import { absoluteUrl } from "~/lib/site";
-import { avisarCliente, avisarProrrogacao, avisarVencimento } from "./avisos.server";
+import { avisarCliente, avisarExtras, avisarProrrogacao, avisarVencimento } from "./avisos.server";
 import { evento, pedidoPorId, sqlData } from "./pedidos.server";
 import type { Pedido } from "./tipos";
 
@@ -46,9 +47,15 @@ async function aplicarOrder(o: Order): Promise<string> {
   const metodo = o.transactions?.payments?.[0]?.payment_method?.type ?? o.transactions?.payments?.[0]?.payment_method?.id;
   await evento(id, "mp_aviso", { orderId: o.id, status: o.status, detalhe: o.status_detail, valor, metodo });
   if (ref.pagamento != null) {
-    // Prorrogação: só o pagamento aprovado importa (estorno de prorrogação fica no histórico para o dono resolver).
-    if (!paga(o)) return `prorrogação: ${o.status}/${o.status_detail ?? ""}`;
+    // Prorrogação ou extras: só o pagamento aprovado importa (estorno fica no histórico para o dono resolver).
+    const tipo = (await tipoDoPagamento(ref.pagamento, id)) ?? "prorrogacao";
+    if (!paga(o)) return `${tipo}: ${o.status}/${o.status_detail ?? ""}`;
     if (o.currency && o.currency !== "BRL") return erro(id, "moeda diferente de BRL");
+    if (tipo === "extra") {
+      const r = await aplicarExtras(p, ref.pagamento, o.id, valor);
+      if (r === "extras") await avisarExtras(id);
+      return r;
+    }
     const r = await aplicarProrrogacao(p, ref.pagamento, o.id, valor);
     if (r === "prorrogado") await avisarProrrogacao(id);
     return r;
@@ -101,7 +108,7 @@ export async function marcarPago(p: Pedido, o: Order, valor: number): Promise<st
   });
   if (!claim.affected) return "já processado";
   await evento(p.id, "pago", { orderId: o.id, valor });
-  await registrarInicial(p, o.id, valor);
+  const pagamentoId = await registrarInicial(p, o.id, valor);
 
   if (!p.postId) {
     await evento(p.id, "erro", { onde: "publicar", msg: "pedido pago sem rascunho: publicar à mão" });
@@ -128,6 +135,8 @@ export async function marcarPago(p: Pedido, o: Order, valor: number): Promise<st
      WHERE id = ? AND sponsor_order_id = ?`,
     [sqlData(momento), ...(ate ? [sqlData(momento)] : []), body, capa, p.postId, p.id],
   );
+  // Extras escolhidos no envio: reservados na agenda a partir da entrada no ar (erro aqui não derruba a publicação).
+  if (p.extras.length) await reservarExtras(p, pagamentoId, p.extras, momento).catch((e) => evento(p.id, "erro", { onde: "extras", msg: String(e?.message ?? e) }));
   const agora = momento.getTime() <= Date.now() + 1000;
   await exec(
     `UPDATE sponsored_orders o JOIN posts ps ON ps.id = o.post_id SET o.status = ?, o.live_until = ps.sponsored_until WHERE o.id = ?`,
@@ -144,6 +153,7 @@ export async function retirar(id: number, motivo: "vencido" | "estorno" | "manua
   if (!p) return;
   if (p.postId) await exec("UPDATE posts SET status = 'archived' WHERE id = ? AND sponsor_order_id = ?", [p.postId, id]);
   await exec("UPDATE sponsored_orders SET status = 'encerrado', closed_at = UTC_TIMESTAMP() WHERE id = ? AND status IN ('pago','no_ar')", [id]);
+  await cancelarExtrasDoPedido(id, p).catch((e) => console.error("[patrocinado] cancelar extras:", e));
   await evento(id, motivo);
   if (motivo !== "manual") await avisarCliente(id);
 }
@@ -169,15 +179,18 @@ export async function conciliar(id: number): Promise<string> {
   return processarOrder(p.mpPreferenceId);
 }
 
-/** Volta do checkout de uma prorrogação: confere as cobranças em aberto do pedido. */
-export async function conciliarProrrogacoes(id: number): Promise<void> {
+/** Volta do checkout de uma prorrogação ou de extras: confere as cobranças avulsas em aberto do pedido. */
+export async function conciliarPagamentosAvulsos(id: number): Promise<void> {
   if (!mpConfigurado()) return;
   const rows = await query<{ mp_order_id: string }>(
-    "SELECT mp_order_id FROM sponsored_payments WHERE order_id = ? AND kind = 'prorrogacao' AND status = 'pendente' AND mp_order_id IS NOT NULL",
+    "SELECT mp_order_id FROM sponsored_payments WHERE order_id = ? AND kind IN ('prorrogacao','extra') AND status = 'pendente' AND mp_order_id IS NOT NULL",
     [id],
   );
-  for (const r of rows) await processarOrder(r.mp_order_id).catch((e) => console.error("[patrocinado] prorrogação:", e));
+  for (const r of rows) await processarOrder(r.mp_order_id).catch((e) => console.error("[patrocinado] pagamento avulso:", e));
 }
+
+/** Nome antigo, mantido para quem ainda importa. */
+export const conciliarProrrogacoes = conciliarPagamentosAvulsos;
 
 let rodando = false;
 
@@ -186,6 +199,19 @@ export async function varrer() {
   if (rodando) return;
   rodando = true;
   try {
+    // 0. Pedido feito pelo site cujo link não foi aberto em 48 h: cancela em silêncio (sem e-mail).
+    const naoAbertos = await query<{ id: number }>(
+      `SELECT id FROM sponsored_orders WHERE origin = 'site' AND email_confirmed_at IS NULL AND status = 'aguardando_envio'
+          AND created_at < UTC_TIMESTAMP() - INTERVAL ${Number(AUTO.horasParaAbrir)} HOUR LIMIT 100`,
+    );
+    for (const o of naoAbertos) {
+      const r = await exec(
+        "UPDATE sponsored_orders SET status = 'cancelado', closed_at = UTC_TIMESTAMP() WHERE id = ? AND origin = 'site' AND email_confirmed_at IS NULL AND status = 'aguardando_envio'",
+        [o.id],
+      );
+      if (r.affected) await evento(o.id, "nao_aberto");
+    }
+
     // 1. Link de envio vencido.
     const vencidosLink = await query<{ id: number }>(
       "SELECT id FROM sponsored_orders WHERE status IN ('aguardando_envio','ajuste') AND link_expires_at < UTC_TIMESTAMP() LIMIT 50",

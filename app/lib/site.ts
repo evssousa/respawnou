@@ -10,7 +10,7 @@ export const SITE = {
   email: "contato@respawnou.com.br",
 } as const;
 
-export type SectionSlug = "noticias" | "artigos" | "reviews" | "guias" | "promocoes";
+export type SectionSlug = "noticias" | "artigos" | "reviews" | "guias" | "promocoes" | "vitrine";
 
 export interface Section {
   slug: SectionSlug;
@@ -18,6 +18,8 @@ export interface Section {
   /** Rótulo curto usado como "kicker" nos cards. */
   kicker: string;
   description: string;
+  /** Editoria 100% publicidade (Vitrine): fora do robô, da home em módulos e do "nova matéria" do painel. */
+  paga?: boolean;
 }
 
 export const SECTIONS: Section[] = [
@@ -51,7 +53,18 @@ export const SECTIONS: Section[] = [
     kicker: "Promoção",
     description: "Descontos que valem a pena e jogos grátis por tempo limitado.",
   },
+  {
+    slug: "vitrine",
+    label: "Vitrine",
+    kicker: "Vitrine",
+    paga: true,
+    description:
+      "Jogos independentes, de navegador, Roblox, celular e PC apresentados pelos próprios criadores. Todo conteúdo desta editoria é publicidade.",
+  },
 ];
+
+/** Editorias da redação (sem a Vitrine). */
+export const SECTIONS_EDITORIAIS = SECTIONS.filter((s) => !s.paga);
 
 export const sectionBySlug = (slug: string) => SECTIONS.find((s) => s.slug === slug);
 
@@ -74,9 +87,10 @@ export const PLATFORMS: Platform[] = [
 export const platformBySlug = (slug: string) => PLATFORMS.find((p) => p.slug === slug);
 
 export const NAV = [
-  ...SECTIONS.map((s) => ({ to: `/${s.slug}`, label: s.label })),
+  ...SECTIONS_EDITORIAIS.map((s) => ({ to: `/${s.slug}`, label: s.label })),
   { to: "/lancamentos", label: "Lançamentos" },
   { to: "/arcade", label: "Arcade" },
+  ...SECTIONS.filter((s) => s.paga).map((s) => ({ to: `/${s.slug}`, label: s.label })),
 ];
 
 export const absoluteUrl = (path: string) => `${SITE.url}${path.startsWith("/") ? path : `/${path}`}`;

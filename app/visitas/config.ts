@@ -13,11 +13,11 @@ export const VISITAS = {
   /** A ordem importa: o primeiro tipo que bate vence. */
   tipos: [
     { tipo: "inicio", rotulo: "Página inicial", re: /^\/$/ },
-    { tipo: "materia", rotulo: "Matéria", re: /^\/(noticias|artigos|reviews|guias|promocoes)\/[^/]+$/ },
+    { tipo: "materia", rotulo: "Matéria", re: /^\/(noticias|artigos|reviews|guias|promocoes|vitrine)\/[^/]+$/ },
     { tipo: "jogo", rotulo: "Ficha de jogo", re: /^\/jogos\/[^/]+$/ },
     { tipo: "arcade-jogo", rotulo: "Jogo do Arcade", re: /^\/arcade\/[^/]+$/ },
     { tipo: "plataforma", rotulo: "Plataforma", re: /^\/plataforma\/[^/]+$/ },
-    { tipo: "lista", rotulo: "Lista", re: /^\/(noticias|artigos|reviews|guias|promocoes|lancamentos|arcade|busca)$/ },
+    { tipo: "lista", rotulo: "Lista", re: /^\/(noticias|artigos|reviews|guias|promocoes|vitrine|lancamentos|arcade|busca)$/ },
   ] as TipoPagina[],
   /** Abas do "Páginas mais vistas". `tipos: null` = todos. */
   filtros: [
@@ -30,7 +30,7 @@ export const VISITAS = {
   /** Contadores por matéria: o endereço bate com `re` e o `sql` soma as visitas (primeiro parâmetro = quantidade). */
   contadores: [
     {
-      re: /^\/(noticias|artigos|reviews|guias|promocoes)\/([^/]+)$/,
+      re: /^\/(noticias|artigos|reviews|guias|promocoes|vitrine)\/([^/]+)$/,
       sql: "UPDATE posts SET views = views + ? WHERE section = ? AND slug = ? AND status = 'published'",
       args: (m: RegExpMatchArray) => [m[1], m[2]],
     },
@@ -44,6 +44,7 @@ export const VISITAS = {
     "/reviews": "Reviews",
     "/guias": "Guias",
     "/promocoes": "Promoções",
+    "/vitrine": "Vitrine",
     "/lancamentos": "Lançamentos",
     "/arcade": "Arcade",
     "/busca": "Busca",

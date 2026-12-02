@@ -1,5 +1,7 @@
 // Tipos do módulo de matérias patrocinadas (núcleo, igual nos 4 sites).
-export type Pacote = "pequena" | "maior";
+export type Pacote = "pequena" | "maior" | "vitrine";
+export type ExtraCodigo = "home_principal" | "home_log" | "lateral" | "botao";
+export type Origem = "painel" | "site";
 export type Duracao = "6m" | "12m" | "perm";
 export type Status =
   | "aguardando_envio"
@@ -38,12 +40,40 @@ export interface ImagemPedido {
   credit: string;
 }
 
+export interface ExtraPedido {
+  codigo: ExtraCodigo;
+  opcao: string;
+  url?: string;
+  label?: string;
+}
+
+/** Ficha do jogo da Vitrine (ver vitrine.ts). */
+export interface FichaJogo {
+  nome: string;
+  dev: string;
+  genero: string;
+  situacao: "lancado" | "antecipado" | "demo" | "embreve";
+  lancamento?: string; // AAAA-MM-DD, só "embreve"
+  preco: "gratis" | "gratis_compras" | "pago";
+  valor?: string;
+  plataformas: string[];
+  loja: string;
+}
+
+export interface LeadPedido {
+  tipo: "jogo" | "loja" | "evento" | "outro";
+  link?: string;
+}
+
 export interface Pedido {
   id: number;
   token: string;
+  origin: Origem;
   status: Status;
   contactName: string | null;
   contactEmail: string;
+  emailConfirmedAt: string | null;
+  lead: LeadPedido | null;
   adminNote: string | null;
   advertiser: string | null;
   package: Pacote | null;
@@ -53,6 +83,9 @@ export interface Pedido {
   title: string | null;
   bodyText: string | null;
   links: LinkPedido[];
+  game: FichaJogo | null;
+  videoUrl: string | null;
+  extras: ExtraPedido[];
   images: ImagemPedido[];
   rightsOk: boolean;
   termsAt: string | null;

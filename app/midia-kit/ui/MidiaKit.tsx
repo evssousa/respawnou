@@ -2,7 +2,7 @@
 // impressão vira PDF A4 de 2 páginas (midia-kit.css). Plano: docs/anuncie-midia-kit.md (Parte C).
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { PacotesPatrocinado } from "~/components/PacotesPatrocinado";
+import { ExtrasPatrocinado, PacotesPatrocinado } from "~/components/PacotesPatrocinado";
 import { Logo } from "~/components/Header";
 import { PLATFORMS, SECTIONS, SITE } from "~/lib/site";
 import { EDITORIAS, MARCA_FATURA, REDE, RESPOSTA_DIAS_UTEIS } from "~/patrocinado/config";
@@ -184,7 +184,7 @@ export function MidiaKit({ dados, precos, pdf }: { dados: DadosKit; precos: Tabe
           <Cabeca n="03">Editorias</Cabeca>
           <ul className="grid gap-3 sm:grid-cols-3">
             {[
-              ...SECTIONS.map((s) => ({ slug: s.slug, nome: s.label, texto: s.description, conta: dados.porEditoria[s.slug] })),
+              ...SECTIONS.filter((s) => !s.paga).map((s) => ({ slug: s.slug, nome: s.label, texto: s.description, conta: dados.porEditoria[s.slug] })),
               { slug: "lancamentos", nome: "Lançamentos", texto: KIT.descricoesExtras.lancamentos, conta: undefined },
               { slug: "arcade", nome: "Arcade", texto: KIT.descricoesExtras.arcade, conta: dados.numeros.find((x) => x.id === "arcade")?.valor },
             ].map((e) => (
@@ -210,6 +210,8 @@ export function MidiaKit({ dados, precos, pdf }: { dados: DadosKit; precos: Tabe
         <section id="formatos" className={sec}>
           <Cabeca n="04">Formatos e preços</Cabeca>
           <PacotesPatrocinado precos={precos} variante="kit" />
+          <h3 className="font-mono text-xs font-bold text-acc">&gt; EXTRAS · POR POUCO TEMPO, COM O SELO PUBLICIDADE</h3>
+          <ExtrasPatrocinado precos={precos} />
           <p className="text-[15px] text-body">Você só paga depois da aprovação. Pix ou cartão, pelo Mercado Pago. Se não aprovarmos, nada é cobrado.</p>
           {PARCERIAS_ATIVAS && (
             <>

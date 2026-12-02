@@ -111,12 +111,12 @@ export default function About() {
       <div>
         <p className="mb-3 font-mono text-xs font-bold text-acc">&gt; MÓDULOS ATIVOS</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {SECTIONS.map((s, i) => (
+          {SECTIONS.filter((s) => !s.paga).map((s, i) => (
             <ChannelCard key={s.slug} code={`MÓDULO ${String(i + 1).padStart(2, "0")}`} title={s.label} href={`/${s.slug}`} cta="ABRIR">
               {s.description}
             </ChannelCard>
           ))}
-          <ChannelCard code={`MÓDULO ${String(SECTIONS.length + 1).padStart(2, "0")}`} title="Lançamentos" href="/lancamentos" cta="ABRIR">
+          <ChannelCard code={`MÓDULO ${String(SECTIONS.filter((s) => !s.paga).length + 1).padStart(2, "0")}`} title="Lançamentos" href="/lancamentos" cta="ABRIR">
             O calendário dos próximos jogos, com contagem regressiva para cada estreia.
           </ChannelCard>
         </div>

@@ -1,23 +1,29 @@
 // Link pessoal do cliente de matéria patrocinada (docs/patrocinado.md, PT5). Fora do menu e do sitemap, noindex,
 // Disallow no robots.txt, sem contagem de visitas, sem GA e sem anúncios.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { data, Form, Link, redirect, useFetcher, useNavigation } from "react-router";
 import type { Route } from "./+types/patrocinado-pedido";
 import { BodyBlock } from "~/components/BodyBlock";
+import { ExtrasPedido, totalExtras, type ItemCatalogo } from "~/components/patrocinado/ExtrasPedido";
+import { Faixa, Opcao, inputCls, rotulo } from "~/components/patrocinado/form-ui";
 import { SectionTitle } from "~/components/ui";
 import { sameOrigin } from "~/lib/admin/auth.server";
 import { hasDatabase, query } from "~/lib/db.server";
 import { apagarImagem, guardarImagem, urlCliente } from "~/patrocinado/arquivos.server";
+import { confirmarAbertura } from "~/patrocinado/autoatendimento.server";
 import { validarEnvio } from "~/patrocinado/checagem";
+import { errosDoBotao, extrasValidos } from "~/patrocinado/extras";
+import { aceitaExtras, boostsDoPedido, estadoDoBoost, iniciarExtras, proximasVagas } from "~/patrocinado/extras.server";
 import { idDaImagem, idsNoTexto, marcaImagem, textoParaBlocos, tirarMarca } from "~/patrocinado/formato";
-import { DURACOES, EDITORIAS, SECAO_DESTINO, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
+import { DURACOES, EDITORIAS, EXTRAS, ROTA_INICIO, SECAO_DESTINO, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, PLATAFORMAS_VITRINE, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
 import { adicionarImagem, pedidoPorToken, removerImagem, salvarEnvio } from "~/patrocinado/pedidos.server";
-import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
+import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR, type TabelaPrecos } from "~/patrocinado/precos";
 import { carregarPrecos } from "~/patrocinado/precos.server";
-import { conciliar, conciliarProrrogacoes } from "~/patrocinado/publicar.server";
+import { conciliar, conciliarPagamentosAvulsos } from "~/patrocinado/publicar.server";
 import { iniciarProrrogacao, podeProrrogar } from "~/patrocinado/prorrogacao.server";
 import { avisarCliente, avisarDono } from "~/patrocinado/avisos.server";
-import type { Duracao, ImagemPedido, LinkPedido, Pacote, Status } from "~/patrocinado/tipos";
+import type { Duracao, ExtraCodigo, ExtraPedido, FichaJogo, ImagemPedido, LinkPedido, Pacote, Status } from "~/patrocinado/tipos";
+import { lerFicha, rotuloLoja, SITUACOES, PRECOS } from "~/patrocinado/vitrine";
 
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" };
 
@@ -34,8 +40,39 @@ async function carregar(token: string) {
   return p;
 }
 
+/** Extras marcados no formulário: `extra` (vários), `extra_<codigo>` (opção) e, no botão, endereço e texto. */
+function lerExtras(f: FormData): ExtraPedido[] {
+  return f
+    .getAll("extra")
+    .map(String)
+    .filter((c): c is ExtraCodigo => c in EXTRAS)
+    .map((codigo) => ({
+      codigo,
+      opcao: String(f.get(`extra_${codigo}`) ?? Object.keys(EXTRAS[codigo].opcoes)[0]),
+      ...(codigo === "botao" ? { url: String(f.get("botao_url") ?? "").trim(), label: String(f.get("botao_label") ?? "").trim() } : {}),
+    }));
+}
+
+/** Catálogo de extras oferecidos (os ligados no painel), com os preços do momento. */
+function catalogoDe(t: TabelaPrecos): ItemCatalogo[] {
+  return (Object.keys(EXTRAS) as ExtraCodigo[])
+    .filter((c) => t.extrasAtivos[c])
+    .map((c) => ({
+      codigo: c,
+      nome: EXTRAS[c].nome,
+      descricao: EXTRAS[c].descricao,
+      soNaoVitrine: EXTRAS[c].soNaoVitrine,
+      opcoes: Object.entries(EXTRAS[c].opcoes).map(([id, o]) => ({ id, rotulo: o.rotulo, centavos: t.extras[c][id] ?? o.centavos })),
+    }));
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   let p = await carregar(params.token);
+  // Pedido feito pelo site: abrir o link confirma o e-mail e avisa o dono.
+  if (p.origin === "site" && !p.emailConfirmedAt && ["aguardando_envio", "ajuste"].includes(p.status)) {
+    await confirmarAbertura(p).catch((e) => console.error("[patrocinado] confirmar abertura:", e));
+    p = (await pedidoPorToken(params.token)) ?? p;
+  }
   // Volta do Mercado Pago (o link de retorno chega com parâmetros): confere a order na hora para já mostrar "confirmado".
   if (p.status === "aguardando_pagamento" && new URL(request.url).search.length > 1) {
     await conciliar(p.id).catch((e) => console.error("[patrocinado] volta do checkout:", e));
@@ -43,7 +80,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
   // Volta do checkout de uma prorrogação.
   if ((p.status === "no_ar" || p.status === "encerrado") && new URL(request.url).search.length > 1) {
-    await conciliarProrrogacoes(p.id);
+    await conciliarPagamentosAvulsos(p.id);
     p = (await pedidoPorToken(params.token)) ?? p;
   }
   let urlMateria: string | null = null;
@@ -51,11 +88,34 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const [post] = await query<{ section: string; slug: string }>("SELECT section, slug FROM posts WHERE id = ?", [p.postId]);
     if (post) urlMateria = `/${post.section}/${post.slug}`;
   }
+  const precos = await carregarPrecos();
+  const agora = new Date();
+  const boosts = (await boostsDoPedido(p.id).catch(() => [])).map((b) => ({
+    id: b.id,
+    kind: b.kind,
+    opcao: b.opcao,
+    startsAt: b.startsAt,
+    endsAt: b.endsAt,
+    estado: estadoDoBoost(b),
+  }));
+  const comExtras = p.status === "no_ar" || p.status === "pago";
   // Só o que o cliente pode ver (nunca a checagem, a observação interna ou o nome do contato).
   return data(
     {
       id: p.id,
       status: p.status,
+      origin: p.origin,
+      naoAberto: p.status === "cancelado" && p.origin === "site" && !p.emailConfirmedAt,
+      leadTipo: p.lead?.tipo ?? null,
+      game: p.game,
+      videoUrl: p.videoUrl ?? "",
+      extras: p.extras,
+      catalogo: catalogoDe(precos),
+      vagas: await proximasVagas(agora).catch((): Partial<Record<ExtraCodigo, string | null>> => ({})),
+      agora: agora.toISOString(),
+      boosts,
+      aceitaExtras: comExtras && aceitaExtras(p),
+      jaTemBotao: boosts.some((b) => b.kind === "botao" && b.estado !== "cancelado"),
       email: p.contactEmail,
       advertiser: p.advertiser ?? "",
       pacote: p.package,
@@ -76,7 +136,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       liveUntil: p.liveUntil,
       closedAt: p.closedAt,
       urlMateria,
-      precos: await carregarPrecos(),
+      precos,
       podeProrrogar: await podeProrrogar(p),
     },
     { headers: NOINDEX },
@@ -99,6 +159,18 @@ export async function action({ request, params }: Route.ActionArgs) {
       const opcao = String(f0.get("opcao")) as Duracao;
       if (!(opcao in DURACOES)) return data({ erros: ["Opção de prorrogação inválida."] }, { status: 400, headers: NOINDEX });
       const r = await iniciarProrrogacao(p, opcao, await carregarPrecos());
+      if ("erro" in r) return data({ erros: [r.erro] }, { status: 400, headers: NOINDEX });
+      return redirect(r.url);
+    }
+    if (f0.get("intent") === "extras") {
+      const tabela = await carregarPrecos();
+      const itens = extrasValidos(lerExtras(f0), p.package, tabela);
+      const botao = lerExtras(f0).find((e) => e.codigo === "botao");
+      if (botao && !itens.some((e) => e.codigo === "botao") && p.package !== "vitrine") {
+        const e = errosDoBotao(botao);
+        if (e.length) return data({ erros: e }, { status: 400, headers: NOINDEX });
+      }
+      const r = await iniciarExtras(p, itens, tabela);
       if ("erro" in r) return data({ erros: [r.erro] }, { status: 400, headers: NOINDEX });
       return redirect(r.url);
     }
@@ -128,7 +200,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   const duracao = (str("duracao") in DURACOES ? str("duracao") : "6m") as Duracao;
   const secao = EDITORIAS.some((e) => e.slug === str("secao")) ? str("secao") : SECAO_DESTINO;
   const advertiser = str("advertiser").slice(0, 80);
-  const email = str("email").slice(0, 190);
+  // Pedido do site: o e-mail foi confirmado ao abrir o link; trocar aqui furaria a confirmação.
+  const email = p.origin === "site" ? p.contactEmail : str("email").slice(0, 190);
+  const tabela = await carregarPrecos();
+  const bruto = lerExtras(f);
+  const extras = extrasValidos(bruto, pacote, tabela);
+  const ficha: FichaJogo | null = pacote === "vitrine" ? lerFicha({ nome: f.get("jogo_nome"), dev: f.get("jogo_dev"), genero: f.get("jogo_genero"), situacao: f.get("jogo_situacao"), lancamento: f.get("jogo_lancamento"), preco: f.get("jogo_preco"), valor: f.get("jogo_valor"), plataformas: f.getAll("jogo_plataforma"), loja: f.get("jogo_loja") }) : null;
+  const videoUrl = str("video").slice(0, 300);
   const titulo = str("titulo").replace(/\s+/g, " ");
   const texto = String(f.get("texto") ?? "").replace(/\r/g, "").trim();
   const urls = f.getAll("link_url").map((v) => String(v).trim());
@@ -152,10 +230,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   const imagens: ImagemPedido[] = [...p.images]
     .sort((a, b) => Number(b.file === capa) - Number(a.file === capa))
     .map((i) => ({ ...i, credit: str(`credito_${i.file}`).slice(0, 120) }));
-  erros.push(...validarEnvio({ pacote, titulo, texto, links, imagens: imagens.length }));
+  erros.push(...validarEnvio({ pacote, titulo, texto, links, imagens: imagens.length, ficha, videoUrl, extras, capaLargura: imagens[0]?.w ?? null }));
+  // Botão de ação que o cliente marcou mas que foi descartado por estar incompleto: diz o que faltou.
+  const botaoBruto = bruto.find((e) => e.codigo === "botao");
+  if (botaoBruto && pacote !== "vitrine" && !extras.some((e) => e.codigo === "botao")) erros.push(...errosDoBotao(botaoBruto));
   if (erros.length) return data({ erros }, { status: 400, headers: NOINDEX });
 
-  const ok = await salvarEnvio(p, { advertiser, contactEmail: email, pacote, duracao, secao, publishAt, titulo, texto, links, imagens, rightsOk: true });
+  const ok = await salvarEnvio(p, { advertiser, contactEmail: email, pacote, duracao, secao, publishAt, titulo, texto, links, game: ficha, videoUrl: videoUrl || null, extras, imagens, rightsOk: true });
   if (!ok) return data({ erros: ["Não foi possível salvar. Recarregue a página e tente de novo."] }, { status: 400, headers: NOINDEX });
   void avisarCliente(p.id);
   void avisarDono(p.id);
@@ -184,9 +265,6 @@ const FERRAMENTAS: Ferramenta[] = [
 
 const ETAPAS = ["Envio", "Análise", "Pagamento", "No ar"];
 const etapaDe = (s: Status) => ({ aguardando_envio: 0, ajuste: 0, em_analise: 1, aguardando_pagamento: 2, pago: 3, no_ar: 3 })[s as string] ?? -1;
-
-const inputCls = "min-h-11 w-full border border-line-soft bg-ink px-3 py-2 text-paper placeholder:text-muted focus:border-acc focus:outline-none";
-const rotulo = "font-mono text-xs font-bold uppercase text-body";
 
 export default function PedidoPatrocinado({ loaderData: d, actionData }: Route.ComponentProps) {
   const formulario = d.status === "aguardando_envio" || d.status === "ajuste";
@@ -239,15 +317,6 @@ export default function PedidoPatrocinado({ loaderData: d, actionData }: Route.C
 
 type D = Route.ComponentProps["loaderData"];
 
-function Faixa({ tom, titulo, children }: { tom: "ok" | "warn"; titulo: string; children?: React.ReactNode }) {
-  return (
-    <div className={`ch flex flex-col gap-2 border-l-4 bg-ink-2 px-5 py-4 ${tom === "ok" ? "border-acc" : "border-warn"}`}>
-      <p className={`font-mono text-xs font-bold ${tom === "ok" ? "text-acc" : "text-warn"}`}>&gt; {titulo}</p>
-      <div className="flex flex-col gap-2 text-[15px] text-paper">{children}</div>
-    </div>
-  );
-}
-
 function Resumo({ d }: { d: D }) {
   if (!d.pacote || !d.duracao) return null;
   return (
@@ -258,8 +327,14 @@ function Resumo({ d }: { d: D }) {
       <dd className="text-paper">{DURACOES[d.duracao].nome}</dd>
       <dt className="text-muted">PUBLICAÇÃO</dt>
       <dd className="text-paper">{d.publishAt ? quandoBR(d.publishAt) : "Assim que pagar"}</dd>
+      {d.extras.map((e) => (
+        <Fragment key={e.codigo}>
+          <dt className="text-muted">+ {EXTRAS[e.codigo].nome.toUpperCase()}</dt>
+          <dd className="text-paper">{e.codigo === "botao" ? "NO AR" : EXTRAS[e.codigo].opcoes[e.opcao]?.rotulo.toUpperCase()}</dd>
+        </Fragment>
+      ))}
       <dt className="text-muted">TOTAL</dt>
-      <dd className="text-paper">{formatarReais(d.preco ?? precoCentavos(d.pacote, d.duracao, d.precos))}</dd>
+      <dd className="text-paper">{formatarReais(d.preco ?? precoCentavos(d.pacote, d.duracao, d.precos, d.extras))}</dd>
     </dl>
   );
 }
@@ -296,13 +371,17 @@ function Situacao({ d }: { d: D }) {
       );
     case "pago":
       return (
-        <Faixa tom="ok" titulo="PAGAMENTO CONFIRMADO">
-          <p>A matéria será publicada em {quandoBR(d.publishAt)}.</p>
-          <p className="text-sm text-body">{FRASE_FATURA}</p>
-        </Faixa>
+        <>
+          <Faixa tom="ok" titulo="PAGAMENTO CONFIRMADO">
+            <p>A matéria será publicada em {quandoBR(d.publishAt)}.</p>
+            <p className="text-sm text-body">{FRASE_FATURA}</p>
+          </Faixa>
+          <SeusExtras d={d} />
+        </>
       );
     case "no_ar":
       return (
+        <>
         <Faixa tom="ok" titulo="NO AR">
           {d.urlMateria && (
             <p>
@@ -314,6 +393,8 @@ function Situacao({ d }: { d: D }) {
           <p>{d.liveUntil ? `Fica no ar até ${diaBR(d.liveUntil)}.` : "Permanente."}</p>
           {d.podeProrrogar && <Prorrogar d={d} />}
         </Faixa>
+        <SeusExtras d={d} />
+        </>
       );
     case "encerrado":
       return (
@@ -339,8 +420,62 @@ function Situacao({ d }: { d: D }) {
     case "expirado":
       return <Faixa tom="warn" titulo="LINK EXPIRADO">Este link expirou. Responda o e-mail para pedir outro.</Faixa>;
     default:
+      if (d.naoAberto)
+        return (
+          <Faixa tom="warn" titulo="LINK CANCELADO">
+            <p>
+              Este link não foi aberto em 48 horas e foi cancelado.{" "}
+              <Link to={ROTA_INICIO} className="underline decoration-acc underline-offset-4 hover:text-acc">
+                Peça outro em {ROTA_INICIO} →
+              </Link>
+            </p>
+          </Faixa>
+        );
       return <Faixa tom="warn" titulo="CANCELADO">Este pedido foi cancelado.</Faixa>;
   }
+}
+
+const ESTADO_EXTRA = { ativo: ["ATIVO", "text-acc"], agendado: ["AGENDADO", "text-paper"], encerrado: ["ENCERRADO", "text-muted"], cancelado: ["CANCELADO", "text-muted"] } as const;
+
+/** Extras já contratados e, se couber, a compra de mais extras (matéria paga ou no ar). */
+function SeusExtras({ d }: { d: D }) {
+  const lista = d.boosts.filter((b) => b.estado !== "cancelado");
+  if (!lista.length && !d.aceitaExtras) return null;
+  return (
+    <section className="ch flex flex-col gap-4 bg-ink-2 p-5 sm:p-6">
+      {lista.length > 0 && (
+        <>
+          <p className="font-mono text-xs font-bold text-acc">&gt; SEUS EXTRAS</p>
+          <ul className="flex flex-col gap-1 font-mono text-xs">
+            {lista.map((b) => {
+              const [rot, cor] = ESTADO_EXTRA[b.estado];
+              return (
+                <li key={b.id} className="flex flex-wrap gap-x-2 text-paper">
+                  <span>{EXTRAS[b.kind].nome.toUpperCase()}</span>
+                  <span className="text-muted">
+                    · {quandoBR(b.startsAt)}
+                    {b.endsAt ? ` → ${quandoBR(b.endsAt)}` : " · ENQUANTO ESTIVER NO AR"} ·
+                  </span>
+                  <span className={cor}>{rot}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {d.aceitaExtras && (
+        <ExtrasPedido
+          modo="depois"
+          catalogo={d.catalogo}
+          vagas={d.vagas}
+          agora={d.agora}
+          pacote={d.pacote ?? "pequena"}
+          capaLargura={null}
+          jaTemBotao={d.jaTemBotao}
+        />
+      )}
+    </section>
+  );
 }
 
 /** Opções de prorrogação (cada uma leva ao checkout do Mercado Pago). */
@@ -380,25 +515,14 @@ function Prorrogar({ d }: { d: D }) {
   );
 }
 
-function Opcao({ name, value, checked, onChange, children }: { name: string; value: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {
-  return (
-    <label
-      className={
-        "chs relative flex cursor-pointer flex-col gap-2 border p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-acc " +
-        (checked ? "border-acc bg-ink-3" : "border-line-soft bg-ink hover:border-acc/60")
-      }
-    >
-      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="sr-only" />
-      {checked && <span aria-hidden className="absolute top-2 right-3 text-acc">■</span>}
-      {children}
-    </label>
-  );
-}
-
 function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const nav = useNavigation();
   const enviando = nav.state !== "idle";
-  const [pacote, setPacote] = useState<Pacote>(d.pacote ?? "pequena");
+  const [pacote, setPacote] = useState<Pacote>(d.pacote ?? (d.leadTipo === "jogo" ? "vitrine" : "pequena"));
+  const [extras, setExtras] = useState<ExtraPedido[]>(d.extras);
+  const [jogo, setJogo] = useState<Partial<FichaJogo>>(d.game ?? {});
+  const [plataformas, setPlataformas] = useState<string[]>(d.game?.plataformas ?? []);
+  const [video, setVideo] = useState(d.videoUrl);
   const [duracao, setDuracao] = useState<Duracao>(d.duracao ?? "6m");
   const [quando, setQuando] = useState(d.publishAt ? "data" : "pagar");
   const [titulo, setTitulo] = useState(d.titulo);
@@ -416,7 +540,13 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const p = PACOTES[pacote];
   const palavras = contarPalavras(texto);
   const palavrasOk = palavras >= p.minPalavras && palavras <= p.maxPalavras;
-  const total = precoCentavos(pacote, duracao, d.precos);
+  const vitrine = pacote === "vitrine";
+  const extrasAtivos = vitrine ? extras.filter((e) => e.codigo !== "botao") : extras;
+  const total = precoCentavos(pacote, duracao, d.precos, extrasAtivos);
+  const capaLargura = d.imagens.find((i) => i.file === capa)?.w ?? d.imagens[0]?.w ?? null;
+  // Numeração das seções sem buracos (a ficha do jogo só existe na Vitrine).
+  const num = (k: "quem" | "pacote" | "jogo" | "imagens" | "materia" | "links" | "extras" | "quando") =>
+    String(["quem", "pacote", ...(vitrine ? ["jogo"] : []), "imagens", "materia", "links", "extras", "quando"].indexOf(k) + 1).padStart(2, "0");
   // Imagens do pedido (já enviadas, vêm do loader), com a capa escolhida em primeiro: a mesma ordem do servidor.
   const capaAtual = d.imagens.some((i) => i.file === capa) ? capa : (d.imagens[0]?.file ?? null);
   const imagens = [...d.imagens].sort((a, b) => Number(b.file === capaAtual) - Number(a.file === capaAtual));
@@ -520,20 +650,27 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
         )}
 
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 01 · QUEM ANUNCIA</legend>
+          <legend className="font-mono text-xs font-bold text-acc">&gt; {num("quem")} · QUEM ANUNCIA</legend>
           <label className="flex flex-col gap-1.5">
             <span className={rotulo}>Nome da marca, produto ou pessoa (aparece no selo)</span>
             <input name="advertiser" required minLength={2} maxLength={80} defaultValue={d.advertiser} className={inputCls} />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={rotulo}>E-mail para avisos</span>
-            <input name="email" type="email" required defaultValue={d.email} className={inputCls} />
+            {d.origin === "site" ? (
+              <>
+                <input name="email" type="email" value={d.email} readOnly className={`${inputCls} bg-ink-2 text-muted`} />
+                <span className="text-xs text-muted">Confirmado ao abrir este link. Para trocar, peça um novo link em {ROTA_INICIO}.</span>
+              </>
+            ) : (
+              <input name="email" type="email" required defaultValue={d.email} className={inputCls} />
+            )}
           </label>
         </fieldset>
 
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 02 · O PACOTE</legend>
-          <div role="radiogroup" aria-label="Pacote" className="grid gap-3 sm:grid-cols-2">
+          <legend className="font-mono text-xs font-bold text-acc">&gt; {num("pacote")} · O PACOTE</legend>
+          <div role="radiogroup" aria-label="Pacote" className="grid gap-3 sm:grid-cols-3">
             {(Object.keys(PACOTES) as Pacote[]).map((k) => (
               <Opcao key={k} name="pacote" value={k} checked={pacote === k} onChange={() => setPacote(k)}>
                 <span className="font-mono text-xs font-bold uppercase text-paper">{PACOTES[k].nome}</span>
@@ -543,8 +680,10 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
                     {PACOTES[k].minPalavras} A {PACOTES[k].maxPalavras.toLocaleString("pt-BR")} PALAVRAS
                   </li>
                   <li>{PACOTES[k].maxImagens === 1 ? "1 IMAGEM" : `1 A ${PACOTES[k].maxImagens} IMAGENS`}</li>
-                  <li>{PACOTES[k].maxLinks === 1 ? "1 LINK" : `ATÉ ${PACOTES[k].maxLinks} LINKS`}</li>
+                  <li>{k === "vitrine" ? `BOTÃO DA LOJA + ATÉ ${PACOTES[k].maxLinks} LINKS` : PACOTES[k].maxLinks === 1 ? "1 LINK" : `ATÉ ${PACOTES[k].maxLinks} LINKS`}</li>
+                  {k === "vitrine" && <li>FICHA + TRAILER</li>}
                 </ul>
+                {k === "vitrine" && <span className="chs w-fit bg-acc px-2 font-mono text-[10px] font-bold text-ink">PARA JOGOS</span>}
               </Opcao>
             ))}
           </div>
@@ -561,8 +700,103 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
           </div>
         </fieldset>
 
+        {vitrine && (
+          <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
+            <legend className="font-mono text-xs font-bold text-acc">&gt; {num("jogo")} · O JOGO</legend>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5">
+                <span className={rotulo}>Nome do jogo</span>
+                <input name="jogo_nome" required minLength={2} maxLength={60} value={jogo.nome ?? ""} onChange={(e) => setJogo((j) => ({ ...j, nome: e.target.value }))} className={inputCls} />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className={rotulo}>Desenvolvedor ou estúdio</span>
+                <input name="jogo_dev" required minLength={2} maxLength={60} value={jogo.dev ?? ""} onChange={(e) => setJogo((j) => ({ ...j, dev: e.target.value }))} className={inputCls} />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className={rotulo}>Gênero</span>
+                <input name="jogo_genero" required minLength={2} maxLength={40} placeholder="Plataforma 2D, roguelike..." value={jogo.genero ?? ""} onChange={(e) => setJogo((j) => ({ ...j, genero: e.target.value }))} className={inputCls} />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1.5">
+                  <span className={rotulo}>Situação</span>
+                  <select name="jogo_situacao" required value={jogo.situacao ?? ""} onChange={(e) => setJogo((j) => ({ ...j, situacao: e.target.value as FichaJogo["situacao"] }))} className={inputCls}>
+                    <option value="" disabled>
+                      Escolha
+                    </option>
+                    {Object.entries(SITUACOES).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {jogo.situacao === "embreve" && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className={rotulo}>Lançamento (opcional)</span>
+                    <input name="jogo_lancamento" type="date" value={jogo.lancamento ?? ""} onChange={(e) => setJogo((j) => ({ ...j, lancamento: e.target.value }))} className={inputCls} />
+                  </label>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1.5">
+                  <span className={rotulo}>Preço</span>
+                  <select name="jogo_preco" required value={jogo.preco ?? ""} onChange={(e) => setJogo((j) => ({ ...j, preco: e.target.value as FichaJogo["preco"] }))} className={inputCls}>
+                    <option value="" disabled>
+                      Escolha
+                    </option>
+                    {Object.entries(PRECOS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {jogo.preco === "pago" && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className={rotulo}>Valor</span>
+                    <input name="jogo_valor" required maxLength={20} placeholder="R$ 19,99" value={jogo.valor ?? ""} onChange={(e) => setJogo((j) => ({ ...j, valor: e.target.value }))} className={inputCls} />
+                  </label>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <span className={rotulo}>Plataformas (marque pelo menos uma)</span>
+                <div className="flex flex-wrap gap-2">
+                  {PLATAFORMAS_VITRINE.map((pl) => {
+                    const on = plataformas.includes(pl.id);
+                    return (
+                      <label
+                        key={pl.id}
+                        className={
+                          "chs flex min-h-10 cursor-pointer items-center border px-3 font-mono text-xs font-bold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-acc " +
+                          (on ? "border-acc bg-ink-3 text-acc" : "border-line-soft bg-ink text-paper hover:border-acc/60")
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          name="jogo_plataforma"
+                          value={pl.id}
+                          checked={on}
+                          onChange={() => setPlataformas((l) => (on ? l.filter((x) => x !== pl.id) : [...l, pl.id]))}
+                          className="sr-only"
+                        />
+                        {on ? "✓ " : ""}
+                        {pl.rotulo.toUpperCase()}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+              <label className="flex flex-col gap-1.5 sm:col-span-2">
+                <span className={rotulo}>Link da loja</span>
+                <input name="jogo_loja" type="url" required placeholder="https://..." value={jogo.loja ?? ""} onChange={(e) => setJogo((j) => ({ ...j, loja: e.target.value }))} className={inputCls} />
+                {jogo.loja && /^https:\/\//i.test(jogo.loja) && <span className="font-mono text-[11px] text-acc">O BOTÃO VAI DIZER: {rotuloLoja(jogo.loja)} →</span>}
+              </label>
+            </div>
+          </fieldset>
+        )}
+
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 03 · IMAGENS</legend>
+          <legend className="font-mono text-xs font-bold text-acc">&gt; {num("imagens")} · IMAGENS</legend>
           <p className="text-sm text-body">
             As imagens sobem na hora. Escolha a <strong className="text-paper">capa</strong>, coloque as outras no texto (botão “Colocar no texto” ou a
             miniatura na barra do texto) e remova as que não quiser: dá para testar à vontade antes de enviar.
@@ -640,16 +874,22 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
         </fieldset>
 
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 04 · A MATÉRIA</legend>
-          <span className={rotulo}>Editoria (onde a matéria aparece)</span>
-          <div role="radiogroup" aria-label="Editoria" className="grid gap-2 sm:grid-cols-2">
-            {EDITORIAS.map((e) => (
-              <Opcao key={e.slug} name="secao" value={e.slug} checked={secao === e.slug} onChange={() => setSecao(e.slug)}>
-                <span className="font-mono text-xs font-bold uppercase text-paper">{e.nome}</span>
-                <span className="text-xs text-muted">{e.dica}</span>
-              </Opcao>
-            ))}
-          </div>
+          <legend className="font-mono text-xs font-bold text-acc">&gt; {num("materia")} · A MATÉRIA</legend>
+          {vitrine ? (
+            <p className="font-mono text-xs text-muted">EDITORIA: VITRINE (JOGOS APRESENTADOS POR QUEM FEZ)</p>
+          ) : (
+            <>
+              <span className={rotulo}>Editoria (onde a matéria aparece)</span>
+              <div role="radiogroup" aria-label="Editoria" className="grid gap-2 sm:grid-cols-2">
+                {EDITORIAS.map((e) => (
+                  <Opcao key={e.slug} name="secao" value={e.slug} checked={secao === e.slug} onChange={() => setSecao(e.slug)}>
+                    <span className="font-mono text-xs font-bold uppercase text-paper">{e.nome}</span>
+                    <span className="text-xs text-muted">{e.dica}</span>
+                  </Opcao>
+                ))}
+              </div>
+            </>
+          )}
           <label className="flex flex-col gap-1.5">
             <span className="flex justify-between gap-3">
               <span className={rotulo}>Título</span>
@@ -728,7 +968,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
         </fieldset>
 
         <fieldset className="ch flex flex-col gap-4 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 05 · LINKS</legend>
+          <legend className="font-mono text-xs font-bold text-acc">&gt; {num("links")} · LINKS E VÍDEO</legend>
           {links.map((l, i) => (
             <div key={i} className="grid gap-2 sm:grid-cols-[1fr_220px]">
               <input
@@ -768,11 +1008,31 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
           <p className="text-xs text-muted">
             O link entra no texto onde aparecer o “texto do link”; se não aparecer, vai para o fim, em “Saiba mais”. Todos os links são marcados como
             patrocinados para o Google.
+            {vitrine ? " O link da loja não conta aqui: ele fica só no botão da ficha do jogo." : ""}
           </p>
+          <label className="flex flex-col gap-1.5 border-t border-line pt-4">
+            <span className={rotulo}>{vitrine ? "Trailer do YouTube (opcional)" : "Vídeo do YouTube (opcional)"}</span>
+            <input name="video" type="url" maxLength={300} placeholder="https://www.youtube.com/watch?v=..." value={video} onChange={(e) => setVideo(e.target.value)} className={inputCls} />
+            <span className="text-xs text-muted">Trailer ou gameplay. Entra depois do 1º parágrafo. Sem custo, em qualquer pacote.</span>
+          </label>
         </fieldset>
 
+        {d.catalogo.length > 0 && (
+          <ExtrasPedido
+            modo="envio"
+            legendaNumero={num("extras")}
+            catalogo={d.catalogo}
+            vagas={d.vagas}
+            agora={d.agora}
+            pacote={pacote}
+            capaLargura={capaLargura}
+            selecionados={extras}
+            onChange={setExtras}
+          />
+        )}
+
         <fieldset className="ch flex flex-col gap-4 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; 06 · QUANDO PUBLICAR</legend>
+          <legend className="font-mono text-xs font-bold text-acc">&gt; {num("quando")} · QUANDO PUBLICAR</legend>
           <label className="flex min-h-10 items-center gap-3 text-[15px] text-paper">
             <input type="radio" name="quando" value="pagar" checked={quando === "pagar"} onChange={() => setQuando("pagar")} className="size-4 accent-[var(--color-acc)]" />
             Assim que o pagamento for confirmado
@@ -809,10 +1069,20 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
           <dd className="text-paper">{DURACOES[duracao].nome}</dd>
           <dt className="text-muted">PUBLICAÇÃO</dt>
           <dd className="text-paper">{quando === "data" ? "Na data escolhida" : "Assim que pagar"}</dd>
+          {extrasAtivos.map((e) => {
+            const o = d.catalogo.find((c) => c.codigo === e.codigo)?.opcoes.find((x) => x.id === e.opcao);
+            return (
+              <Fragment key={e.codigo}>
+                <dt className="text-muted">+ {EXTRAS[e.codigo].nome.toUpperCase()}{e.codigo === "botao" ? "" : ` ${o?.rotulo.toUpperCase() ?? ""}`}</dt>
+                <dd className="text-right text-paper">{formatarReais(o?.centavos ?? 0)}</dd>
+              </Fragment>
+            );
+          })}
         </dl>
         <div className="border-t border-dashed border-line-soft" />
         <p className="font-mono text-xs text-muted">TOTAL</p>
         <p className="font-display text-5xl leading-none text-paper">{formatarReais(total)}</p>
+        {extrasAtivos.some((e) => e.codigo !== "botao") && <p className="text-xs text-muted">Os extras começam quando a matéria entrar no ar, na próxima vaga livre.</p>}
         <p className="text-sm text-body">Você só paga depois da aprovação. Pix ou cartão, pelo Mercado Pago. Se não aprovarmos, nada é cobrado.</p>
         <button
           type="submit"
@@ -830,7 +1100,11 @@ const FAQ: [string, string][] = [
   ["Quando eu pago?", "Só depois da aprovação. Se não aprovarmos, nada é cobrado."],
   [
     "Como a matéria aparece?",
-    "Na editoria que você escolher (Notícias, Artigos, Guias ou Promoções), com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome que você informou. Os links são marcados como patrocinados para o Google.",
+    "Na editoria que você escolher (Notícias, Artigos, Guias ou Promoções) ou, no pacote Vitrine do jogo, na editoria Vitrine, com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome que você informou. Os links são marcados como patrocinados para o Google.",
+  ],
+  [
+    "O que são os extras?",
+    "Destaque na home, card na lateral e botão de ação, por pouco tempo e sempre com o selo Publicidade. Começam quando a matéria entra no ar, na próxima vaga livre. Dá para comprar depois, por este link.",
   ],
   ["Vocês mudam o meu texto?", "Só correções de português e formatação. Mudança de sentido, só pedindo ajuste a você."],
   [

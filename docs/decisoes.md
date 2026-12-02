@@ -2,6 +2,18 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-12-02 — Patrocinado v2: pedido pelo site, Vitrine e extras pagos (`patrocinado-v2.md`)
+
+- **Decisão:** o cliente pode pedir o link pelo site (`/anuncie/pedir`); existe a editoria **Vitrine** com o pacote "Vitrine do jogo";
+  patrocinada pode aparecer na home e na lateral das matérias **só como extra pago**, por 24/48/72 h (home) ou 7/15/30 dias
+  (lateral), com selo "Publicidade", no máximo 2 patrocinadas na home e 24 h de intervalo entre destaques principais.
+  **Revoga** "não existe página pública de envio" e "patrocinada não entra no destaque da home" (decisões do dono de 2026-11-28).
+- **Por quê:** o dono perdia tempo lendo e-mail e criando pedido à mão; a maioria dos pedidos é de quem quer divulgar o próprio jogo;
+  o destaque dá credibilidade ao anunciante.
+- **Execução:** as 11 perguntas seguiram as recomendações; vídeo do YouTube é incluído em todos os pacotes; a matéria patrocinada
+  perde só o anúncio do meio do texto (AdSense); antispam sem Turnstile (pergunta 9). A migration 022 foi escrita antes da 023 (TikTok)
+  e roda fora de ordem com `IF NOT EXISTS`.
+
 ## 2026-12-01 — Página nova e guiada do gerador de vídeos do YouTube (`video-horizontal-pagina.md`)
 
 - **Dono:** "Achei o gerador de vídeos longos confuso." Causas achadas no código: tudo na mesma tela sem ordem, jargão

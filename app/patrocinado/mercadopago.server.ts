@@ -5,8 +5,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { absoluteUrl } from "~/lib/site";
 import { DURACOES, MARCA_FATURA, PACOTES, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO, SITE_NOME } from "./config";
+import { descreverExtras } from "./extras";
 import { idDaReferencia, referencia, referenciaProrrogacao } from "./referencia";
-import type { Pedido } from "./tipos";
+import type { ExtraPedido, Pedido } from "./tipos";
 
 const API = "https://api.mercadopago.com";
 const token = () => process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() || "";
@@ -88,7 +89,7 @@ export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoi
   if (!p.priceCents || !p.package || !p.duration) return { erro: "Pedido sem valor ou pacote." };
   return criarOrder({
     ref: referencia(p.id),
-    titulo: `${SITE_NOME} · ${PACOTES[p.package].nome} patrocinada (${DURACOES[p.duration].nome} no ar)`,
+    titulo: `${SITE_NOME} · ${PACOTES[p.package].nome} patrocinada (${DURACOES[p.duration].nome} no ar)${p.extras.length ? ` + ${p.extras.length} extra${p.extras.length > 1 ? "s" : ""}` : ""}`.slice(0, 120),
     descricao: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`,
     centavos: p.priceCents,
     email: p.contactEmail,
@@ -101,6 +102,18 @@ export async function criarCobrancaProrrogacao(p: Pedido, pagamento: number, opc
   return criarOrder({
     ref: referenciaProrrogacao(p.id, pagamento),
     titulo: `${SITE_NOME} · Prorrogação da matéria patrocinada (${opcao === "perm" ? "permanente" : `+${DURACOES[opcao].nome}`})`,
+    descricao: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`,
+    centavos,
+    email: p.contactEmail,
+    volta: absoluteUrl(`${ROTA_PEDIDO}/${p.token}`),
+  });
+}
+
+/** Cobrança de extras comprados depois (pagamento já criado em sponsored_payments). */
+export async function criarCobrancaExtras(p: Pedido, pagamento: number, itens: Pick<ExtraPedido, "codigo" | "opcao">[], centavos: number) {
+  return criarOrder({
+    ref: referenciaProrrogacao(p.id, pagamento),
+    titulo: `${SITE_NOME} · Extras da matéria patrocinada: ${descreverExtras(itens)}`.slice(0, 120),
     descricao: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`,
     centavos,
     email: p.contactEmail,

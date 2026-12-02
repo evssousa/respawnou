@@ -17,6 +17,7 @@ Datas em UTC.
 | `db/migrations/008_igdb.sql` | `games` preenchida pelo IGDB: `igdb_id` (único), `igdb_url`, `hypes`, `release_label` (data imprecisa), `cover_url`, `screenshots`, `trailer`, `summary_en`, `synced_at` | automática no deploy de 2026-11-12 |
 | `db/migrations/018_patrocinado.sql` | Matérias patrocinadas (`patrocinado.md`): `posts.sponsor_order_id`, `sponsor_name`, `sponsored_until` (vencimento: a condição de "publicada" exige NULL ou futuro); tabelas `sponsored_orders` (pedido: token do link, status, conteúdo enviado, checagem, decisão, Mercado Pago, pagamento, vencimento) e `sponsored_events` (histórico e avisos do Mercado Pago) | automática no deploy de 2026-11-28 |
 | `db/migrations/019_patrocinado_editoria.sql` | `sponsored_orders.section`: editoria escolhida pelo cliente (noticias, artigos, guias, promocoes) | automática no deploy de 2026-11-28 |
+| `db/migrations/022_patrocinado_v2.sql` | Patrocinado v2 (`patrocinado-v2.md`): `sponsored_orders` ganha `origin` (painel/site), `email_confirmed_at`, `ip_hash`, `lead`, `game` (ficha da Vitrine), `video_url`, `extras` e o pacote `vitrine`; `posts.sponsor_meta` (ficha e botão de ação); `sponsored_payments.kind` ganha `extra` e `itens`; tabela `sponsored_boosts` (um extra pago: tipo, opção, início, fim, estado) | automática no deploy (aplicada fora de ordem: a 022 ficou livre quando a 023 entrou antes) |
 | `db/migrations/010_fichas.sql` | `games` ganha dados de ficha: `releases` (datas por plataforma), `critic_score`/`critic_count`, `modes`, `franchise`, `similar_igdb`, `steam_appid`, `pc_min`/`pc_rec` (requisitos da Steam), `price_brl`, `languages`, `steam_synced_at` e `index_from` (quando a ficha passou a ser indexável; nunca volta a NULL sozinho; índice `ix_games_index`) | automática no deploy |
 
 Como aplicar:
@@ -46,6 +47,7 @@ Dados de exemplo para desenvolvimento: `npm run db:seed-dev` (apaga posts/jogos;
 | `free_games` | Jogos grátis por tempo limitado (Epic + GamerPower, job `ofertas`) | `ends_at`, `starts_at`, `(source, external_id)` |
 | `cron_runs` | Histórico do robô | `job`, `status`, `message`, `stats` JSON |
 | `settings` | Configurações do admin | `posts_per_day`, `robot_sections`, `robot_enabled` |
+| `sponsored_boosts` | Extras pagos com período (migration 022): `kind` (`home_principal`, `home_log`, `lateral`, `botao`), `opcao`, `starts_at`/`ends_at` (UTC), `status` (`agendado`/`cancelado`), `data` do botão | `order_id`, `kind` + janela |
 | `sponsored_orders` | Pedidos de matéria patrocinada (migration 018) | `token` único (link do cliente), `status`, `package`/`duration`, `price_cents`, `mp_payment_id` único, `post_id`, `live_until` |
 | `sponsored_events` | Histórico de cada pedido e avisos do Mercado Pago | `order_id`, `kind`, `detail` JSON |
 | `schema_migrations` | Controle das migrations | `version` |

@@ -56,6 +56,15 @@ export default function SectionPage({ loaderData }: Route.ComponentProps) {
           {section.label}
         </SectionTitle>
         <p className="max-w-2xl text-lg text-body">{section.description}</p>
+        {section.paga && (
+          <div className="ch flex flex-wrap items-center gap-x-4 gap-y-2 border border-line-soft bg-ink-2 px-4 py-3 font-mono text-xs">
+            <span className="font-bold text-acc">&gt; TODO CONTEÚDO DA VITRINE É PUBLICIDADE</span>
+            <span className="text-body">Jogos apresentados por quem fez, revisados pela redação.</span>
+            <Link to="/anuncie/pedir" className="ml-auto text-paper underline decoration-acc underline-offset-4">
+              QUERO MEU JOGO AQUI →
+            </Link>
+          </div>
+        )}
         <nav aria-label="Filtrar por plataforma" className="flex flex-wrap gap-2">
           <FilterLink to={base} active={!platform}>
             TODAS

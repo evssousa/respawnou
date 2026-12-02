@@ -3,6 +3,18 @@
 > **2026-11-28 (dono):** o bloco "FORMATO 02 · SOB CONSULTA · Parcerias" foi **desligado** no `/anuncie` e no mídia kit
 > (`PARCERIAS_ATIVAS = false` em `app/midia-kit/config.ts`) até definir como fica junto com os extras deste plano. Decidir na execução.
 
+## Status da execução (2026-12-02)
+
+**P2-1 a P2-18 feitos no código; P2-19 (build e testes) feito; falta a conferência em produção (P2-19, item 3) e o recibo de
+migration no log do Coolify.** Passos: P2-1 migration 022 ✅ · P2-2 tipos/config/preços ✅ · P2-3 agenda pura ✅ · P2-4 Vitrine pura +
+checagem ✅ · P2-5 editoria Vitrine ✅ · P2-6 envio/rascunho ✅ · P2-7 link do cliente (Vitrine, ficha, vídeo, extras) ✅ · P2-8
+aprovação e cobrança com extras ✅ · P2-9 reservar/aplicar/comprar depois (`extras.server.ts`) ✅ · P2-10 compra depois no link ✅ ·
+P2-11 dados da home e lateral (`findBoosted`, `getBoosts`) ✅ · P2-12 home ✅ · P2-13 matéria (lateral, ficha, botão, sem AdSense do
+meio) ✅ · P2-14 autoatendimento (`autoatendimento.server.ts`) ✅ · P2-15 `/anuncie/pedir` ✅ · P2-16 link com pedido do site ✅ ·
+P2-17 painel ✅ · P2-18 textos e e-mails ✅ · P2-19 `tsc`, testes e `npm run build` ✅ · P2-20 docs ✅. Decisões de execução: perguntas
+1 a 11 seguiram as recomendações; o botão de ação não aparece no pacote Vitrine; a migration usa `ADD COLUMN IF NOT EXISTS`
+(MariaDB); o botão fica em `posts.sponsor_meta` lido e regravado em JS (sem `CAST(? AS JSON)`, que o MariaDB não tem).
+
 Plano de 2026-11-28, escrito pelo `planejador` a partir dos pedidos do dono do mesmo dia. Executor: Sonnet, na ordem dos
 passos **P2-1 a P2-20**. Continua o [patrocinado.md](patrocinado.md) (etapas 1 e 2 no ar, com pagamento real) e substitui
 a "Etapa 3 / PT24" de lá. Piloto no Respawnou; tudo no módulo copiável `app/patrocinado/` para animeprofile → vibecoin → criasite.

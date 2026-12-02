@@ -7,6 +7,12 @@ export type ArtVariant = "a" | "b" | "c" | "d";
  * Blocos do corpo. Em p, ul e quote o texto aceita links no formato [texto](url):
  * url começando com "/" é link interno; o resto abre em outra aba.
  */
+/** Dados extras da matéria patrocinada: ficha do jogo (Vitrine) e botão de ação (extra pago). */
+export interface SponsorMeta {
+  jogo?: import("~/patrocinado/tipos").FichaJogo;
+  botao?: { url: string; label: string };
+}
+
 export type Block =
   | { type: "p"; text: string }
   | { type: "h2"; text: string }
@@ -67,7 +73,7 @@ export interface Post {
   status?: string;
   source?: { name: string; url: string };
   /** Matéria patrocinada (docs/patrocinado.md): anunciante e vencimento (null = permanente). */
-  sponsor?: { name: string; until: string | null; orderId: number };
+  sponsor?: { name: string; until: string | null; orderId: number; meta?: SponsorMeta };
 }
 
 /** Post como chega nos componentes: com textos de data já calculados no servidor. */

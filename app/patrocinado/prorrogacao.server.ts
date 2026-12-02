@@ -2,19 +2,21 @@
 // pagamento em sponsored_payments (base da tela Receita). Vale nos últimos 30 dias antes de vencer e até 30 dias depois
 // de vencer (matéria que saiu do ar por vencimento volta ao ar com o mesmo endereço).
 import { DURACOES } from "./config";
-import { exec, iso, query } from "./db";
+import { exec, iso, json, query } from "./db";
 import { cancelarOrder, criarCobrancaProrrogacao } from "./mercadopago.server";
 import { evento, sqlData } from "./pedidos.server";
 import type { TabelaPrecos } from "./precos";
-import type { Duracao, Pedido } from "./tipos";
+import type { Duracao, ExtraPedido, Pedido } from "./tipos";
 
 export const JANELA_DIAS = 30;
 
 export interface PagamentoLinha {
   id: number;
   orderId: number;
-  kind: "inicial" | "prorrogacao";
+  kind: "inicial" | "prorrogacao" | "extra";
   opcao: Duracao | null;
+  /** Extras comprados (kind = extra). */
+  itens: ExtraPedido[];
   priceCents: number;
   mpOrderId: string | null;
   checkoutUrl: string | null;
@@ -31,6 +33,7 @@ const paraPagamento = (r: Linha): PagamentoLinha => ({
   orderId: Number(r.order_id),
   kind: r.kind as PagamentoLinha["kind"],
   opcao: (r.opcao as Duracao) ?? null,
+  itens: json<ExtraPedido[]>(r.itens, []),
   priceCents: Number(r.price_cents),
   mpOrderId: (r.mp_order_id as string) ?? null,
   checkoutUrl: (r.checkout_url as string) ?? null,
@@ -46,12 +49,25 @@ export async function pagamentosDoPedido(id: number): Promise<PagamentoLinha[]> 
 }
 
 /** Registra a cobrança inicial paga (chamado por marcarPago). */
-export async function registrarInicial(p: Pedido, mpOrderId: string, valor: number) {
-  await exec(
+export async function registrarInicial(p: Pedido, mpOrderId: string, valor: number): Promise<number | null> {
+  const r = await exec(
     `INSERT IGNORE INTO sponsored_payments (order_id, kind, price_cents, mp_order_id, status, paid_cents, paid_at)
      VALUES (?, 'inicial', ?, ?, 'pago', ?, UTC_TIMESTAMP())`,
     [p.id, p.priceCents ?? valor, mpOrderId, valor],
-  ).catch((e) => console.error("[patrocinado] registrar pagamento:", e));
+  ).catch((e) => {
+    console.error("[patrocinado] registrar pagamento:", e);
+    return null;
+  });
+  if (r?.insertId) return r.insertId;
+  // INSERT IGNORE não devolve o id quando já existia: procura.
+  const [x] = await query<{ id: number }>("SELECT id FROM sponsored_payments WHERE order_id = ? AND kind = 'inicial' ORDER BY id LIMIT 1", [p.id]);
+  return x ? Number(x.id) : null;
+}
+
+/** Tipo do pagamento avulso (prorrogação ou extras) pelo id, para o aviso do Mercado Pago saber o que aplicar. */
+export async function tipoDoPagamento(pagamentoId: number, pedidoId: number): Promise<"prorrogacao" | "extra" | null> {
+  const [r] = await query<{ kind: string }>("SELECT kind FROM sponsored_payments WHERE id = ? AND order_id = ?", [pagamentoId, pedidoId]);
+  return r?.kind === "prorrogacao" || r?.kind === "extra" ? r.kind : null;
 }
 
 /** A matéria pode ser prorrogada agora? (no ar perto de vencer, ou vencida há pouco). */

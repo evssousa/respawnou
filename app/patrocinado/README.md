@@ -14,6 +14,8 @@ cartão) → a matéria entra no ar sozinha com o selo "Publicidade" e sai sozin
 | `email-modelo.ts` | **SITE** (só o objeto `MARCA`) | cores, nome e endereço no topo dos e-mails |
 | `tipos.ts`, `precos.ts`, `checagem.ts`, `formato.ts`, `referencia.ts`, `enderecos.ts`, `textos.ts` | núcleo | regras puras (servem no navegador) |
 | `pedidos.server.ts`, `publicar.server.ts`, `mercadopago.server.ts`, `avisos.server.ts`, `arquivos.server.ts`, `rascunho.server.ts` | núcleo* | pedidos, Mercado Pago, publicação/vencimento, e-mails, imagens privadas, rascunho |
+| `extras.ts`, `vitrine.ts` | núcleo | v2: regras puras dos extras (válidos, `proximaVaga`) e da Vitrine (ficha, `rotuloLoja`, `youtubeId`) |
+| `extras.server.ts`, `autoatendimento.server.ts` | núcleo | v2: agenda e compra dos extras; pedido pelo site (antispam, limites, confirmação na abertura do link) |
 | `ui.tsx` | núcleo (usa o `admin-ui` do site) | botão Copiar |
 | `patrocinado.teste.ts` | núcleo | `npx tsx --tsconfig tsconfig.json app/patrocinado/patrocinado.teste.ts` |
 
@@ -21,12 +23,25 @@ cartão) → a matéria entra no ar sozinha com o selo "Publicidade" e sai sozin
 usa `freeSlug` de `~/lib/admin/data.server`; `arquivos.server.ts` usa `mediaDir()` e `storeUpload()` do site. No outro
 site, ajuste esses dois pontos à tabela e ao armazenamento de imagens dele.
 
+## v2: pedido pelo site, Vitrine e extras (2026-12-02, `docs/patrocinado-v2.md`)
+
+- **Pedido pelo site:** `/anuncie/pedir` (nome + e-mail + o que divulgar) cria o pedido (`origin = 'site'`) e manda o link
+  pessoal. Abrir o link confirma o e-mail e avisa o dono; link não aberto em 48 h é cancelado em silêncio. Antispam sem chave
+  externa (isca, carimbo assinado com `SESSION_SECRET`, limites por IP/e-mail/dia em `config.ts` → `AUTO`) e chave liga/desliga
+  em `settings.sponsored_selfservice`. Precisa de SMTP e de `SESSION_SECRET`; sem eles a página mostra só o caminho por e-mail.
+- **Vitrine (só onde fizer sentido):** pacote `vitrine` + editoria `vitrine` (`SECTIONS` com `paga: true`, fora do robô, da
+  home em módulos e do "nova matéria"), ficha do jogo em `posts.sponsor_meta`. Sem Vitrine no site: tirar `PACOTES.vitrine`.
+- **Extras:** `EXTRAS` em `config.ts` (preços, opções, vagas); tabela `sponsored_boosts`; reserva só no pagamento, na próxima
+  vaga livre, com cadeado em memória por tipo (um processo só). `findBoosted` no repositório e `getBoosts()` (cache de 60 s)
+  alimentam a home (`MainBroadcast patrocinado`, item "PUBLI" no Log) e a lateral das matérias.
+- **Copiar para outro site:** o núcleo acima + `findBoosted` + os 4 componentes de `app/components/patrocinado/` (visual do tema).
+
 ## Instalar em outro site (checklist)
 
 1. **Copiar** `app/patrocinado/` e ajustar `config.ts` (prefixo `anp`/`vbc`/`crs`, `MARCA_FATURA` até 13 letras sem
    espaço, `SITE_NOME`, `EDITORIAS` do site, `TEMA_SITE`, lista de recusa: no vibecoin cripto vira alerta), `db.ts` e o
    `MARCA` de `email-modelo.ts`.
-2. **Banco:** juntar `db/migrations/018_patrocinado.sql` + `019_patrocinado_editoria.sql` numa migration com o próximo
+2. **Banco:** juntar `db/migrations/018_patrocinado.sql` + `019` + `020` + `022_patrocinado_v2.sql` numa migration com o próximo
    número do site, adaptando o `ALTER TABLE posts` ao nome da tabela de matérias.
 3. **Condição de "publicada"** do site (no Respawnou, `PUBLISHED` em `app/lib/repo/mysql.server.ts`): acrescentar
    `AND (sponsored_until IS NULL OR sponsored_until > UTC_TIMESTAMP())`. É isso que garante que matéria vencida sai do ar

@@ -63,6 +63,40 @@ export async function getFeatured(): Promise<PostView | null> {
   return post ? toView(post) : null;
 }
 
+export interface Boosts {
+  principal: PostView | null;
+  log: PostView | null;
+  laterais: PostView[];
+}
+
+let boostsCache: { at: number; value: Boosts } | undefined;
+
+/**
+ * Matérias patrocinadas com extra pago ativo agora (docs/patrocinado-v2.md). Cache de 60 s: um extra que começa ou termina
+ * aparece/some em até 1 minuto. Sem banco ou com erro: nada (a home e as matérias ficam como sempre).
+ */
+export async function getBoosts(): Promise<Boosts> {
+  if (boostsCache && Date.now() - boostsCache.at < 60_000) return boostsCache.value;
+  let value: Boosts = { principal: null, log: null, laterais: [] };
+  if (hasDatabase()) {
+    try {
+      const [principal, log, laterais] = await Promise.all([repo().findBoosted("home_principal", 1), repo().findBoosted("home_log", 1), repo().findBoosted("lateral", 12)]);
+      const now = Date.now();
+      const vistos = new Set<string>();
+      value = {
+        principal: principal[0] ? toView(principal[0], now) : null,
+        // O mesmo anúncio nunca aparece como destaque e como item do Log ao mesmo tempo.
+        log: log[0] && log[0].slug !== principal[0]?.slug ? toView(log[0], now) : null,
+        laterais: laterais.filter((p) => !vistos.has(p.slug) && vistos.add(p.slug)).slice(0, 4).map((p) => toView(p, now)),
+      };
+    } catch (e) {
+      console.error("[extras] consulta:", (e as Error).message);
+    }
+  }
+  boostsCache = { at: Date.now(), value };
+  return value;
+}
+
 export async function getMostRead(limit = 5, exclude: string[] = []): Promise<PostView[]> {
   const now = Date.now();
   return (await repo().findMostRead(limit, exclude)).map((p) => toView(p, now));
@@ -173,7 +207,7 @@ export interface SectionStat {
 export async function getSectionStats(): Promise<SectionStat[]> {
   const now = Date.now();
   const stats = await repo().sectionStats();
-  return SECTIONS.map((s) => {
+  return SECTIONS.filter((s) => !s.paga).map((s) => {
     const st = stats.find((x) => x.section === s.slug);
     return { slug: s.slug, label: s.label, total: st?.total ?? 0, latestAgo: st?.latest ? timeAgo(st.latest, now) : null };
   });

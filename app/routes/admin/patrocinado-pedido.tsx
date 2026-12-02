@@ -8,12 +8,15 @@ import { cx } from "~/components/ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { query } from "~/lib/db.server";
 import { urlAdmin } from "~/patrocinado/enderecos";
-import { DURACOES, EDITORIAS, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES } from "~/patrocinado/config";
+import { DURACOES, EDITORIAS, EXTRAS, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, SECAO_VITRINE } from "~/patrocinado/config";
+import { rotuloOpcao } from "~/patrocinado/extras";
+import { adiarExtra, boostsDoPedido, cancelarExtra, estadoDoBoost } from "~/patrocinado/extras.server";
+import { PRECOS, rotuloLoja, SITUACOES } from "~/patrocinado/vitrine";
 import { mailConfigured } from "~/lib/mail.server";
 import { avisarCliente } from "~/patrocinado/avisos.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { cancelar, decidir, eventosDo, linkDoPedido, pedidoPorId, reabrir, type Acao } from "~/patrocinado/pedidos.server";
-import { contarPalavras, diaBR, formatarReais, lerReais, precoCentavos, quandoBR } from "~/patrocinado/precos";
+import { contarPalavras, diaBR, formatarReais, lerReais, precoCentavos, quandoBR, somarExtras } from "~/patrocinado/precos";
 import { anteciparFim, conciliar, retirar, varrer } from "~/patrocinado/publicar.server";
 import { carregarPrecos } from "~/patrocinado/precos.server";
 import { textoDaSituacao } from "~/patrocinado/textos";
@@ -32,7 +35,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const link = linkDoPedido(p.token);
   const urlMateria = post ? `/${post.section}/${post.slug}` : null;
   const msg = new URL(request.url).searchParams.get("ok");
-  return { p, eventos, link, urlMateria, postStatus: post?.status ?? null, texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
+  const boosts = (await boostsDoPedido(p.id).catch(() => [])).map((b) => ({ ...b, estado: estadoDoBoost(b) }));
+  return { p, boosts, eventos, link, urlMateria, postStatus: post?.status ?? null, texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
 }
 
 const OK: Record<string, string> = {
@@ -44,6 +48,8 @@ const OK: Record<string, string> = {
   retirar: "Matéria tirada do ar e pedido encerrado.",
   antecipar: "Fim antecipado: a matéria já saiu do site e do sitemap. A varredura (a cada 30 min, ou o botão abaixo) encerra o pedido e manda o e-mail ao cliente.",
   varrer: "Varredura feita: prazos, pagamentos, agendadas e vencidas conferidos.",
+  extra_adiar: "Extra adiado para a próxima vaga livre (24 h a partir de agora).",
+  extra_cancelar: "Extra cancelado. O estorno, se houver, é feito pelo app do Mercado Pago.",
 };
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -58,7 +64,18 @@ export async function action({ request, params }: Route.ActionArgs) {
     const valor = String(f.get("valor") ?? "").trim();
     const valorCentavos = valor ? lerReais(valor) : null;
     if (valor && valorCentavos == null) erro = "Valor combinado inválido (use, por exemplo, 1,00).";
-    else erro = await decidir(id, intent as Acao, { motivos: f.getAll("motivo").map(String), nota: String(f.get("nota") ?? ""), valorCentavos });
+    else
+      erro = await decidir(id, intent as Acao, {
+        motivos: f.getAll("motivo").map(String),
+        nota: String(f.get("nota") ?? ""),
+        valorCentavos,
+        // Só no "aprovar": os extras que continuam marcados.
+        extrasMantidos: intent === "aprovar" ? f.getAll("extra_ok").map(String) : undefined,
+      });
+  } else if (intent === "extra_adiar" || intent === "extra_cancelar") {
+    const p = await pedidoPorId(id);
+    const boost = Number(f.get("boost"));
+    erro = !p ? "Pedido não encontrado." : intent === "extra_adiar" ? await adiarExtra(boost, p) : await cancelarExtra(boost, p);
   } else if (intent === "cancelar") erro = await cancelar(id);
   else if (intent === "reabrir") erro = await reabrir(id);
   else if (intent === "retirar") await retirar(id, "manual");
@@ -144,6 +161,47 @@ function Conteudo({ d }: { d: D }) {
           ENVIO {p.submissions} · {when(p.submittedAt)} · {contarPalavras(p.bodyText ?? "")} PALAVRAS · {p.images.length} IMAGEM(NS) · {p.links.length} LINK(S)
           {p.advertiser ? ` · ANUNCIANTE: ${p.advertiser.toUpperCase()}` : ""}
         </p>
+        {p.origin === "site" && (
+          <p className="mt-2 font-mono text-[11px] text-muted">
+            PELO SITE · {p.lead ? p.lead.tipo.toUpperCase() : "—"}
+            {p.lead?.link ? ` · ${p.lead.link}` : ""} · E-MAIL {p.emailConfirmedAt ? `CONFIRMADO EM ${when(p.emailConfirmedAt)}` : "AINDA NÃO CONFIRMADO"}
+          </p>
+        )}
+        {p.game && (
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border border-line-soft p-3 font-mono text-xs">
+            <dt className="text-muted">JOGO</dt>
+            <dd className="text-paper">{p.game.nome}</dd>
+            <dt className="text-muted">DEV</dt>
+            <dd className="text-paper">{p.game.dev}</dd>
+            <dt className="text-muted">GÊNERO</dt>
+            <dd className="text-paper">{p.game.genero}</dd>
+            <dt className="text-muted">SITUAÇÃO</dt>
+            <dd className="text-paper">
+              {SITUACOES[p.game.situacao]}
+              {p.game.lancamento ? ` · ${p.game.lancamento}` : ""}
+            </dd>
+            <dt className="text-muted">PREÇO</dt>
+            <dd className="text-paper">
+              {PRECOS[p.game.preco]}
+              {p.game.valor ? ` · ${p.game.valor}` : ""}
+            </dd>
+            <dt className="text-muted">PLATAFORMAS</dt>
+            <dd className="text-paper">{p.game.plataformas.join(", ").toUpperCase()}</dd>
+            <dt className="text-muted">LOJA</dt>
+            <dd>
+              <a href={p.game.loja} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-acc hover:text-paper">
+                {rotuloLoja(p.game.loja)} ↗ {p.game.loja}
+              </a>
+            </dd>
+          </dl>
+        )}
+        {p.videoUrl && (
+          <p className="mt-3 font-mono text-xs font-bold">
+            <a href={p.videoUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-acc hover:text-paper">
+              VÍDEO ↗
+            </a>
+          </p>
+        )}
         <div className="mt-4 flex flex-col gap-3 text-[15px] leading-relaxed text-body">
           {paragrafos.map((t, i) => (
             <p key={i}>{destacarLinks(t, p.links.map((l) => l.label))}</p>
@@ -229,7 +287,14 @@ function Situacao({ d }: { d: D }) {
   const ocupado = nav.state !== "idle";
   const [aberto, setAberto] = useState<"aprovar" | "ajuste" | "recusar" | null>(null);
   const [valor, setValor] = useState("");
-  const tabela = p.package && p.duration ? precoCentavos(p.package, p.duration, d.precos) : null;
+  const tabela = p.package && p.duration ? precoCentavos(p.package, p.duration, d.precos, p.extras) : null;
+  // Extras pedidos que o dono mantém ao aprovar (desmarcar tira do pedido).
+  const [mantidos, setMantidos] = useState<string[]>(() => p.extras.map((e) => e.codigo));
+  const extrasKeep = p.extras.filter((e) => mantidos.includes(e.codigo));
+  const pacoteC = p.package && p.duration ? d.precos.pacotes[p.package] : 0;
+  const tempoC = p.duration ? d.precos.duracoes[p.duration] : 0;
+  const extrasC = somarExtras(extrasKeep, d.precos);
+  const tabelaAprovar = p.package && p.duration ? precoCentavos(p.package, p.duration, d.precos, extrasKeep) : null;
   const bloqueio = p.checkResult.some((c) => c.level === "bloqueio");
   const frase: Record<string, string> = {
     aguardando_envio: `Esperando o cliente enviar (link vale até ${quandoBR(p.linkExpiresAt)}).`,
@@ -260,7 +325,7 @@ function Situacao({ d }: { d: D }) {
           <dt className="text-muted">PACOTE</dt>
           <dd className="text-paper">{p.package ? PACOTES[p.package].nome : "—"}</dd>
           <dt className="text-muted">EDITORIA</dt>
-          <dd className="text-paper">{EDITORIAS.find((e) => e.slug === p.section)?.nome ?? "—"}</dd>
+          <dd className="text-paper">{p.section === SECAO_VITRINE ? "Vitrine" : (EDITORIAS.find((e) => e.slug === p.section)?.nome ?? "—")}</dd>
           <dt className="text-muted">TEMPO NO AR</dt>
           <dd className="text-paper">{p.duration ? DURACOES[p.duration].nome : "—"}</dd>
           <dt className="text-muted">PUBLICAÇÃO</dt>
@@ -326,13 +391,35 @@ function Situacao({ d }: { d: D }) {
                     <input type="hidden" name="intent" value={k} />
                     {k === "aprovar" ? (
                       <>
-                        <Field label="Valor combinado (R$, opcional)" hint={`Vazio = tabela (${tabela ? formatarReais(tabela) : "—"}). Use 1,00 para o teste.`}>
+                        {p.extras.length > 0 && (
+                          <div className="flex flex-col gap-1 border border-line-soft p-3">
+                            <p className="font-mono text-xs font-bold uppercase text-body">Extras pedidos</p>
+                            {p.extras.map((e) => (
+                              <label key={e.codigo} className="flex min-h-9 items-center gap-2 text-sm text-paper">
+                                <input
+                                  type="checkbox"
+                                  name="extra_ok"
+                                  value={e.codigo}
+                                  checked={mantidos.includes(e.codigo)}
+                                  onChange={(ev) => setMantidos((m) => (ev.target.checked ? [...m, e.codigo] : m.filter((x) => x !== e.codigo)))}
+                                  className="accent-[var(--color-acc)]"
+                                />
+                                {EXTRAS[e.codigo].nome}
+                                {e.codigo === "botao" ? "" : ` ${rotuloOpcao(e.codigo, e.opcao)}`} · {formatarReais(d.precos.extras[e.codigo]?.[e.opcao] ?? 0)}
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                        <p className="font-mono text-xs text-muted">
+                          Pacote {formatarReais(pacoteC)} + Tempo {formatarReais(tempoC)} + Extras {formatarReais(extrasC)} = {formatarReais(pacoteC + tempoC + extrasC)}
+                        </p>
+                        <Field label="Valor combinado (R$, opcional)" hint={`Vazio = tabela (${tabelaAprovar ? formatarReais(tabelaAprovar) : "—"}). Use 1,00 para o teste.`}>
                           <input name="valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={inputCls} />
                         </Field>
                         <p className="font-mono text-xs text-paper">
                           SERÁ COBRADO:{" "}
                           <strong className="text-acc">
-                            {valor.trim() ? (lerReais(valor) ? formatarReais(lerReais(valor)!) : "valor inválido") : tabela ? formatarReais(tabela) : "—"}
+                            {valor.trim() ? (lerReais(valor) ? formatarReais(lerReais(valor)!) : "valor inválido") : tabelaAprovar ? formatarReais(tabelaAprovar) : "—"}
                           </strong>
                         </p>
                         {!d.mp && <p className="text-xs text-warn">Mercado Pago não configurado (MERCADO_PAGO_ACCESS_TOKEN).</p>}
@@ -378,6 +465,45 @@ function Situacao({ d }: { d: D }) {
           <input type="hidden" name="intent" value="reabrir" />
           <Button disabled={ocupado}>Reabrir (novo prazo)</Button>
         </Form>
+      )}
+
+      {["pago", "no_ar", "encerrado"].includes(p.status) && d.boosts.length > 0 && (
+        <Card title="Extras">
+          <ul className="flex flex-col divide-y divide-line text-sm">
+            {d.boosts.map((b) => (
+              <li key={b.id} className="flex flex-col gap-2 py-2">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-paper">
+                    {EXTRAS[b.kind].nome}
+                    {b.kind === "botao" ? "" : ` ${rotuloOpcao(b.kind, b.opcao)}`}
+                  </span>
+                  <span className="font-mono text-xs text-muted">{formatarReais(b.priceCents)}</span>
+                </span>
+                <span className="font-mono text-[11px] text-muted">
+                  {quandoBR(b.startsAt)} → {b.endsAt ? quandoBR(b.endsAt) : "enquanto estiver no ar"} · <span className={b.estado === "ativo" ? "text-acc" : "text-paper"}>{b.estado.toUpperCase()}</span>
+                </span>
+                {(b.estado === "agendado" || b.estado === "ativo") && (
+                  <div className="flex flex-wrap gap-2">
+                    {b.endsAt && b.estado === "agendado" && (
+                      <Form method="post">
+                        <input type="hidden" name="intent" value="extra_adiar" />
+                        <input type="hidden" name="boost" value={b.id} />
+                        <Button disabled={ocupado}>Adiar p/ próxima vaga (+24 h)</Button>
+                      </Form>
+                    )}
+                    <Form method="post" onSubmit={(e) => !confirm("Cancelar este extra? O estorno, se houver, é pelo app do Mercado Pago.") && e.preventDefault()}>
+                      <input type="hidden" name="intent" value="extra_cancelar" />
+                      <input type="hidden" name="boost" value={b.id} />
+                      <Button tone="danger" disabled={ocupado}>
+                        Cancelar extra
+                      </Button>
+                    </Form>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
 
       {(p.status === "pago" || p.status === "no_ar") && (

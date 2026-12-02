@@ -776,6 +776,8 @@ na fatura. Pergunta 9.
 
 # ETAPA 3 — extras e mídia kit
 
+> **Substituída por [patrocinado-v2.md](patrocinado-v2.md) (2026-11-28; executada em 2026-12-02):** destaque na home, card na lateral, botão de ação, Vitrine e pedido pelo site. PT24 (7 dias) virou "Destaque principal" de 24/48/72 h; PT25 (Instagram) e PT26 ("Escrito pela redação") seguem para depois.
+
 Extras escolhidos no link (seção "07 · EXTRAS", caixas de seleção com preço) ou oferecidos pelo dono; preços na pergunta 7.
 - **PT24. Destaque na home por 7 dias:** coluna `posts.sponsor_featured_until`; a home mostra **um** card "Publicidade" num
   lugar fixo (definir no plano visual da etapa 3, sem tirar o destaque editorial), só enquanto `featured_until > agora`.

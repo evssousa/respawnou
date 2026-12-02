@@ -13,7 +13,7 @@ import {
   PlatformSelect,
   ReviewBoard,
 } from "~/components/home-modules";
-import { getFeatured, getFreeGames, getMostRead, getReleases, getSectionStats, listPosts } from "~/lib/content.server";
+import { getBoosts, getFeatured, getFreeGames, getMostRead, getReleases, getSectionStats, listPosts } from "~/lib/content.server";
 import { AdSlot } from "~/components/AdSlot";
 import { ArcadeCard, useArcadeRecords } from "~/components/ArcadeCard";
 import { platformsFor, useAvailability } from "~/lib/availability";
@@ -22,8 +22,10 @@ import { seo } from "~/lib/seo";
 import { absoluteUrl, SITE } from "~/lib/site";
 
 export async function loader() {
-  const featured = await getFeatured();
-  const skip = featured ? [featured.slug] : [];
+  const [editorial, boosts] = await Promise.all([getFeatured(), getBoosts()]);
+  // Extra pago: o destaque principal vira a patrocinada (a editorial desce para o 1º lugar do Log) e o Log ganha 1 item pago na 3ª posição.
+  const featured = boosts.principal ?? editorial;
+  const skip = editorial ? [editorial.slug] : [];
   const [log, stats, news, reviews, releases, guides, articles, promos, free, mostRead] = await Promise.all([
     listPosts({ exclude: skip, perPage: 6 }),
     getSectionStats(),
@@ -38,10 +40,15 @@ export async function loader() {
   ]);
   // 3 jogos do Arcade, trocando todo dia (mesmo conjunto para todo mundo naquele dia).
   const arcade = dailyArcade(3).map((g) => g.slug);
+  // No máximo 6 itens no Log: 5 editoriais + 1 pago quando há extra de Log; nunca mais de 2 patrocinadas na home.
+  let logo = boosts.principal && editorial ? [editorial, ...log.items] : [...log.items];
+  logo = logo.slice(0, boosts.log ? 5 : 6);
+  if (boosts.log) logo.splice(2, 0, boosts.log);
   return {
     arcade,
     featured,
-    log: log.items,
+    patrocinado: boosts.principal ? { nome: boosts.principal.sponsor?.name ?? "" } : null,
+    log: logo,
     stats,
     news: news.items,
     reviews: reviews.items,
@@ -167,7 +174,7 @@ export default function Home({ loaderData: d }: Route.ComponentProps) {
     <main id="conteudo" className="mx-auto flex max-w-[1280px] flex-col gap-16 px-4 pt-6 sm:px-6">
       <div className="flex flex-col gap-5">
         {d.featured ? (
-          <MainBroadcast post={d.featured} log={d.log} />
+          <MainBroadcast post={d.featured} log={d.log} patrocinado={d.patrocinado ?? undefined} />
         ) : (
           <p className="ch bg-ink-2 p-6 font-mono text-sm text-muted">&gt; AGUARDANDO A PRIMEIRA TRANSMISSÃO. AS MATÉRIAS APARECEM AQUI ASSIM QUE FOREM PUBLICADAS.</p>
         )}

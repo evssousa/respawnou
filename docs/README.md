@@ -110,7 +110,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 7 | Vídeos, estabilidade na Hostinger (2026-11-24): roteiro em segundo plano com tentativas automáticas quando o Gemini está sobrecarregado, correção automática de roteiro reprovado, montagem em 2 passadas com imagens pelo filtro `movie` (~5 threads em vez de ~25), nova tentativa automática quando a conta fica sem processos (`pthread_create`), prévia da capa sem cache e com "Mover e alinhar", cartões liberados na hora | ✅ no ar; vigiar o limite de processos da conta |
 | 9 | **Matérias patrocinadas, etapa 1** (`patrocinado.md`, PT1–PT15; migration 018): link do cliente, painel `/admin/patrocinado`, Mercado Pago, selo, vencimento, termos | ✅ no ar e testado com pagamento real (2026-11-28); guia para copiar em `app/patrocinado/README.md` |
 | 9 | **Anuncie unificada + Mídia kit com PDF** (`anuncie-midia-kit.md`, AK1–AK14) | ⏳ planejado (2026-11-28); depende dos preços no painel (`settings.sponsored_prices`, em andamento) |
-| 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ⏳ planejado (2026-11-28); 11 perguntas com recomendação |
+| 9 | **Patrocinado v2:** pedido pelo site, editoria Vitrine, extras pagos (`patrocinado-v2.md`, P2-1–P2-20; migration 022) | ✅ código pronto e no `main` (2026-12-02): P2-1 a P2-20, `tsc`, testes e `npm run build` ok; falta a conferência em produção (ver Pendências suas) |
 | 9 | **Anuncie única + Mídia kit** (`anuncie-midia-kit.md`): `/conteudo-patrocinado` → 301 `/anuncie`; `/midia-kit` com números reais e PDF pela impressão; números manuais no painel; migration 021 | ✅ 2026-11-28 |
 | 3 | **Editor visual do corpo** no painel (`editor-visual.md`, ED0–ED12; fase 2 no link do cliente EDC1–EDC6) | ✅ fase 1 no painel (2026-11-29): TipTap, 97 matérias reais sem diferença; fase 2 (link do cliente) depois do v2 |
 | 7 | **TikTok automático** (`tiktok.md`, TT0–TT20; migration 023): fase A rascunho no app, fase B direto (auditoria); só vídeos, sem fotos | ✅ fase A no ar (2026-11-29): TT0 a TT15; vídeos vão para a caixa de entrada do app e o dono publica público (funciona sem auditoria). Fase B (publicar direto, TT16–TT18) é opcional; TT0 (conta + app no TikTok for Developers) é do dono e pode correr junto com TT1–TT10 |
@@ -170,9 +170,11 @@ Em ordem (atualizado em 2026-11-22):
    copiando o `mail.server.ts` do animeprofile, Gemini, prorrogação, pacote de 3, preços no painel, Receita, rodapé Rede Kest),
    etapa 3 e cópia para animeprofile → vibecoin → criasite.
 
-8. **Patrocinado v2: PLANEJADO (2026-11-28), marcado para domingo 29/11 depois das 15h** (decisão do dono; de preferência em `/model opus` pelas telas novas; seguir as recomendações das 11 perguntas) em [patrocinado-v2.md](patrocinado-v2.md). Executar P2-1 a P2-20 na ordem
-   (migration 022 → preços/extras → Vitrine → link do cliente → home/lateral → `/anuncie/pedir` → painel → textos → teste
-   real com valor combinado R$ 1,00). Revoga "não existe página pública de envio" e "patrocinada não entra no destaque da home".
+8. **Patrocinado v2: FEITO NO CÓDIGO (2026-12-02)** em [patrocinado-v2.md](patrocinado-v2.md) (P2-1 a P2-20): pedido pelo
+   site em `/anuncie/pedir`, editoria Vitrine, extras pagos com agenda (destaque principal, Log, lateral, botão), migration 022.
+   Falta só o teste real em produção (P2-19, item 3: Vitrine com Log 24 h + Lateral 7 dias, valor combinado R$ 1,00, Pix) e conferir
+   `[migrate] 1 aplicada(s): 022_patrocinado_v2` no log do Coolify. Depois: levar para animeprofile → vibecoin → criasite
+   (`app/patrocinado/README.md`) e, quando o Instagram (IG0) e o 1º vídeo real existirem, os extras de Instagram e Reel.
 
 9. **Editor visual do corpo: PLANEJADO (2026-11-29)** em [editor-visual.md](editor-visual.md). Executar **depois** do
    patrocinado v2 (não em paralelo): ED0–ED12 na ordem (TipTap v3 → regexes compartilhadas → conversor + testes → ida e
@@ -237,9 +239,13 @@ Em ordem (atualizado em 2026-11-22):
 
 - **Editor visual (2026-11-29):** perguntas respondidas (seguir as recomendações). Nada pendente seu até a execução.
 
-- **Patrocinado v2 (2026-11-28, `patrocinado-v2.md`):** responder, se quiser, as 11 perguntas do fim do plano (nome
-  "Vitrine", preço da Vitrine R$ 59,90, preços dos extras, destaque principal pago com intervalo de 24 h, AdSense sem o
-  anúncio do meio na patrocinada, pedidos pelo site ligados no deploy). Sem resposta, a execução segue as recomendações.
+- **Patrocinado v2, teste real (2026-12-02, `patrocinado-v2.md` P2-19):** depois do deploy: (1) abrir `/anuncie/pedir` com o seu
+  e-mail e ver o link chegar (rodapé "Você pediu este link..."); (2) abrir o link, montar uma **Vitrine** com trailer e os extras Log 24 h
+  e Lateral 7 dias, enviar; (3) no painel aprovar com valor combinado **1,00** e pagar o Pix; (4) conferir `/vitrine` (ficha e botão da
+  loja), o Log da home (3ª linha "PUBLI"), o card na lateral de outra matéria (não em review) e o recibo por e-mail; (5) trocar o preço
+  do "Destaque principal 24 h" para 1,00 no painel, comprar pelo link e ver o hero "TRANSMISSÃO PATROCINADA" (voltar o preço depois);
+  (6) "Cancelar extra" e "Tirar do ar agora". Dizer o que ficou estranho. As 11 perguntas do plano seguiram as recomendações
+  (se quiser mudar preço ou desligar o destaque principal, é no painel, card Preços).
 
 - **Anuncie + Mídia kit (2026-11-28, `anuncie-midia-kit.md`):** responder, se quiser, as 8 perguntas do fim do plano (cada
   uma tem recomendação). Depois da execução: preencher no `/admin/patrocinado` (card "Mídia kit") os seguidores do

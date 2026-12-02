@@ -5,12 +5,14 @@ import type { Route } from "./+types/patrocinado";
 import { adminMeta, Button, Card, Field, inputCls, Notice, PageTitle, Pill, Stat, when } from "~/components/admin-ui";
 import { cx } from "~/components/ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
-import { DURACOES, PACOTES } from "~/patrocinado/config";
+import { DURACOES, EXTRAS, PACOTES, ROTA_INICIO } from "~/patrocinado/config";
 import { mailConfigured } from "~/lib/mail.server";
 import { avisarCliente } from "~/patrocinado/avisos.server";
+import { contadoresSite, contagemSiteHoje, definirSelfservice, selfserviceLigado } from "~/patrocinado/autoatendimento.server";
+import { agendaDosExtras, proximasVagas } from "~/patrocinado/extras.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
-import { contagens, criarPedido, listarPedidos, recebidoNoMes } from "~/patrocinado/pedidos.server";
-import { aPartirDe, formatarReais, lerReais, precoCentavos, TABELA_PADRAO, type TabelaPrecos } from "~/patrocinado/precos";
+import { contagens, contarSiteNaoAbertos, criarPedido, listarPedidos, recebidoNoMes } from "~/patrocinado/pedidos.server";
+import { aPartirDe, CODIGOS_EXTRA, formatarReais, lerReais, precoCentavos, quandoBR, TABELA_PADRAO, type TabelaPrecos } from "~/patrocinado/precos";
 import { carregarPrecos, salvarPrecos } from "~/patrocinado/precos.server";
 import { assinaturaHtml, modeloHtml, modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
 import { limparCacheKit } from "~/midia-kit/dados.server";
@@ -18,7 +20,7 @@ import { definirKitAtivo, kitAtivo, lerManual, salvarManual } from "~/midia-kit/
 import { estadoManual, todayInBrazil, type ManualKit } from "~/midia-kit/regras";
 import { SITE } from "~/lib/site";
 import { textoInicial } from "~/patrocinado/textos";
-import type { Status } from "~/patrocinado/tipos";
+import type { ExtraCodigo, Status } from "~/patrocinado/tipos";
 import { Copiar, CopiarFormatado } from "~/patrocinado/ui";
 
 export const meta = () => adminMeta("Patrocinado");
@@ -34,8 +36,25 @@ const ABAS: [string, string, Status[]][] = [
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
   const aba = ABAS.find(([k]) => k === new URL(request.url).searchParams.get("aba")) ?? ABAS[0];
-  const [pedidos, cont, mes, precos] = await Promise.all([listarPedidos(aba[2]), contagens(), recebidoNoMes(), carregarPrecos()]);
+  const [pedidos, cont, mes, precos, selfservice, hojeSite, naoAbertos, agenda, vagas] = await Promise.all([
+    listarPedidos(aba[2]),
+    contagens(),
+    recebidoNoMes(),
+    carregarPrecos(),
+    selfserviceLigado(),
+    contagemSiteHoje().catch(() => ({ pedidos: 0, abertos: 0 })),
+    contarSiteNaoAbertos().catch(() => 0),
+    agendaDosExtras().catch(() => []),
+    proximasVagas().catch((): Partial<Record<ExtraCodigo, string | null>> => ({})),
+  ]);
   return {
+    selfservice,
+    hojeSite,
+    barrados: contadoresSite(),
+    naoAbertos,
+    agenda: agenda.map((b) => ({ id: b.id, orderId: b.orderId, kind: b.kind, opcao: b.opcao, startsAt: b.startsAt, endsAt: b.endsAt, anunciante: b.anunciante ?? b.titulo ?? `#${b.orderId}` })),
+    vagas,
+    agora: new Date().toISOString(),
     aba: aba[0],
     cont,
     mes,
@@ -57,6 +76,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       valor: p.priceCents ?? (p.package && p.duration ? precoCentavos(p.package, p.duration, precos) : null),
       enviado: p.submittedAt,
       criado: p.createdAt,
+      site: p.origin === "site",
+      lead: p.lead,
       bloqueios: p.checkResult.filter((c) => c.level === "bloqueio").length,
       alertas: p.checkResult.filter((c) => c.level === "alerta").length,
       checado: p.checkResult.length > 0,
@@ -67,6 +88,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   await requireAdmin(request);
   const f = await request.formData();
+  if (f.get("intent") === "selfservice") {
+    const ligar = f.get("ligado") === "1";
+    await definirSelfservice(ligar);
+    return { erro: null, criado: null, siteOk: ligar ? "Pedidos pelo site LIGADOS." : "Pedidos pelo site DESLIGADOS: a página mostra só o caminho por e-mail." };
+  }
   if (f.get("intent") === "kit-ativo") {
     const ligar = f.get("ligar") === "1";
     await definirKitAtivo(ligar);
@@ -96,11 +122,17 @@ export async function action({ request }: Route.ActionArgs) {
       return c != null && c >= min ? c : null;
     };
     const t: TabelaPrecos = {
-      pacotes: { pequena: ler("p_pequena", 100) ?? -1, maior: ler("p_maior", 100) ?? -1 },
+      pacotes: { pequena: ler("p_pequena", 100) ?? -1, maior: ler("p_maior", 100) ?? -1, vitrine: ler("p_vitrine", 100) ?? -1 },
       duracoes: { "6m": ler("d_6m", 0) ?? -1, "12m": ler("d_12m", 0) ?? -1, perm: ler("d_perm", 0) ?? -1 },
       prorrogacao: { "6m": ler("r_6m", 100) ?? -1, "12m": ler("r_12m", 100) ?? -1, perm: ler("r_perm", 100) ?? -1 },
+      extras: {} as TabelaPrecos["extras"],
+      extrasAtivos: {} as TabelaPrecos["extrasAtivos"],
     };
-    if ([...Object.values(t.pacotes), ...Object.values(t.duracoes), ...Object.values(t.prorrogacao)].some((x) => x < 0))
+    for (const c of CODIGOS_EXTRA) {
+      t.extrasAtivos[c] = f.get(`ea_${c}`) === "1";
+      t.extras[c] = Object.fromEntries(Object.keys(EXTRAS[c].opcoes).map((o) => [o, ler(`e_${c}_${o}`, 100) ?? -1]));
+    }
+    if ([...Object.values(t.pacotes), ...Object.values(t.duracoes), ...Object.values(t.prorrogacao), ...CODIGOS_EXTRA.flatMap((c) => Object.values(t.extras[c]))].some((x) => x < 0))
       return data({ erro: "Preço inválido: use o formato 49,90 (pacotes a partir de 1,00; tempo no ar pode ser 0).", criado: null }, { status: 400 });
     await salvarPrecos(t);
     return { erro: null, criado: null, precosOk: "Preços salvos. Valem para os próximos pedidos aprovados (os já aprovados mantêm o valor)." };
@@ -143,6 +175,8 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
           botão "Copiar texto" de cada pedido.
         </Notice>
       )}
+
+      <PedidosSite d={d} msg={actionData && "siteOk" in actionData ? actionData.siteOk : undefined} />
 
       {novo && (
         <Card title="Novo pedido">
@@ -209,6 +243,8 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
         />
       </div>
 
+      <Agenda agenda={d.agenda} vagas={d.vagas} agora={d.agora} />
+
       <Modelos modelos={d.modelos} assinatura={d.assinatura} />
 
       <KitCard kit={d.kit} ativo={d.kitAtivo} hoje={d.hoje} msg={actionData && "kitOk" in actionData ? actionData.kitOk : undefined} />
@@ -227,14 +263,24 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
         ))}
       </nav>
 
+      {d.naoAbertos > 0 && (
+        <p className="text-xs text-muted">
+          {d.naoAbertos} pedido{d.naoAbertos > 1 ? "s" : ""} pelo site ainda não aberto{d.naoAbertos > 1 ? "s" : ""} (cancelado{d.naoAbertos > 1 ? "s" : ""} sozinho{d.naoAbertos > 1 ? "s" : ""} depois de 48 h).
+        </p>
+      )}
+
       <ul className="flex flex-col divide-y divide-line border border-line">
         {d.pedidos.map((p) => (
           <li key={p.id}>
             <Link to={`/admin/patrocinado/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm hover:bg-ink-3">
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-semibold text-paper">{p.quem}</span>
+                <span className="truncate font-semibold text-paper">
+                  {p.site && <span className="mr-2 border border-line-soft px-1.5 font-mono text-[10px] font-bold text-body">SITE</span>}
+                  {p.quem}
+                </span>
                 <span className="font-mono text-[11px] text-muted">
                   #{p.id}
+                  {p.lead ? ` · ${TIPO_LEAD[p.lead.tipo]}${p.lead.link ? ` · ${p.lead.link.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}` : ""}` : ""}
                   {p.pacote ? ` · ${PACOTES[p.pacote].nome.replace("Matéria ", "").toUpperCase()}` : ""}
                   {p.duracao ? ` · ${DURACOES[p.duracao].nome.toUpperCase()}` : ""}
                   {p.valor ? ` · ${formatarReais(p.valor)}` : ""}
@@ -258,11 +304,88 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
 
 const reais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
+const TIPO_LEAD = { jogo: "MEU JOGO", loja: "LOJA/PRODUTO", evento: "EVENTO", outro: "OUTRO" } as const;
+
+type D = Route.ComponentProps["loaderData"];
+
+/** Chave liga/desliga e números do autoatendimento (/anuncie/pedir). */
+function PedidosSite({ d, msg }: { d: D; msg?: string }) {
+  const desde = quandoBR(d.barrados.desde).replace(" às ", " ");
+  return (
+    <Card title="Pedidos pelo site">
+      {msg && (
+        <div className="mb-3">
+          <Notice>{msg}</Notice>
+        </div>
+      )}
+      <Form method="post" className="mb-4 flex flex-wrap items-center gap-3">
+        <input type="hidden" name="intent" value="selfservice" />
+        <label className="flex min-h-10 items-center gap-2 text-sm text-paper">
+          <input type="checkbox" name="ligado" value="1" defaultChecked={d.selfservice} className="size-4 accent-[var(--color-acc)]" />
+          Aceitar pedidos pelo site ({ROTA_INICIO})
+        </label>
+        <Button tone="primary">Salvar</Button>
+        <a href={ROTA_INICIO} target="_blank" rel="noopener" className="font-mono text-xs font-bold text-acc hover:text-paper">
+          VER A PÁGINA ↗
+        </a>
+      </Form>
+      {!d.mail && <Notice tone="warn">Sem SMTP o formulário fica fechado (a página mostra o caminho por e-mail).</Notice>}
+      <div className="mt-3 grid grid-cols-3 gap-3">
+        <Stat label="Pedidos hoje" value={d.hojeSite.pedidos} />
+        <Stat label="Abertos hoje" value={d.hojeSite.abertos} />
+        <Stat label="Barrados hoje" value={d.barrados.barrados} />
+      </div>
+      <p className="mt-2 text-xs text-muted">“Barrados” = isca e limites, contados desde {desde} (último início do app).</p>
+    </Card>
+  );
+}
+
+/** Agenda dos extras: ativos e agendados nas próximas 2 semanas, por tipo. */
+function Agenda({ agenda, vagas, agora }: { agenda: D["agenda"]; vagas: D["vagas"]; agora: string }) {
+  const blocos: ExtraCodigo[] = ["home_principal", "home_log", "lateral"];
+  return (
+    <Card title="Agenda dos extras">
+      <div className="grid gap-4 lg:grid-cols-3">
+        {blocos.map((k) => {
+          const itens = agenda.filter((b) => b.kind === k);
+          const prox = vagas[k];
+          return (
+            <div key={k} className="flex flex-col gap-2">
+              <p className="font-mono text-xs font-bold uppercase text-body">{EXTRAS[k].nome}</p>
+              <ul className="flex flex-col divide-y divide-line border-y border-line">
+                {itens.map((b) => {
+                  const ativo = Date.parse(b.startsAt) <= Date.parse(agora);
+                  return (
+                    <li key={b.id} className="flex flex-col gap-1 py-2 text-sm">
+                      <span className="font-mono text-xs text-paper">
+                        {quandoBR(b.startsAt).replace(" às ", " ")} → {b.endsAt ? quandoBR(b.endsAt).replace(" às ", " ") : "sempre"}
+                      </span>
+                      <span className="flex items-center justify-between gap-2">
+                        <Link to={`/admin/patrocinado/${b.orderId}`} className="truncate text-body hover:text-acc">
+                          #{b.orderId} {b.anunciante}
+                        </Link>
+                        <span className={cx("px-2 py-0.5 font-mono text-[11px] font-bold uppercase", ativo ? "bg-acc/15 text-acc" : "bg-paper/10 text-paper")}>{ativo ? "ativo" : "agendado"}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+                {itens.length === 0 && <li className="py-2 text-sm text-muted">Nenhum extra agendado.</li>}
+              </ul>
+              {prox && <p className="font-mono text-[11px] text-muted">PRÓXIMA VAGA LIVRE: {Date.parse(prox) <= Date.parse(agora) + 60_000 ? "agora" : quandoBR(prox).replace(" às ", " ")}</p>}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaPrecos; msg?: string }) {
   const [aberto, setAberto] = useState(Boolean(msg));
   const campos: [string, string, number, number][] = [
     ["p_pequena", `${PACOTES.pequena.nome} (inclui 6 meses)`, precos.pacotes.pequena, padrao.pacotes.pequena],
     ["p_maior", `${PACOTES.maior.nome} (inclui 6 meses)`, precos.pacotes.maior, padrao.pacotes.maior],
+    ["p_vitrine", `${PACOTES.vitrine.nome} (inclui 6 meses)`, precos.pacotes.vitrine, padrao.pacotes.vitrine],
     ["d_6m", `Acréscimo: ${DURACOES["6m"].nome}`, precos.duracoes["6m"], padrao.duracoes["6m"]],
     ["d_12m", `Acréscimo: ${DURACOES["12m"].nome}`, precos.duracoes["12m"], padrao.duracoes["12m"]],
     ["d_perm", `Acréscimo: ${DURACOES.perm.nome}`, precos.duracoes.perm, padrao.duracoes.perm],
@@ -298,6 +421,24 @@ function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaP
               <input name={k} defaultValue={reais(v)} inputMode="decimal" required className={inputCls} />
             </Field>
           ))}
+          <div className="flex flex-col gap-4 border-t border-line pt-4 sm:col-span-2 lg:col-span-4">
+            <p className="font-mono text-xs font-bold uppercase text-body">Extras (período curto, com o selo Publicidade)</p>
+            {CODIGOS_EXTRA.map((c) => (
+              <div key={c} className="flex flex-col gap-2 border border-line-soft p-3">
+                <label className="flex min-h-9 items-center gap-2 font-mono text-xs font-bold uppercase text-paper">
+                  <input type="checkbox" name={`ea_${c}`} value="1" defaultChecked={precos.extrasAtivos[c]} className="size-4 accent-[var(--color-acc)]" />
+                  Oferecer: {EXTRAS[c].nome}
+                </label>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {Object.entries(EXTRAS[c].opcoes).map(([o, cfg]) => (
+                    <Field key={o} label={cfg.rotulo} hint={`padrão ${formatarReais(padrao.extras[c][o])}`}>
+                      <input name={`e_${c}_${o}`} defaultValue={reais(precos.extras[c][o])} inputMode="decimal" required className={inputCls} />
+                    </Field>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
           <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
             <Button tone="primary">Salvar preços</Button>
             <Button name="intent" value="precos_padrao" formNoValidate>

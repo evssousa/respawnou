@@ -63,6 +63,13 @@ Código: `app/routes/admin/*`, `app/lib/admin/*` (auth, dados, conversor do corp
    Aprovar (valor combinado opcional, gera o pagamento no Mercado Pago), Pedir ajuste e Recusar (motivos prontos), Conferir
    pagamento, Reabrir, Tirar do ar, Cancelar e o texto pronto da situação. O rascunho da matéria é criado sozinho a cada envio e
    pode ser editado em `/admin/materias/:id`; o editor bloqueia Publicar/Destaque/Vídeo (quem publica é o pagamento).
+   **v2 (2026-12-02, `patrocinado-v2.md`):** card **Pedidos pelo site** (chave `settings.sponsored_selfservice`, pedidos/abertos
+   hoje, barrados desde o último início); pedidos do site levam a marca SITE e só aparecem nas abas depois que o cliente abre o
+   link (os não abertos entram num contador e são cancelados sozinhos em 48 h); card **Agenda dos extras** (destaque principal,
+   Log e lateral, próximas 2 semanas, com a próxima vaga livre); **Preços** com o pacote Vitrine e os extras (caixa "Oferecer" e
+   um preço por opção); no detalhe: ficha do jogo e vídeo, origem do pedido, extras pedidos (desmarcar tira do pedido ao aprovar,
+   com a conta pacote + tempo + extras) e card **Extras** com "Adiar p/ próxima vaga (+24 h)" e "Cancelar extra". A home do painel
+   avisa "N pedidos novos pelo site (abertos)".
 6. **Configurações** (`/admin/config`): robô ligado, matérias por dia, janela de horário, mínimo de
    palavras e editorias permitidas (reviews fica de fora: consenso da crítica ainda não automatizado).
 

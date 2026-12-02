@@ -4,12 +4,15 @@ import type { Route } from "./+types/post";
 import { AdSlot } from "~/components/AdSlot";
 import { ArcadeThumb } from "~/components/ArcadeThumb";
 import { BodyBlock } from "~/components/BodyBlock";
+import { BotaoAnunciante } from "~/components/patrocinado/BotaoAnunciante";
+import { FichaVitrine } from "~/components/patrocinado/FichaVitrine";
+import { PublicidadeLateral } from "~/components/patrocinado/PublicidadeLateral";
 import { ROTA_TERMOS } from "~/patrocinado/config";
 import { MostRead, PostCard, ScoreBadge } from "~/components/cards";
 import { ShareButtons } from "~/components/ShareButtons";
 import { Art, Hud, Kicker, PlatformTags, SectionTitle } from "~/components/ui";
 import { isAdmin } from "~/lib/admin/auth.server";
-import { getGame, getMostRead, getPost, listPosts } from "~/lib/content.server";
+import { getBoosts, getGame, getMostRead, getPost, listPosts } from "~/lib/content.server";
 import { formatDate, formatDateTime, formatScore } from "~/lib/format";
 import { bodyWords, inArticleSlots } from "~/lib/ad-placement";
 import { arcadeGame, dailyArcade } from "~/lib/arcade";
@@ -25,12 +28,16 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const post = await getPost(sectionSlug, params.slug, preview);
   if (!post) throw data("Post não encontrado", { status: 404 });
 
-  const [game, related, mostRead] = await Promise.all([
+  const [game, related, mostRead, boosts] = await Promise.all([
     post.gameSlug ? getGame(post.gameSlug) : Promise.resolve(null),
     listPosts({ section: post.section, exclude: [post.slug], perPage: 3 }),
     getMostRead(5, [post.slug]),
+    getBoosts(),
   ]);
-  const result = { post, game, related: related.items, mostRead, section: sectionBySlug(post.section)!, preview, arcadeSlug: dailyArcade(1)[0].slug };
+  // Extra "Lateral": 1 dos anunciantes ativos, sorteado a cada página aberta. Nunca em Reviews, em patrocinada nem na prévia.
+  const candidatos = preview || post.sponsor || post.section === "reviews" ? [] : boosts.laterais.filter((p) => p.slug !== post.slug);
+  const lateral = candidatos.length ? candidatos[Math.floor(Math.random() * candidatos.length)] : null;
+  const result = { post, game, lateral, related: related.items, mostRead, section: sectionBySlug(post.section)!, preview, arcadeSlug: dailyArcade(1)[0].slug };
   return preview ? data(result, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" } }) : result;
 }
 
@@ -94,10 +101,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
 const platformLabels = Object.fromEntries(PLATFORMS.map((p) => [p.slug, p.label]));
 
 export default function PostPage({ loaderData }: Route.ComponentProps) {
-  const { post, game, related, mostRead, section, preview, arcadeSlug } = loaderData;
+  const { post, game, lateral, related, mostRead, section, preview, arcadeSlug } = loaderData;
   const arcade = arcadeGame(arcadeSlug);
   // Anúncios (docs/anuncios.md): nada na prévia, nada em texto curto e sem "meio" em Promoções.
-  const adSlots = preview ? [] : inArticleSlots(post.body, post.section);
+  // Matéria patrocinada não tem anúncio no meio do texto (corta a mensagem paga e pode mostrar concorrente); lateral e fim seguem a regra.
+  const adSlots = preview || post.sponsor ? [] : inArticleSlots(post.body, post.section);
   const adsOk = !preview && bodyWords(post.body) >= 350;
   // Conta a visita depois de abrir no navegador (bots e pré-carregamentos não contam).
   return (
@@ -163,6 +171,7 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
 
         <div className="flex flex-wrap gap-12">
           <div className="min-w-0 max-w-[720px] flex-[999_1_560px]">
+            {post.sponsor?.meta?.jogo && <FichaVitrine jogo={post.sponsor.meta.jogo} />}
             <div className="article-body">
               {post.body.map((b, i) => (
                 <Fragment key={i}>
@@ -171,6 +180,8 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
                 </Fragment>
               ))}
             </div>
+
+            {post.sponsor?.meta?.botao && <BotaoAnunciante url={post.sponsor.meta.botao.url} label={post.sponsor.meta.botao.label} />}
 
             {post.review && (
               <section aria-labelledby="consenso" className="ch mt-10 bg-ink-2 p-5 sm:p-6">
@@ -263,6 +274,7 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
                 <span className="mt-4 inline-block font-mono text-xs font-semibold text-acc">VER JOGO →</span>
               </Link>
             )}
+            {lateral && <PublicidadeLateral post={lateral} />}
             <MostRead posts={mostRead} />
             {arcade && (
               <Link to={`/arcade/${arcade.slug}`} className="group ch flex flex-col bg-ink-2 hover:bg-ink-3">

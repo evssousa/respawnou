@@ -40,13 +40,13 @@ export const KIT = {
   ],
   nunca: [
     "nota, review ou consenso da crítica",
-    "lugar em listas, \"Top 5\" ou no destaque da home",
+    "lugar em listas ou \"Top 5\"",
     "entrar nas \"mais lidas\", no RSS ou nas redes sociais do site",
     "apostas, cripto com promessa de ganho, remédios, conteúdo adulto, pirataria ou golpe",
   ],
   passos: [
-    "Você escreve para contato@respawnou.com.br",
-    "Mandamos um link pessoal para enviar o texto e as imagens",
+    "Você pede o link em respawnou.com.br/anuncie/pedir",
+    "No link pessoal você envia o texto e as imagens e escolhe o pacote e os extras",
     "Aprovado, você paga por Pix ou cartão e a matéria entra no ar",
   ],
   corpoEmail: [

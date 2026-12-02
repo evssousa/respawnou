@@ -3,9 +3,11 @@
 // sem SMTP configurado só registra no histórico e o botão "Copiar" do painel continua valendo.
 import { mailConfigured, sendMail } from "~/lib/mail.server";
 import { absoluteUrl } from "~/lib/site";
-import { DURACOES, EDITORIAS, MARCA_FATURA, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, PRAZO_LINK_DIAS, REDE, RESPOSTA_DIAS_UTEIS, SITE_NOME } from "./config";
+import { DURACOES, EDITORIAS, EXTRAS, MARCA_FATURA, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, PRAZO_LINK_DIAS, REDE, RESPOSTA_DIAS_UTEIS, ROTA_INICIO, SECAO_VITRINE, SITE_NOME } from "./config";
 import { iso, query } from "./db";
 import { html, texto, type Email } from "./email-modelo";
+import { rotuloOpcao } from "./extras";
+import { boostsDoPedido, type Boost } from "./extras.server";
 import { evento, linkDoPedido, pedidoPorId } from "./pedidos.server";
 import { aPartirDe, diaBR, formatarReais, precoCentavos, quandoBR } from "./precos";
 import { carregarPrecos } from "./precos.server";
@@ -25,11 +27,20 @@ function detalhesDo(p: Pedido, extra: [string, string][] = []): [string, string]
   const linhas: [string, string][] = [["Pedido", `#${p.id}`]];
   if (p.title) linhas.push(["Matéria", p.title]);
   if (p.package) linhas.push(["Pacote", PACOTES[p.package].nome]);
-  const ed = EDITORIAS.find((e) => e.slug === p.section)?.nome;
+  const ed = p.package === "vitrine" || p.section === SECAO_VITRINE ? "Vitrine" : EDITORIAS.find((e) => e.slug === p.section)?.nome;
   if (ed) linhas.push(["Editoria", ed]);
   if (p.duration) linhas.push(["Tempo no ar", DURACOES[p.duration].nome]);
   return [...linhas, ...extra];
 }
+
+/** "Destaque principal 24 h: 02/12 às 10:00 → 03/12 às 10:00" para cada extra agendado. */
+const linhasDeBoosts = (boosts: Boost[]): [string, string][] =>
+  boosts
+    .filter((b) => b.status === "agendado")
+    .map((b) => [
+      EXTRAS[b.kind].nome + (b.kind === "botao" ? "" : ` ${rotuloOpcao(b.kind, b.opcao)}`),
+      b.endsAt ? `${quandoBR(b.startsAt)} → ${quandoBR(b.endsAt)}` : `desde ${quandoBR(b.startsAt)}, enquanto estiver no ar`,
+    ]);
 
 const fatura = `No cartão, a cobrança pode aparecer como **${MARCA_FATURA}** ou **${REDE}**. No Pix, o recebedor aparece como o titular da conta do Mercado Pago.`;
 
@@ -60,7 +71,12 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
           ["A partir de", formatarReais(aPartirDe(tabela))],
           ["Link válido até", quandoBR(p.linkExpiresAt, true)],
         ],
-        rodape: [`Este link é pessoal e vale por ${PRAZO_LINK_DIAS} dias. Não compartilhe.`],
+        rodape: [
+          `Este link é pessoal e vale por ${PRAZO_LINK_DIAS} dias. Não compartilhe.`,
+          ...(p.origin === "site"
+            ? [`Você pediu este link em ${absoluteUrl(ROTA_INICIO).replace(/^https?:\/\//, "")}. Se não foi você, ignore: sem abrir o link, ele é cancelado em 48 horas e nada acontece.`]
+            : []),
+        ],
       };
     case "em_analise":
       return {
@@ -73,7 +89,7 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
           "Se estiver tudo certo, você recebe o link de pagamento. Se precisarmos de algum ajuste, explicamos o que mudar e você corrige pelo mesmo link.",
         ],
         botao: { rotulo: "Acompanhar o pedido", url: link },
-        detalhes: detalhesDo(p, p.package && p.duration ? [["Valor", formatarReais(precoCentavos(p.package, p.duration, tabela))]] : []),
+        detalhes: detalhesDo(p, p.package && p.duration ? [["Valor", formatarReais(precoCentavos(p.package, p.duration, tabela, p.extras))]] : []),
       };
     case "ajuste":
       return {
@@ -101,12 +117,16 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
         ],
         destaque: formatarReais(p.priceCents ?? 0),
         botao: { rotulo: "Pagar com Pix ou cartão", url: link },
-        detalhes: detalhesDo(p, [["Pagamento até", quandoBR(p.mpPrefExpiresAt, true)]]),
+        detalhes: detalhesDo(p, [
+          ...p.extras.map((x): [string, string] => ["Extra", EXTRAS[x.codigo].nome + (x.codigo === "botao" ? "" : ` ${rotuloOpcao(x.codigo, x.opcao)}`)]),
+          ["Pagamento até", quandoBR(p.mpPrefExpiresAt, true)],
+        ]),
         rodape: [fatura],
       };
     case "pago":
     case "no_ar": {
       const url = await urlDaMateria(p);
+      const boosts = await boostsDoPedido(p.id).catch(() => [] as Boost[]);
       const noAr = p.status === "no_ar";
       return {
         assunto: noAr ? `Sua matéria está no ar (pedido #${p.id})` : `Pagamento confirmado (pedido #${p.id})`,
@@ -124,6 +144,7 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
           ["Valor pago", formatarReais(p.paidCents ?? 0)],
           ["Pago em", quandoBR(p.paidAt, true)],
           ...(p.liveUntil ? ([["No ar até", diaBR(p.liveUntil)]] as [string, string][]) : []),
+          ...linhasDeBoosts(boosts),
         ]),
         rodape: ["Este e-mail serve como recibo simples, sem valor fiscal.", fatura],
       };
@@ -266,6 +287,69 @@ export async function avisarProrrogacao(id: number): Promise<void> {
     );
   } catch (err) {
     console.error("[patrocinado] e-mail de prorrogação:", err);
+  }
+}
+
+/** Extras comprados depois: confirma os horários (vale como recibo). */
+export async function avisarExtras(id: number): Promise<void> {
+  try {
+    const p = await pedidoPorId(id);
+    if (!p) return;
+    const [pg] = await query<{ id: number; paid_cents: number; paid_at: string }>(
+      "SELECT id, paid_cents, paid_at FROM sponsored_payments WHERE order_id = ? AND kind = 'extra' AND status = 'pago' ORDER BY paid_at DESC, id DESC LIMIT 1",
+      [id],
+    );
+    const boosts = (await boostsDoPedido(id)).filter((b) => b.paymentId === Number(pg?.id));
+    const url = await urlDaMateria(p);
+    await enviarAoCliente(
+      p,
+      {
+        assunto: `Extras confirmados (pedido #${p.id})`,
+        resumo: "Os extras entram na próxima vaga livre, com o selo Publicidade.",
+        titulo: "Extras confirmados",
+        saudacao: primeiroNome(p) ? `Olá, ${primeiroNome(p)}!` : "Olá!",
+        paragrafos: [
+          `Recebemos o pagamento dos extras de ${p.title ? `“${p.title}”` : "sua matéria"}. Cada um entra na próxima vaga livre, nos horários abaixo, sempre com o selo “Publicidade”.`,
+        ],
+        botao: url ? { rotulo: "Ver a matéria", url } : { rotulo: "Acompanhar o pedido", url: linkDoPedido(p.token) },
+        detalhes: [
+          ["Pedido", `#${p.id}`],
+          ...linhasDeBoosts(boosts),
+          ["Valor pago", formatarReais(Number(pg?.paid_cents ?? 0))],
+          ["Pago em", quandoBR(iso(pg?.paid_at), true)],
+        ],
+        rodape: ["Este e-mail serve como recibo simples, sem valor fiscal.", fatura],
+      },
+      "extras",
+    );
+  } catch (err) {
+    console.error("[patrocinado] e-mail de extras:", err);
+  }
+}
+
+/** Aviso para a caixa do site: o cliente abriu o link do pedido feito pelo site (e-mail confirmado). */
+export async function avisarNovoPedidoSite(id: number): Promise<void> {
+  try {
+    const p = await pedidoPorId(id);
+    if (!p || !mailConfigured()) return;
+    const tipos = { jogo: "Meu jogo", loja: "Loja, produto ou serviço", evento: "Evento ou campeonato", outro: "Outro" } as const;
+    const e: Email = {
+      assunto: `[Patrocinado] Novo pedido pelo site #${p.id}: ${p.contactName ?? p.contactEmail}`,
+      resumo: "O cliente abriu o link; ele deve enviar a matéria em breve.",
+      titulo: `Novo pedido pelo site #${p.id}`,
+      saudacao: `${p.contactName ?? "Alguém"} pediu o link e o abriu.`,
+      paragrafos: ["O pedido já aparece no painel. A matéria ainda precisa ser enviada pelo cliente."],
+      botao: { rotulo: "Ver no painel", url: absoluteUrl(`/admin/patrocinado/${p.id}`) },
+      detalhes: [
+        ["Nome", p.contactName ?? "-"],
+        ["E-mail", p.contactEmail],
+        ["Quer divulgar", p.lead ? tipos[p.lead.tipo] : "-"],
+        ...(p.lead?.link ? ([["Link", p.lead.link]] as [string, string][]) : []),
+      ],
+    };
+    await sendMail({ subject: e.assunto, replyTo: p.contactEmail, text: texto(e), html: html(e) });
+  } catch (err) {
+    console.error("[patrocinado] e-mail de novo pedido:", err);
   }
 }
 

@@ -1,7 +1,7 @@
 // Modelos de resposta para os e-mails que chegam pedindo publicação ou divulgação (painel → /admin/patrocinado).
 // O dono copia, troca o [nome] e responde. Para quem vai seguir para o pagamento, o melhor é "+ Novo pedido", que já manda
 // o link pessoal por e-mail. Os valores vêm da tabela de preços do painel.
-import { PRAZO_LINK_DIAS, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "./config";
+import { PRAZO_LINK_DIAS, RESPOSTA_DIAS_UTEIS, ROTA_INICIO, ROTA_TERMOS, SITE_NOME } from "./config";
 import { formatarReais } from "./precos";
 
 export interface Modelo {
@@ -25,7 +25,7 @@ export function modelosDeResposta(siteUrl: string, aPartirDe: number): Modelo[] 
 
 Publicamos conteúdo de parceiros no formato de matéria patrocinada: você envia o texto, as imagens e os links, a nossa redação revisa e, se aprovar, a matéria entra no ar com o selo "Publicidade". Os valores começam em ${formatarReais(aPartirDe)}, com 6 meses no ar incluídos, e você só paga depois da aprovação, por Pix ou cartão.
 
-Vou te enviar em seguida, em outro e-mail, um link pessoal (válido por ${PRAZO_LINK_DIAS} dias) para você montar a matéria: lá estão os pacotes, as editorias, o tempo no ar e as perguntas frequentes. As regras completas estão aqui: ${termos}
+Você pode pedir o seu link pessoal aqui, só com nome e e-mail: ${siteUrl}${ROTA_INICIO} (ou responda este e-mail que eu mando). O link vale ${PRAZO_LINK_DIAS} dias e é nele que você monta a matéria: lá estão os pacotes, as editorias, os extras, o tempo no ar e as perguntas frequentes. As regras completas estão aqui: ${termos}
 
 ${assinatura}`,
     },

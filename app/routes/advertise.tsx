@@ -2,13 +2,13 @@
 // conteúdo patrocinado (/conteudo-patrocinado redireciona para cá). Plano: docs/anuncie-midia-kit.md (Parte B).
 import { Link } from "react-router";
 import type { Route } from "./+types/advertise";
-import { PacotesPatrocinado } from "~/components/PacotesPatrocinado";
+import { ExtrasPatrocinado, PacotesPatrocinado } from "~/components/PacotesPatrocinado";
 import { StaticPage, TextLink, type DocSection } from "~/components/StaticPage";
 import { seo } from "~/lib/seo";
 import { SITE } from "~/lib/site";
 import { ASSUNTO, KIT, PARCERIAS_ATIVAS } from "~/midia-kit/config";
 import { mailtoKit, mesAnoBR, todayInBrazil } from "~/midia-kit/regras";
-import { EDITORIAS, FRASE_FATURA, RESPOSTA_DIAS_UTEIS } from "~/patrocinado/config";
+import { EDITORIAS, FRASE_FATURA, RESPOSTA_DIAS_UTEIS, ROTA_INICIO } from "~/patrocinado/config";
 import { aPartirDe, formatarReais } from "~/patrocinado/precos";
 import { carregarPrecos } from "~/patrocinado/precos.server";
 import { kitAtivo } from "~/midia-kit/manual.server";
@@ -34,9 +34,10 @@ const sections: DocSection[] = [
     body: (
       <ol>
         <li>
-          Você pede por e-mail para <TextLink to={pedir}>{SITE.email}</TextLink>. Não há formulário público.
+          Você pede o link pelo site, em <TextLink to={ROTA_INICIO}>Pedir uma matéria</TextLink> (só nome e e-mail), ou por e-mail para{" "}
+          <TextLink to={pedir}>{SITE.email}</TextLink>. O link pessoal chega na hora e vale 7 dias.
         </li>
-        <li>Respondemos com um link pessoal (vale 7 dias), onde você monta a matéria: texto formatado, imagens, links, pacote, editoria e data.</li>
+        <li>No link você monta a matéria: texto formatado, imagens, links, pacote, editoria, extras e data.</li>
         <li>A redação revisa em até {RESPOSTA_DIAS_UTEIS} dias úteis: aprova, pede um ajuste ou recusa.</li>
         <li>Só depois da aprovação aparece o pagamento, por Pix ou cartão, pelo Mercado Pago.</li>
         <li>Com o pagamento confirmado, a matéria entra no ar na hora ou na data que você escolheu. Perto de vencer, dá para prorrogar pelo mesmo link.</li>
@@ -48,10 +49,13 @@ const sections: DocSection[] = [
     title: "Como a matéria aparece",
     body: (
       <ul>
-        <li>Na editoria escolhida pelo anunciante (Notícias, Artigos, Guias ou Promoções; nunca em Reviews), com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome do anunciante.</li>
+        <li>Na editoria escolhida pelo anunciante (Notícias, Artigos, Guias, Promoções ou, para jogos, Vitrine; nunca em Reviews), com o selo “Publicidade” no topo, nos cards e no fim do texto, e o nome do anunciante.</li>
         <li>Todos os links pagos são marcados como patrocinados para o Google (rel="sponsored").</li>
         <li>Fazemos pequenas correções de português e formatação sem aviso. Mudança de sentido, só pedindo ajuste a você.</li>
-        <li>A matéria patrocinada não entra no destaque da home, nas “mais lidas”, no RSS nem nas redes sociais do site.</li>
+        <li>
+          A matéria patrocinada só entra na home ou na lateral das matérias quando o anunciante compra um extra, por tempo curto e sempre com o selo “Publicidade”.
+          Nunca entra nas “mais lidas”, no RSS nem nas redes sociais do site.
+        </li>
       </ul>
     ),
   },
@@ -71,7 +75,7 @@ const sections: DocSection[] = [
     title: "Independência",
     body: (
       <p>
-        O patrocínio nunca compra nota de review, consenso da crítica, lugar em listas ou “Top 5”, nem muda a cobertura editorial. Veja a{" "}
+        O patrocínio nunca compra nota de review, consenso da crítica, lugar em listas ou “Top 5”, nem muda a cobertura editorial. Os extras de destaque são sempre marcados como publicidade. Veja a{" "}
         <TextLink to="/politica-editorial#patrocinio">política editorial</TextLink>.
       </p>
     ),
@@ -129,6 +133,8 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
       lead={PARCERIAS_ATIVAS ? "Matéria patrocinada com preço fechado, parcerias com estúdios e lojas e as regras que valem para todo conteúdo pago. Tudo marcado como publicidade." : "Matéria patrocinada com preço fechado e as regras que valem para todo conteúdo pago. Tudo marcado como publicidade."}
       toc={[
         { id: "patrocinado", title: "Matéria patrocinada" },
+        { id: "vitrine", title: "Vitrine do jogo" },
+        { id: "extras", title: "Extras" },
         ...(kit ? [{ id: "midia-kit", title: "Mídia kit" }] : []),
         ...(PARCERIAS_ATIVAS ? [{ id: "parcerias", title: "Parcerias" }] : []),
         { id: "banners", title: "Banners" },
@@ -154,16 +160,39 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
               {e.nome.toUpperCase()}
             </span>
           ))}
+          <span className="chs border border-line-soft px-2.5 py-1 font-mono text-[11px] font-bold text-paper">VITRINE (JOGOS)</span>
           <span className="chs border border-warn/50 px-2.5 py-1 font-mono text-[11px] font-bold text-warn">REVIEWS: NUNCA</span>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <a href={pedir} className="chs inline-flex min-h-14 w-full items-center justify-center bg-acc px-6 font-display text-2xl uppercase text-ink hover:bg-paper sm:w-auto">
+          <Link to={ROTA_INICIO} className="chs inline-flex min-h-14 w-full items-center justify-center bg-acc px-6 font-display text-2xl uppercase text-ink hover:bg-paper sm:w-auto">
             Pedir uma matéria →
+          </Link>
+          <a href={pedir} className="inline-flex min-h-11 items-center font-mono text-xs font-bold text-body underline decoration-line-soft underline-offset-4 hover:text-acc">
+            OU POR E-MAIL
           </a>
           <a href="#como-funciona" className="inline-flex min-h-11 items-center font-mono text-xs font-bold text-paper underline decoration-acc underline-offset-4 hover:text-acc">
             COMO FUNCIONA ↓
           </a>
         </div>
+      </section>
+
+      <section id="vitrine" aria-labelledby="vitrine-t" className="flex flex-col gap-3">
+        <Kicker>VITRINE · PARA QUEM FEZ O JOGO</Kicker>
+        <h2 id="vitrine-t" className="font-display text-3xl uppercase leading-[0.95] text-paper sm:text-4xl">
+          Vitrine do jogo
+        </h2>
+        <p className="max-w-[65ch] text-[17px] leading-relaxed text-body">
+          Para estúdios e criadores independentes: ficha do jogo com plataformas e preço, botão para a loja (Steam, itch.io, Roblox, Google Play...), trailer e a
+          matéria na editoria Vitrine. A partir de {formatarReais(precos.pacotes.vitrine)}, com 6 meses no ar.
+        </p>
+      </section>
+
+      <section id="extras" aria-labelledby="extras-t" className="flex flex-col gap-4">
+        <Kicker>EXTRAS · APAREÇA MAIS, POR POUCO TEMPO</Kicker>
+        <h2 id="extras-t" className="font-display text-3xl uppercase leading-[0.95] text-paper sm:text-4xl">
+          Extras
+        </h2>
+        <ExtrasPatrocinado precos={precos} />
       </section>
 
       {kit && (

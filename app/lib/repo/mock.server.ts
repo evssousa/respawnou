@@ -25,6 +25,10 @@ export const mockRepo: Repo = {
     return sorted.find((p) => p.featured) ?? sorted[0] ?? null;
   },
 
+  async findBoosted() {
+    return [];
+  },
+
   async findMostRead(limit, exclude) {
     return MOCK_POSTS.filter((p) => !exclude.includes(p.slug))
       .sort((a, b) => b.views - a.views)
