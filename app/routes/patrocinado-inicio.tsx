@@ -19,7 +19,10 @@ const SEM_CACHE = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noind
 export const meta = () => [{ title: `Pedir uma matéria patrocinada · ${SITE_NOME}` }, { name: "robots", content: "noindex, follow" }];
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
-  return actionHeaders ?? loaderHeaders;
+  // Junta os dois: no GET o actionHeaders vem vazio e não pode apagar o Cache-Control/X-Robots-Tag do loader.
+  const h = new Headers(loaderHeaders);
+  actionHeaders?.forEach((v, k) => h.set(k, v));
+  return h;
 }
 
 export async function loader() {

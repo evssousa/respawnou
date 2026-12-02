@@ -30,7 +30,10 @@ const NOINDEX = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private
 export const meta = () => [{ title: `Seu pedido de publicidade · ${SITE_NOME}` }, { name: "robots", content: "noindex, nofollow" }];
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
-  return actionHeaders ?? loaderHeaders;
+  // Junta os dois: no GET o actionHeaders vem vazio e não pode apagar o Cache-Control/X-Robots-Tag do loader.
+  const h = new Headers(loaderHeaders);
+  actionHeaders?.forEach((v, k) => h.set(k, v));
+  return h;
 }
 
 async function carregar(token: string) {
