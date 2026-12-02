@@ -968,3 +968,12 @@ continuam em tela cheia, sem o trailer em cima; (3) o YouTube pode bloquear o IP
 acontecer, o item segue só com as imagens (log `[video] yt-dlp: ...`); o remédio é um `cookies.txt` do dono em `YTDLP_COOKIES`
 (caminho no servidor); (4) **não testado com o yt-dlp real** (o ambiente de desenvolvimento não pôde baixar o binário): o 1º
 teste é na VPS. Teste: `scripts/video/testes/video-materia.teste.ts`.
+
+## Capa do YouTube redesenhada (2026-12-01)
+
+Pedido do dono: mostrar a logo do site e o título só em 2 linhas, para uma capa mais bonita. Feito em `quadros-h.tsx`
+(`MiniaturaA`/`MiniaturaB`): **logo do site** (ícone + "RESPAWNOU.") num selo escuro no alto à esquerda, o **tipo do vídeo**
+(RESUMO #N, TOP N, LISTA) no alto à direita, o título em **no máximo 2 linhas** (`miniatura-linhas.ts`: quebra equilibrando o
+comprimento; a palavra em verde segue a posição original; tamanho da letra pelo comprimento da linha mais longa), gradiente
+mais largo e sombra embaixo para a leitura. A prévia da miniatura no editor segue a mesma quebra. Teste:
+`scripts/video/testes/miniatura-linhas.teste.ts`. Quem já tem vídeo pronto refaz a capa em "Refazer as miniaturas" (0 crédito).

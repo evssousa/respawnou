@@ -2,7 +2,7 @@
 // Gera os PNGs do vídeo horizontal (satori e sharp). Só no servidor / no teste local.
 import { createElement } from "react";
 import sharp from "sharp";
-import { bufferDataUri, gradeDataUri } from "~/social/render/imagem.server";
+import { bufferDataUri, gradeDataUri, logoDataUri } from "~/social/render/imagem.server";
 import { renderizarPng } from "~/social/render/render.server";
 import type { FatosVideo, TipoCartao } from "../cartoes";
 import type { FatosLongo, TipoCartaoLongo } from "../longo/roteiro-longo";
@@ -90,9 +90,10 @@ export async function miniaturas(o: { arte: Buffer; a: string[]; destaqueA: numb
   // Recorte 16:9 pela parte mais chamativa (detalhe e cor), não pelo centro.
   const recorte = await sharp(o.arte).resize(1280, 720, { fit: "cover", position: sharp.strategy.attention }).jpeg({ quality: 92 }).toBuffer().catch(() => o.arte);
   const arte = await bufferDataUri(recorte, 1280, 720);
+  const icone = await logoDataUri(128).catch(() => undefined);
   const [pa, pb] = await Promise.all([
-    renderizarPng(createElement(MiniaturaA, { arte, palavras: o.a, destaque: o.destaqueA, chip: o.chip }), { largura: 1280, altura: 720 }),
-    renderizarPng(createElement(MiniaturaB, { arte, palavras: o.b, chip: o.chip, numero: o.numero }), { largura: 1280, altura: 720 }),
+    renderizarPng(createElement(MiniaturaA, { arte, palavras: o.a, destaque: o.destaqueA, chip: o.chip, icone }), { largura: 1280, altura: 720 }),
+    renderizarPng(createElement(MiniaturaB, { arte, palavras: o.b, chip: o.chip, numero: o.numero, icone }), { largura: 1280, altura: 720 }),
   ]);
   return { a: await sharp(pa).jpeg({ quality: 90 }).toBuffer(), b: await sharp(pb).jpeg({ quality: 90 }).toBuffer() };
 }

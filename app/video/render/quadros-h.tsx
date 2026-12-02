@@ -4,6 +4,7 @@
 // Cantos retos, cores e fontes da marca. Margens seguras: 64 px nas laterais, 40 px no topo.
 import { COR, SOCIAL } from "~/social/config";
 import { cortar } from "~/social/core/texto";
+import { linhasDaMiniatura, tamanhoDoTitulo } from "./miniatura-linhas";
 import { ANTON, MONO, caixa } from "~/social/render/ui";
 import { FONTES } from "~/social/config";
 
@@ -172,43 +173,64 @@ export function CartaoCitacao({ texto, fonte }: { texto: string; fonte: string }
 
 const MW = 1280;
 const MH = 720;
+
+/** Tipo do vídeo no alto à direita (RESUMO #3, TOP 7, LISTA). */
 const Chip = ({ texto }: { texto: string }) => (
-  <div style={{ position: "absolute", left: 64, top: 48, display: "flex", padding: "10px 18px", backgroundColor: COR.destaque, color: COR.sobreDestaque, fontFamily: MONO, fontWeight: 700, fontSize: 34 }}>{texto}</div>
+  <div style={{ position: "absolute", right: 56, top: 44, display: "flex", padding: "10px 20px", backgroundColor: COR.destaque, color: COR.sobreDestaque, fontFamily: MONO, fontWeight: 700, fontSize: 34 }}>{texto}</div>
 );
 
-/** A, "palavra forte": arte em tela cheia, gradiente da esquerda e até 3 palavras gigantes (uma em verde). */
-export function MiniaturaA({ arte, palavras, destaque, chip }: { arte: string; palavras: string[]; destaque: number; chip: string }) {
-  const tam = palavras.some((p) => p.length > 8) ? 132 : 168;
+/** Logo do site no alto à esquerda: ícone + nome, num selo escuro para ler sobre qualquer arte. */
+const LogoSelo = ({ icone }: { icone?: string }) => (
+  <div style={{ position: "absolute", left: 56, top: 40, display: "flex", alignItems: "center", padding: icone ? "10px 22px 10px 12px" : "10px 22px", backgroundColor: "rgba(6,8,7,0.82)", borderLeft: `8px solid ${COR.destaque}` }}>
+    {icone && <img src={icone} width={60} height={60} style={{ marginRight: 14 }} />}
+    <Marca tam={56} />
+  </div>
+);
+
+/** A, "palavra forte": arte em tela cheia, logo, tipo do vídeo e o título em no máximo 2 linhas (uma palavra em verde). */
+export function MiniaturaA({ arte, palavras, destaque, chip, icone }: { arte: string; palavras: string[]; destaque: number; chip: string; icone?: string }) {
+  const linhas = linhasDaMiniatura(palavras);
+  const tam = tamanhoDoTitulo(linhas);
   return (
     <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
       <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />
-      <div style={{ position: "absolute", left: 0, top: 0, width: MW * 0.62, height: MH, backgroundImage: "linear-gradient(to right, rgba(6,8,7,0.92), rgba(6,8,7,0))" }} />
+      <div style={{ position: "absolute", left: 0, top: 0, width: MW * 0.92, height: MH, backgroundImage: "linear-gradient(to right, rgba(6,8,7,0.93), rgba(6,8,7,0.62) 58%, rgba(6,8,7,0))" }} />
+      <div style={{ position: "absolute", left: 0, top: MH - 280, width: MW, height: 280, backgroundImage: "linear-gradient(to top, rgba(6,8,7,0.7), rgba(6,8,7,0))" }} />
+      <LogoSelo icone={icone} />
       <Chip texto={chip} />
-      <div style={{ position: "absolute", left: 64, top: 150, display: "flex", flexDirection: "column" }}>
-        {palavras.slice(0, 3).map((p, i) => (
-          <div key={i} style={{ display: "flex", fontFamily: ANTON, fontSize: tam, lineHeight: 0.92, color: i === destaque ? COR.destaque : COR.texto, textShadow: `0 6px 0 ${COR.fundo}` }}>{caixa(p)}</div>
+      <div style={{ position: "absolute", left: 64, top: 150, width: MW - 128, height: 500, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        {linhas.map((linha, k) => (
+          <div key={k} style={{ display: "flex", flexDirection: "row", marginTop: k ? Math.round(tam * -0.04) : 0 }}>
+            {linha.map((w, j) => (
+              <div key={j} style={{ display: "flex", marginRight: j < linha.length - 1 ? Math.round(tam * 0.2) : 0, fontFamily: ANTON, fontSize: tam, lineHeight: 0.98, color: w.indice === destaque ? COR.destaque : COR.texto, textShadow: `0 7px 0 ${COR.fundo}` }}>{caixa(w.texto)}</div>
+            ))}
+          </div>
         ))}
       </div>
-      <div style={{ position: "absolute", left: 0, top: MH - 14, width: MW, height: 14, backgroundColor: COR.destaque }} />
+      <div style={{ position: "absolute", left: 0, top: MH - 16, width: MW, height: 16, backgroundColor: COR.destaque }} />
     </div>
   );
 }
 
-/** B, "número": arte escurecida, "#1" gigante à direita e 2 palavras à esquerda. */
-export function MiniaturaB({ arte, palavras, chip, numero = "#1" }: { arte: string; palavras: string[]; chip: string; numero?: string }) {
+/** B, "número": arte escurecida, "#1" gigante à direita e 2 palavras (uma por linha) à esquerda, com a logo do site. */
+export function MiniaturaB({ arte, palavras, chip, numero = "#1", icone }: { arte: string; palavras: string[]; chip: string; numero?: string; icone?: string }) {
+  const linhas = linhasDaMiniatura(palavras.slice(0, 2));
+  const tam = tamanhoDoTitulo(linhas, 640, 96, 150);
   return (
     <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
       <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />
       <div style={{ position: "absolute", left: 0, top: 0, width: MW, height: MH, backgroundColor: "rgba(6,8,7,0.25)" }} />
-      <div style={{ position: "absolute", left: 0, top: 0, width: MW * 0.6, height: MH, backgroundImage: "linear-gradient(to right, rgba(6,8,7,0.9), rgba(6,8,7,0))" }} />
+      <div style={{ position: "absolute", left: 0, top: 0, width: MW * 0.66, height: MH, backgroundImage: "linear-gradient(to right, rgba(6,8,7,0.92), rgba(6,8,7,0.55) 60%, rgba(6,8,7,0))" }} />
+      <div style={{ position: "absolute", left: 0, top: MH - 280, width: MW, height: 280, backgroundImage: "linear-gradient(to top, rgba(6,8,7,0.7), rgba(6,8,7,0))" }} />
+      <LogoSelo icone={icone} />
       <Chip texto={chip} />
-      <div style={{ position: "absolute", left: 64, top: 190, display: "flex", flexDirection: "column" }}>
-        {palavras.slice(0, 2).map((p, i) => (
-          <div key={i} style={{ display: "flex", fontFamily: ANTON, fontSize: p.length > 9 ? 110 : 140, lineHeight: 0.95, color: COR.texto, textShadow: `0 6px 0 ${COR.fundo}` }}>{caixa(p)}</div>
+      <div style={{ position: "absolute", left: 64, top: 170, width: 700, height: 470, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        {linhas.map((linha, i) => (
+          <div key={i} style={{ display: "flex", fontFamily: ANTON, fontSize: tam, lineHeight: 0.98, color: COR.texto, textShadow: `0 7px 0 ${COR.fundo}` }}>{caixa(linha.map((w) => w.texto).join(" "))}</div>
         ))}
       </div>
-      <div style={{ position: "absolute", right: 64, top: 150, display: "flex", fontFamily: ANTON, fontSize: 360, lineHeight: 1, color: COR.destaque, textShadow: `0 8px 0 ${COR.fundo}` }}>{numero}</div>
-      <div style={{ position: "absolute", left: 0, top: MH - 14, width: MW, height: 14, backgroundColor: COR.destaque }} />
+      <div style={{ position: "absolute", right: 56, top: 150, display: "flex", fontFamily: ANTON, fontSize: 360, lineHeight: 1, color: COR.destaque, textShadow: `0 8px 0 ${COR.fundo}` }}>{numero}</div>
+      <div style={{ position: "absolute", left: 0, top: MH - 16, width: MW, height: 16, backgroundColor: COR.destaque }} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { adminMeta, Button, Card, Field, inputCls, Notice, PageTitle } from "~/c
 import { cx } from "~/components/ui";
 import { BarraPe, Capinha, Copiar, FaixaSituacao, irAteOCampo, ItemChecklist, LinhaItem, ListaProblemas, MedidorFala, MedidorTrailer, MenuOutrasAcoes, Passos, Selo } from "~/components/youtube-painel";
 import { requireAdmin } from "~/lib/admin/auth.server";
+import { linhasDaMiniatura } from "~/video/render/miniatura-linhas";
 import { hasDatabase } from "~/lib/db.server";
 import { MARCA } from "~/marca";
 import { horaBR } from "~/social/core/agenda";
@@ -572,8 +573,13 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: string[] }) {
           <div className="relative aspect-video w-full max-w-sm overflow-hidden border border-line bg-ink">
             <img src={artes[arte]} alt="" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-r from-[rgba(6,8,7,0.92)] via-[rgba(6,8,7,0.5)] to-transparent" />
+            <div className="absolute left-2 top-2 flex items-center bg-ink/80 px-1.5 py-0.5 font-display text-[10px] uppercase leading-none text-paper">RESPAWNOU<span className="text-acc">.</span></div>
             <div className="absolute inset-y-0 left-3 flex flex-col justify-center font-display text-3xl uppercase leading-[0.92]">
-              {palavrasA.map((w, k) => <span key={k} className={k === destaque ? "text-acc" : "text-paper"}>{w}</span>)}
+              {linhasDaMiniatura(palavrasA).map((linha, k) => (
+                <span key={k} className="flex gap-1.5">
+                  {linha.map((w) => <span key={w.indice} className={w.indice === destaque ? "text-acc" : "text-paper"}>{w.texto}</span>)}
+                </span>
+              ))}
             </div>
             <span className="absolute inset-x-0 bottom-0 h-1 bg-acc" />
           </div>
