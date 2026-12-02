@@ -11,7 +11,8 @@
     "db:migrate": "node scripts/db-migrate.ts",
     "db:seed-dev": "node scripts/db-seed-dev.ts",
     "admin:hash": "node scripts/admin-hash.ts",
-    "test:editor": "npx tsx --tsconfig tsconfig.json app/editor/editor.teste.ts && npx tsx --tsconfig tsconfig.json app/editor/editor-dom.teste.ts"
+    "test:editor": "npx tsx --tsconfig tsconfig.json app/editor/editor.teste.ts && npx tsx --tsconfig tsconfig.json app/editor/editor-dom.teste.ts",
+    "test:menus": "npx tsx --tsconfig tsconfig.json app/admin-menus/menus.teste.ts"
   },
   "dependencies": {
     "@react-router/dev": "^8.5.1",

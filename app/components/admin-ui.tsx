@@ -1,24 +1,14 @@
 // Peças visuais do painel /admin (tema "Central de Comando", versão compacta para trabalho).
 import type { ReactNode } from "react";
-import { Form, NavLink } from "react-router";
+import { Form, Link, useLocation } from "react-router";
+import { grupoDaUrl, somaSelo } from "~/admin-menus/ativo";
+import { MENUS } from "~/admin-menus/menus";
+import { Selo } from "~/admin-menus/Selo";
+import { tema } from "~/admin-menus/tema";
+import type { Pendencia } from "~/admin-menus/tipos";
 import { cx } from "./ui";
 
 export const adminMeta = (title: string) => [{ title: `${title} · Painel Respawnou` }, { name: "robots", content: "noindex, nofollow" }];
-
-const NAV = [
-  { to: "/admin", label: "Painel", end: true },
-  { to: "/admin/visitas", label: "Visitas" },
-  { to: "/admin/instagram", label: "Instagram" },
-  { to: "/admin/videos", label: "Vídeos" },
-  { to: "/admin/tiktok", label: "TikTok" },
-  { to: "/admin/materias", label: "Matérias" },
-  { to: "/admin/patrocinado", label: "Patrocinado" },
-  { to: "/admin/receita", label: "Receita" },
-  { to: "/admin/fila", label: "Fila" },
-  { to: "/admin/fontes", label: "Fontes" },
-  { to: "/admin/robo", label: "Robô" },
-  { to: "/admin/config", label: "Config." },
-];
 
 const marca = (
   <a href="/" className="font-display text-2xl uppercase leading-none text-paper hover:text-acc" title="Ver o site">
@@ -27,22 +17,32 @@ const marca = (
   </a>
 );
 
-const itemNav = ({ isActive }: { isActive: boolean }) =>
-  cx("whitespace-nowrap px-3 py-2 font-mono text-xs font-bold uppercase", isActive ? "bg-acc text-ink" : "text-body hover:text-acc");
+function MenuItens({ pendencias, curto }: { pendencias: Pendencia[]; curto?: boolean }) {
+  const ativo = grupoDaUrl(MENUS, useLocation().pathname)?.id;
+  return (
+    <>
+      {MENUS.map((g) => {
+        const on = g.id === ativo;
+        return (
+          <Link key={g.id} to={g.to} aria-current={on ? "page" : undefined} className={cx(tema.itemMenu, on ? tema.itemAtivo : tema.itemNormal)}>
+            {curto ? g.rotuloCurto : g.rotulo}
+            <Selo n={somaSelo(pendencias, g.id)} ativo={on} />
+          </Link>
+        );
+      })}
+    </>
+  );
+}
 
 /** Casca do painel: menu vertical fixo à esquerda no computador (lg+); no celular, barra no topo com o menu rolando de lado. */
-export function AdminShell({ email, children }: { email: string; children: ReactNode }) {
+export function AdminShell({ email, pendencias = [], children }: { email: string; pendencias?: Pendencia[]; children: ReactNode }) {
   return (
     <div className="min-h-screen lg:flex">
       {/* Computador: barra lateral */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-56 lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-ink-2">
         <div className="px-4 py-5">{marca}</div>
         <nav aria-label="Painel" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2">
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={itemNav}>
-              {n.label}
-            </NavLink>
-          ))}
+          <MenuItens pendencias={pendencias} />
         </nav>
         <Form method="post" action="/admin/sair" className="flex flex-col gap-2 border-t border-line px-4 py-4">
           <span className="truncate font-mono text-[11px] text-muted" title={email}>{email}</span>
@@ -58,11 +58,7 @@ export function AdminShell({ email, children }: { email: string; children: React
             <button className="font-mono text-xs font-bold text-body hover:text-warn">SAIR</button>
           </Form>
           <nav aria-label="Painel" className="-mx-1 flex w-full gap-1 overflow-x-auto">
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.end} className={itemNav}>
-                {n.label}
-              </NavLink>
-            ))}
+            <MenuItens pendencias={pendencias} curto />
           </nav>
         </div>
       </header>

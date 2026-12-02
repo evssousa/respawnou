@@ -1,4 +1,4 @@
-import { type RouteConfig, index, route } from "@react-router/dev/routes";
+import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
 
 // Editorias de posts: cada uma tem listagem (/noticias) e página de post (/noticias/:slug).
 // Mantenha em sincronia com SECTIONS em app/lib/site.ts.
@@ -55,34 +55,47 @@ export default [
   route("admin/login", "routes/admin/login.tsx"),
   route("admin/sair", "routes/admin/logout.ts"),
   route("admin", "routes/admin/layout.tsx", [
-    index("routes/admin/home.tsx"),
+    // Menus agrupados (app/admin-menus): os layouts não têm endereço, só desenham as abas do grupo. Nenhum endereço mudou.
+    layout("routes/admin/grupo.tsx", { id: "admin-grupo-painel" }, [
+      index("routes/admin/home.tsx"),
+      route("visitas", "routes/admin/visitas.tsx"),
+    ]),
     route("materias", "routes/admin/posts.tsx"),
     route("materias/nova", "routes/admin/post-new.tsx"),
     route("materias/:id", "routes/admin/post-edit.tsx"),
-    route("patrocinado", "routes/admin/patrocinado.tsx"),
-    route("patrocinado/:id", "routes/admin/patrocinado-pedido.tsx"),
+    layout("routes/admin/grupo.tsx", { id: "admin-grupo-redes" }, [
+      route("redes", "routes/admin/redes.tsx"),
+      route("instagram", "routes/admin/instagram.tsx"),
+      route("tiktok", "routes/admin/tiktok.tsx"),
+      route("videos", "routes/admin/videos.tsx"),
+      route("videos/longos", "routes/admin/videos-longos.tsx", { id: "admin-videos-longos" }),
+      route("videos/longos/:id", "routes/admin/videos-longos.tsx", { id: "admin-videos-longo" }),
+      route("videos/youtube", "routes/admin/videos-youtube.tsx", { id: "admin-videos-youtube" }),
+      route("videos/youtube/novo", "routes/admin/videos-youtube-novo.tsx", { id: "admin-videos-youtube-novo" }),
+      route("videos/youtube/:id", "routes/admin/videos-youtube-video.tsx", { id: "admin-videos-youtube-video" }),
+    ]),
+    layout("routes/admin/grupo.tsx", { id: "admin-grupo-anuncios" }, [
+      route("patrocinado", "routes/admin/patrocinado.tsx"),
+      route("patrocinado/:id", "routes/admin/patrocinado-pedido.tsx"),
+      route("receita", "routes/admin/receita.tsx"),
+    ]),
+    layout("routes/admin/grupo.tsx", { id: "admin-grupo-config" }, [
+      route("robo", "routes/admin/robot.tsx"),
+      route("fila", "routes/admin/queue.tsx"),
+      route("fontes", "routes/admin/feeds.tsx"),
+      route("config", "routes/admin/settings.tsx"),
+    ]),
+    route("anuncios", "routes/admin/atalho.ts", { id: "admin-atalho-anuncios" }),
+    route("configuracao", "routes/admin/atalho.ts", { id: "admin-atalho-config" }),
+    // Rotas de recurso (sem tela), fora dos layouts de grupo.
     route("patrocinado/arquivo/:id/:file", "routes/admin/patrocinado-arquivo.ts"),
-    route("receita", "routes/admin/receita.tsx"),
     route("upload", "routes/admin/upload.ts"),
     route("busca-materias", "routes/admin/busca-materias.ts"),
-    route("fila", "routes/admin/queue.tsx"),
-    route("fontes", "routes/admin/feeds.tsx"),
-    route("robo", "routes/admin/robot.tsx"),
-    route("visitas", "routes/admin/visitas.tsx"),
-    route("instagram", "routes/admin/instagram.tsx"),
     route("instagram/previa/:id", "routes/admin/instagram-previa.ts"),
-    route("tiktok", "routes/admin/tiktok.tsx"),
     route("tiktok/conectar", "routes/admin/tiktok-conectar.ts"),
     route("tiktok/callback", "routes/admin/tiktok-callback.ts"),
-    route("videos", "routes/admin/videos.tsx"),
-    route("videos/longos", "routes/admin/videos-longos.tsx", { id: "admin-videos-longos" }),
-    route("videos/longos/:id", "routes/admin/videos-longos.tsx", { id: "admin-videos-longo" }),
-    route("videos/youtube", "routes/admin/videos-youtube.tsx", { id: "admin-videos-youtube" }),
-    route("videos/youtube/novo", "routes/admin/videos-youtube-novo.tsx", { id: "admin-videos-youtube-novo" }),
-    route("videos/youtube/:id", "routes/admin/videos-youtube-video.tsx", { id: "admin-videos-youtube-video" }),
     route("videos/capa/:id/:img?/:v?", "routes/admin/videos-capa.ts"),
     route("videos/cartao/:id", "routes/admin/videos-cartao.ts"),
-    route("config", "routes/admin/settings.tsx"),
   ]),
 
   // Robô de postagem (Cron Job da Hostinger), protegido por CRON_TOKEN.

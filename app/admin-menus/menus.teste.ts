@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { abaAtiva, grupoDaUrl, somaSelo } from "./ativo.ts";
+import { MENUS } from "./menus.ts";
+import type { Pendencia } from "./tipos.ts";
+
+const t = (p: string) => `${grupoDaUrl(MENUS, p)?.id ?? null}/${abaAtiva(MENUS, grupoDaUrl(MENUS, p)?.id ?? "painel", p) ?? "-"}`;
+assert.equal(t("/admin"), "painel/resumo");
+assert.equal(t("/admin/visitas"), "painel/visitas");
+assert.equal(t("/admin/materias/12"), "materias/-");
+assert.equal(t("/admin/redes"), "redes/geral");
+assert.equal(t("/admin/videos/youtube/novo"), "redes/videos");
+assert.equal(t("/admin/tiktok"), "redes/tiktok");
+assert.equal(t("/admin/instagram"), "redes/instagram");
+assert.equal(t("/admin/patrocinado/7"), "anuncios/patrocinado");
+assert.equal(t("/admin/receita"), "anuncios/receita");
+assert.equal(t("/admin/config"), "config/geral");
+assert.equal(t("/admin/fila"), "config/fila");
+assert.equal(t("/admin/login"), "null/-");
+assert.equal(t("/admin/videos-x"), "null/-");
+const p: Pendencia[] = [
+  { grupo: "redes", aba: "tiktok", n: 2, texto: "", to: "", tom: "warn" },
+  { grupo: "redes", aba: "videos", n: 5, texto: "", to: "", tom: "acc" },
+];
+assert.equal(somaSelo(p, "redes"), 2);
+assert.equal(somaSelo(p, "redes", "videos"), 0);
+console.log("menus.teste: ok");

@@ -2,6 +2,20 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-12-02 — Juntar os menus do /admin em 5, sem mudar endereços (`admin-menus.md`)
+
+- **Dono:** juntar menus que tratam da mesma coisa (Painel + Visitas; Instagram + TikTok + Vídeos; Patrocinado + Receita;
+  Fila + Fontes + Robô + Config) e melhorar a página de cada menu fundido; piloto no respawnou, depois vibecoin, criasite e
+  sites futuros (animeprofile fora).
+- **Decisão (planejador):** os endereços atuais **não mudam**. As rotas entram em rotas de layout sem caminho
+  (`layout()` do React Router) que desenham rótulo do grupo + abas por caminho + faixa "Precisa de você". Novos só
+  `/admin/redes` (visão geral) e os atalhos 302 `/admin/anuncios` e `/admin/configuracao`.
+- **Por quê:** há 70+ arquivos com `/admin/...` gravado (e-mails e link do cliente do patrocinado, OAuth do TikTok, filas,
+  redirects das actions); redirecionar tudo traria risco sem ganho. As páginas já usam `?aba=` para abas internas (Vídeos,
+  TikTok, Patrocinado), então a aba do grupo não pode usar `?aba=`. Pendências calculadas uma vez no layout do admin
+  (com teto de 1,5 s e `shouldRevalidate`) alimentam selos, chips e o Resumo, sem consultas repetidas.
+- **Módulo copiável** `app/admin-menus/` (núcleo × `menus.ts`/`tema.ts`/`pendencias.server.ts` do site).
+
 ## 2026-12-02 — Patrocinado v2: pedido pelo site, Vitrine e extras pagos (`patrocinado-v2.md`)
 
 - **Decisão:** o cliente pode pedir o link pelo site (`/anuncie/pedir`); existe a editoria **Vitrine** com o pacote "Vitrine do jogo";
