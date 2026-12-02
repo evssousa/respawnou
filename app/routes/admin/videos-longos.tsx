@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Form, isRouteErrorResponse, Link, redirect, useNavigation, useRevalidator } from "react-router";
 import type { Route } from "./+types/videos-longos";
+import { Copiar } from "~/components/youtube-painel";
 import { adminMeta, Button, Card, Field, inputCls, Notice, PageTitle, Pill } from "~/components/admin-ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { hasDatabase } from "~/lib/db.server";
@@ -587,23 +588,6 @@ function Cortes({ l, cortes, busy }: { l: Longo; cortes: CorteResumo[]; busy: bo
         )}
       </div>
     </Card>
-  );
-}
-
-function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
-  const [ok, setOk] = useState(false);
-  return (
-    <Button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard.writeText(texto).then(() => {
-          setOk(true);
-          setTimeout(() => setOk(false), 2000);
-        });
-      }}
-    >
-      {ok ? "COPIADO" : rotulo}
-    </Button>
   );
 }
 

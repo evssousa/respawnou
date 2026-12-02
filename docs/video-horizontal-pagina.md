@@ -1,6 +1,6 @@
 # Página nova do gerador de vídeos do YouTube (Resumo da semana e Lista)
 
-Status: ⏳ **planejado (2026-12-01)**. Pedido do dono: "Achei o gerador de vídeos longos confuso. Dá para fazer uma nova
+Status: 🔧 **em implementação (2026-12-01): YP0 a YP3 feitos** (rotas vazias em `/admin/videos/youtube`, `painel-longo.ts` + teste, acréscimos no servidor, componentes em `youtube-painel.tsx`; falta o visual das telas, YP4 em diante). Decisões do dono: seguiu as recomendadas (aprovou "pode começar"). Plano original (2026-12-01): Pedido do dono: "Achei o gerador de vídeos longos confuso. Dá para fazer uma nova
 página mais intuitiva." Executor: seguir YP0 → YP13 na ordem, conferindo o "Pronto quando" de cada passo. YP4 a YP10 são
 visuais: seguir os wireframes, os tokens e a tabela de textos **ao pé da letra** (nada de "simplificar" o layout).
 Base: `docs/video-horizontal.md` (VH7–VH13: fila, editor, pronto, cortes, calendário). Rende mais em `/model opus` nos
