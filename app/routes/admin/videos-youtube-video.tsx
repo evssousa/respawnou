@@ -1,16 +1,116 @@
 // NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
-// Passos 2 a 4 de um vídeo: conferir, montar e publicar (docs/video-horizontal-pagina.md). Esqueleto do YP0: o conteúdo entra nos próximos passos.
-import { isRouteErrorResponse } from "react-router";
+// Passos 2, 3 e 4 de um vídeo do YouTube (docs/video-horizontal-pagina.md, YP7 a YP10): conferir o roteiro, acompanhar a
+// montagem e publicar. A tela muda pelo estado do vídeo. A lógica de servidor é a mesma da tela antiga.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Form, isRouteErrorResponse, Link, redirect, useActionData, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import type { Route } from "./+types/videos-youtube-video";
-import { adminMeta, Notice, PageTitle } from "~/components/admin-ui";
+import { adminMeta, Button, Card, Field, inputCls, Notice, PageTitle } from "~/components/admin-ui";
+import { cx } from "~/components/ui";
+import { BarraPe, Capinha, Copiar, FaixaSituacao, irAteOCampo, ItemChecklist, LinhaItem, ListaProblemas, MedidorFala, MedidorTrailer, MenuOutrasAcoes, Passos, Selo } from "~/components/youtube-painel";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { hasDatabase } from "~/lib/db.server";
+import { MARCA } from "~/marca";
+import { horaBR } from "~/social/core/agenda";
+import { diaDePublicacao } from "~/video/longo/calendario";
+import { lerConfig } from "~/video/config.server";
+import { resumoMes } from "~/video/fila.server";
+import { aplicarFormulario, caracteresDoLongo, CARTOES_LONGO, moverBloco } from "~/video/longo/editor-longo";
+import { cortesDoLongo, type CorteResumo } from "~/video/longo/cortes.server";
+import {
+  aprovarLongo,
+  cancelarLongo,
+  creditosLongosMes,
+  criarCortesDoLongo,
+  descartarLongo,
+  desmarcarPublicado,
+  gerarRoteiroDoLongo,
+  marcarPublicado,
+  obterLongo,
+  opcoesArteDoLongo,
+  refazerMiniaturas,
+  salvarLongo,
+  type Longo,
+} from "~/video/longo/fila-longo.server";
+import { diaBR, estimativaLongo, etapasDaMontagem, idDoYoutube, mmss, nomeDoLongo, problemasDoRoteiro, quandoCurto, segundosDaFala, situacaoDoLongo, type Problema } from "~/video/longo/painel-longo";
+import { contarPalavras, indiceDoAlvo, LIMITES_LONGO, mostraRanking, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
 
-export const meta = () => adminMeta("Vídeos do YouTube");
+export const meta = () => adminMeta("Vídeo do YouTube");
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, params }: Route.LoaderArgs) {
   await requireAdmin(request);
-  return { semBanco: !hasDatabase() };
+  if (!hasDatabase()) return { semBanco: true as const };
+  const url = new URL(request.url);
+  const l = await obterLongo(Number(params.id)).catch(() => null);
+  if (!l || l.status === "descartado") throw new Response("Vídeo não encontrado.", { status: 404 });
+  const cal = MARCA.video.longo.calendario;
+  const agora = horaBR(new Date());
+  const sit = situacaoDoLongo(l, agora, cal);
+  const [cfg, mes, longosMes] = await Promise.all([lerConfig(), resumoMes(), creditosLongosMes()]);
+  // Candidatas à arte da miniatura (rascunho e pronto); montando, a tela recarrega a cada 5 s e não precisa delas.
+  const artes = l.status === "aguardando" || l.status === "falhou" || l.status === "pronto" ? await opcoesArteDoLongo(l).catch(() => [] as string[]) : [];
+  const cortes = l.status === "pronto" ? await cortesDoLongo(l.id).catch(() => [] as CorteResumo[]) : [];
+  const agendar = l.status === "pronto" ? quandoCurto(diaDePublicacao(l.tipo, diaBR(l.rendered_at ?? l.created_at), cal), l.tipo === "resumo" ? cal.resumo.publicarHora : cal.lista.publicarHora) : null;
+  return {
+    semBanco: false as const,
+    l,
+    sit,
+    artes,
+    cortes,
+    agendar,
+    problemas: l.script ? problemasDoRoteiro(l.script) : [],
+    credito: { limite: cfg.creditsMonth, usados: mes.creditos + longosMes },
+    msg: url.searchParams.get("ok"),
+    erro: url.searchParams.get("erro"),
+  };
+}
+
+export async function action({ request, params }: Route.ActionArgs) {
+  await requireAdmin(request);
+  const f = await request.formData();
+  const intent = String(f.get("intent") ?? "");
+  const id = Number(params.id);
+  const voltar = (q: string) => redirect(`/admin/videos/youtube/${id}?${q}`);
+  const erro = (m: string) => voltar(`erro=${encodeURIComponent(m)}`);
+  const l = await obterLongo(id);
+  if (!l) return redirect("/admin/videos/youtube?erro=" + encodeURIComponent("Vídeo não encontrado."));
+  if (intent === "roteiro") {
+    void gerarRoteiroDoLongo(id);
+    return voltar("ok=roteiro");
+  }
+  if (intent === "cancelar") return (await cancelarLongo(id)) ? voltar("ok=cancelado") : erro("Esse vídeo não está na fila nem montando.");
+  if (intent === "descartar") return (await descartarLongo(id)) ? redirect("/admin/videos/youtube?ok=descartado") : erro("Não dá para excluir um vídeo que está sendo montado.");
+  if (intent === "cortes") {
+    const s = await criarCortesDoLongo(id);
+    return s === "ok" ? voltar("ok=cortes") : erro(s);
+  }
+  if (intent === "miniaturas") {
+    const s = await refazerMiniaturas(id, (k) => (f.has(k) ? String(f.get(k)) : null));
+    return s === "ok" ? voltar("ok=miniaturas") : erro(s);
+  }
+  if (intent === "publicado") {
+    const txt = String(f.get("youtube") ?? "").trim();
+    const yid = txt ? idDoYoutube(txt) : null;
+    if (txt && !yid) return erro("Não reconheci esse link do YouTube. Cole o link do vídeo ou deixe em branco.");
+    return (await marcarPublicado(id, yid)) ? voltar("ok=publicado") : erro("Só dá para marcar como publicado um vídeo pronto.");
+  }
+  if (intent === "despublicado") return (await desmarcarPublicado(id)) ? voltar("ok=despublicado") : erro("Não deu para desfazer.");
+  if (intent === "salvar" || intent === "aprovar" || intent.startsWith("mover_")) {
+    if (!l.script) return erro("Ainda não há roteiro.");
+    let r: RoteiroLongo = aplicarFormulario(l.script, (k) => (f.has(k) ? String(f.get(k)) : null));
+    const m = /^mover_(\d+)_(cima|baixo)$/.exec(intent);
+    if (m) r = moverBloco(r, Number(m[1]), m[2] === "cima" ? -1 : 1);
+    // O rascunho sempre grava (o que o dono digitou nunca se perde); só o "Aprovar" exige tudo certo.
+    const s = await salvarLongo(id, r, { exigirValido: false });
+    if (s !== "ok") return erro(s);
+    if (intent === "aprovar") {
+      const problemas = problemasDoRoteiro(r);
+      if (problemas.length) return { problemas, aviso: `Antes de montar, falta corrigir ${problemas.length} ${problemas.length === 1 ? "coisa" : "coisas"}. O rascunho foi salvo.` };
+      const a = await aprovarLongo(id);
+      return a === "ok" ? voltar("ok=aprovado") : erro(a);
+    }
+    return voltar(m ? "ok=movido" : "ok=salvo");
+  }
+  return erro("Ação desconhecida.");
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
@@ -24,7 +124,720 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   );
 }
 
-export default function VideosYoutubeVideo({ loaderData: d }: Route.ComponentProps) {
+const MSG: Record<string, string> = {
+  criado: "Criado. O Gemini está escrevendo o roteiro (até 3 min); a tela atualiza sozinha.",
+  roteiro: "Pedi outro roteiro ao Gemini (até 3 min).",
+  salvo: "Rascunho salvo.",
+  movido: "Ordem trocada e rascunho salvo.",
+  aprovado: "Aprovado. O servidor começou a montar (ou está esperando a vez).",
+  cancelado: "Montagem cancelada. O vídeo voltou para o rascunho; as partes prontas ficam guardadas.",
+  publicado: "Marcado como publicado. Ele sai de 'Para você agora'.",
+  despublicado: "Marca de publicado desfeita.",
+  cortes: "Vídeos curtos criados: saem um por dia e entram no TikTok sozinhos.",
+  miniaturas: "Miniaturas refeitas (o vídeo não mudou, 0 crédito).",
+};
+
+const ROTULO_CARTAO: Record<string, string> = { preco: "Preço", lancamento: "Lançamento", nota: "Nota", requisitos: "Requisitos", gratis: "Grátis", plataformas: "Plataformas", status: "Confirmado ou rumor", citacao: "Citação" };
+const botao = "inline-flex min-h-11 items-center justify-center gap-2 px-4 font-mono text-xs font-bold uppercase";
+const botaoNormal = `${botao} border border-line-soft text-paper hover:border-acc hover:text-acc`;
+const botaoPrimario = `${botao} bg-acc text-ink hover:bg-paper`;
+const altoAuto = { fieldSizing: "content" } as CSSProperties;
+
+export default function VideoYoutube({ loaderData: d }: Route.ComponentProps) {
+  const revalidador = useRevalidator();
+  const [sp] = useSearchParams();
+  const nav = useNavigation();
+  const busy = nav.state !== "idle";
+  const ativo = !d.semBanco && (d.l.progress === "roteiro" || d.l.status === "aprovado" || d.l.status === "gerando" || d.cortes.some((c) => c.status === "aprovado" || c.status === "gerando"));
+  useEffect(() => {
+    if (!ativo) return;
+    const t = setInterval(() => revalidador.revalidate(), 5000);
+    return () => clearInterval(t);
+  }, [ativo, revalidador]);
   if (d.semBanco) return <Notice tone="warn">Sem banco de dados neste ambiente.</Notice>;
-  return <PageTitle>Vídeos do YouTube</PageTitle>;
+  const { l, sit } = d;
+  const publicado = l.status === "pronto" && l.youtube_status === "publicado";
+  const escrevendo = l.progress === "roteiro";
+  const editando = sit.passo === 2 || (l.status === "falhou" && !!l.script && sp.get("editar") === "1");
+  const passo = editando ? 2 : sit.passo;
+  const feitos = publicado ? [1, 2, 3, 4] : Array.from({ length: passo - 1 }, (_, i) => i + 1);
+  return (
+    <>
+      <Link to="/admin/videos/youtube" className="font-mono text-xs text-muted hover:text-acc">← Vídeos do YouTube</Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="bg-acc px-2 py-0.5 font-mono text-[11px] font-bold text-ink">{l.tipo === "resumo" ? "RESUMO" : "LISTA"}</span>
+        <h1 className="min-w-0 font-display text-xl uppercase leading-tight text-paper sm:text-2xl">{nomeDoLongo(l, 80)}</h1>
+        {l.origin === "auto" && <span className="font-mono text-[10px] text-muted">CRIADO SOZINHO</span>}
+      </div>
+      <Passos atual={passo as 2 | 3 | 4} feitos={[1, ...feitos].filter((x, i, a) => a.indexOf(x) === i)} />
+      <FaixaSituacao s={editando && l.status === "falhou" && sit.passo === 3 ? { ...sit, selo: "VOLTOU AO ROTEIRO", tom: "neutro", frase: "Ajuste o roteiro e tente montar de novo; as partes prontas continuam guardadas." } : sit} />
+      {d.msg && MSG[d.msg] && <Notice>{MSG[d.msg]}</Notice>}
+      {d.erro && <Notice tone="warn">{d.erro}</Notice>}
+      {escrevendo ? (
+        <Escrevendo l={l} />
+      ) : l.status === "falhou" && !l.script ? (
+        <FalhaDoRoteiro busy={busy} />
+      ) : editando && l.script ? (
+        <Editor key={`${l.id}-${l.script.blocos.map((b) => b.materia ?? b.titulo_curto).join("|")}`} l={l} r={l.script} artes={d.artes} problemas={d.problemas} credito={d.credito} busy={busy} />
+      ) : passo === 3 ? (
+        <Montar l={l} busy={busy} />
+      ) : (
+        <Publicar l={l} cortes={d.cortes} artes={d.artes} agendar={d.agendar} busy={busy} />
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Escrevendo / falha do roteiro
+
+function Escrevendo({ l }: { l: Longo }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Card title="O Gemini está escrevendo o roteiro">
+        <p className="text-sm text-body">Leva até 3 min; a tela atualiza sozinha. Pode sair da página.</p>
+        <div aria-hidden className="mt-3 h-1 w-full bg-line"><div className="h-1 w-1/3 bg-acc motion-safe:animate-pulse" /></div>
+      </Card>
+      <ul className="flex flex-col divide-y divide-line border border-line opacity-60">
+        {l.itens.map((it, k) => (
+          <LinhaItem key={`${it.postId}-${k}`} posicao={l.tipo === "resumo" ? `#${l.itens.length - k}` : k + 1} appid={it.appid} titulo={it.jogo ?? it.titulo} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function FalhaDoRoteiro({ busy }: { busy: boolean }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <Form method="post">
+        <Button tone="primary" name="intent" value="roteiro" disabled={busy} className="min-h-11">Pedir outro roteiro</Button>
+      </Form>
+      <MenuOutrasAcoes>
+        <ExcluirForm busy={busy} />
+      </MenuOutrasAcoes>
+    </div>
+  );
+}
+
+function ExcluirForm({ busy }: { busy: boolean }) {
+  return (
+    <Form method="post" onSubmit={(e) => { if (!confirm("Excluir este vídeo? O roteiro e as partes montadas somem.")) e.preventDefault(); }}>
+      <Button tone="danger" name="intent" value="descartar" disabled={busy} className="min-h-11">Excluir este vídeo</Button>
+    </Form>
+  );
+}
+
+// ---------------------------------------------------------------- Passo 2: conferir o roteiro (YP7 e YP8)
+
+const palavrasDoBloco = (b: BlocoLongo) => contarPalavras(b.gancho) + b.cenas.reduce((a, c) => a + contarPalavras(c.fala), 0);
+
+function Editor({ l, r, artes, problemas: inicial, credito, busy }: { l: Longo; r: RoteiroLongo; artes: string[]; problemas: Problema[]; credito: { limite: number; usados: number }; busy: boolean }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ad = useActionData<typeof action>();
+  const [problemas, setProblemas] = useState<Problema[]>(inicial);
+  // "Aprovar" recusado: a lista vem do servidor e a tela rola até ela (sem recarregar o texto antigo).
+  useEffect(() => {
+    if (ad && "problemas" in ad) {
+      setProblemas(ad.problemas);
+      document.getElementById("falta-corrigir")?.scrollIntoView({ block: "center" });
+    }
+  }, [ad]);
+  const recalcular = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (!formRef.current) return;
+      const fd = new FormData(formRef.current);
+      setProblemas(problemasDoRoteiro(aplicarFormulario(r, (k) => (fd.has(k) ? String(fd.get(k)) : null))));
+    }, 300);
+  };
+  const est = estimativaLongo(r.tipo, r.blocos.length, r.previas.length);
+  const custo = caracteresDoLongo(r);
+  const sobra = credito.limite - credito.usados;
+  const comTrailer = r.blocos.filter((b) => b.appid).length;
+  const rank = mostraRanking(r);
+  const pos = (b: BlocoLongo, i: number) => (rank ? `#${b.posicao}` : String(i + 1));
+  const retomar = l.status === "falhou" && !!l.partes?.feitas.length;
+  return (
+    <>
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <Form method="post" id="roteiro" ref={formRef} onChange={recalcular} className="flex min-w-0 flex-col gap-6">
+          {ad && "aviso" in ad && <Notice tone="warn">{ad.aviso}</Notice>}
+          <ListaProblemas problemas={problemas} />
+
+          <section aria-labelledby="ordem" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="ordem" className="font-mono text-xs font-bold uppercase text-acc">&gt; ORDEM DO VÍDEO</h2>
+              <MedidorTrailer comTrailer={comTrailer} total={r.blocos.length} semAviso />
+            </div>
+            <ul className="flex flex-col divide-y divide-line border border-line">
+              {r.blocos.map((b, i) => (
+                <LinhaItem
+                  key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`}
+                  posicao={pos(b, i)}
+                  appid={b.appid}
+                  titulo={b.titulo_curto}
+                  apoio={`≈ ${segundosDaFala(palavrasDoBloco(b))} s${b.jogo ? ` · ${b.jogo}` : ""}`}
+                  acoes={
+                    <>
+                      <button type="submit" name="intent" value={`mover_${i}_cima`} disabled={busy || i === 0} aria-label={`Subir o ${pos(b, i)}`} className="h-11 w-11 border border-line-soft font-mono text-sm text-paper hover:border-acc hover:text-acc disabled:opacity-30">↑</button>
+                      <button type="submit" name="intent" value={`mover_${i}_baixo`} disabled={busy || i === r.blocos.length - 1} aria-label={`Descer o ${pos(b, i)}`} className="h-11 w-11 border border-line-soft font-mono text-sm text-paper hover:border-acc hover:text-acc disabled:opacity-30">↓</button>
+                      <a href={`#item-${i}`} className="inline-flex min-h-11 items-center px-2 font-mono text-[11px] font-bold text-acc">Ler →</a>
+                    </>
+                  }
+                />
+              ))}
+            </ul>
+            <p className="text-xs text-muted">
+              Subir ou descer troca a posição na contagem. {r.tipo === "resumo" || r.lista?.ordem === "decrescente" ? "O último da lista é o #1." : "O primeiro da lista é o #1."}
+            </p>
+            {comTrailer < r.blocos.length && (
+              <p className="text-xs text-body">Itens SÓ IMAGENS usam as fotos da matéria. Para ter trailer, ligue o jogo da Steam na matéria (Matérias → editar → Jogo) ou troque as notícias.</p>
+            )}
+          </section>
+
+          {r.blocos.map((b, i) => (
+            <ItemCard key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} tipo={r.tipo} posicao={pos(b, i)} />
+          ))}
+
+          <AberturaEFinal r={r} />
+
+          <Card title="Miniatura e título no YouTube">
+            <div className="flex flex-col gap-4">
+              <CamposMiniatura r={r} artes={artes} />
+              {[0, 1].map((k) => (
+                <Field key={k} label={`Título ${k + 1} do vídeo`} hint={<ContadorLetras id={`yt_titulo_${k}`} inicial={r.youtube.titulos[k] ?? ""} max={LIMITES_LONGO.titulo} />}>
+                  <input id={`yt_titulo_${k}`} name={`yt_titulo_${k}`} defaultValue={r.youtube.titulos[k] ?? ""} maxLength={100} className={cx(inputCls, "min-h-11")} />
+                </Field>
+              ))}
+              <p className="-mt-2 text-xs text-muted">O painel guarda os dois; você escolhe qual usar na hora de publicar.</p>
+              <Field label="Texto da descrição" hint="Os capítulos e os links entram sozinhos embaixo dele.">
+                <textarea name="yt_resumo" defaultValue={r.youtube.resumo} rows={2} className={inputCls} />
+              </Field>
+            </div>
+          </Card>
+        </Form>
+
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
+          <Card title="Resumo">
+            <div className="flex flex-col gap-2 text-sm text-body">
+              <p className="font-mono text-xs text-paper">{r.blocos.length} itens · ≈ {mmss(est.segundos)}</p>
+              <p className={cx("font-mono text-xs", custo > sobra ? "text-warn" : "text-muted")}>
+                ~{custo.toLocaleString("pt-BR")} créditos de voz (sobram {Math.max(0, sobra).toLocaleString("pt-BR")} no mês). Só gasta ao montar; falas já gravadas não gastam de novo.
+              </p>
+              <MedidorTrailer comTrailer={comTrailer} total={r.blocos.length} semAviso />
+              {r.lista && (
+                <p className="text-xs text-muted">
+                  Artigo: <span className="text-paper">{r.lista.titulo}</span>
+                </p>
+              )}
+            </div>
+          </Card>
+          <MenuOutrasAcoes>
+            <Form method="post" onSubmit={(e) => { if (!confirm("Pedir outro roteiro? O Gemini refaz tudo e o que você editou se perde.")) e.preventDefault(); }}>
+              <Button name="intent" value="roteiro" disabled={busy} className="min-h-11">Pedir outro roteiro ao Gemini</Button>
+              <p className="mt-1 text-xs text-muted">Refaz tudo; não gasta crédito; o que você editou se perde.</p>
+            </Form>
+            <Link to={`/admin/videos/youtube/novo?tipo=${l.tipo}&substitui=${l.id}`} className={botaoNormal}>{l.tipo === "resumo" ? "Trocar as notícias" : "Trocar o artigo"}</Link>
+            <ExcluirForm busy={busy} />
+          </MenuOutrasAcoes>
+        </aside>
+      </div>
+
+      <BarraPe
+        esquerda={<Button form="roteiro" name="intent" value="salvar" disabled={busy} className="min-h-11 w-full">Salvar rascunho</Button>}
+        meio={
+          <span className="flex flex-wrap items-center justify-center gap-x-2">
+            <span>≈ {mmss(est.segundos)} · ~{custo.toLocaleString("pt-BR")} créditos</span>
+            {problemas.length ? (
+              <button type="button" onClick={() => irAteOCampo("falta-corrigir")} className="min-h-11 font-bold text-warn underline">Falta corrigir {problemas.length}</button>
+            ) : (
+              <span className="font-bold text-acc">Tudo certo para aprovar</span>
+            )}
+          </span>
+        }
+        direita={
+          <Button tone="primary" form="roteiro" name="intent" value="aprovar" disabled={busy} className="min-h-11">
+            {busy ? "Enviando…" : retomar ? "Salvar e tentar de novo (continua de onde parou)" : "Aprovar e montar o vídeo →"}
+          </Button>
+        }
+      />
+    </>
+  );
+}
+
+function ContadorLetras({ id, inicial, max }: { id: string; inicial: string; max: number }) {
+  const [n, setN] = useState(inicial.length);
+  useEffect(() => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (!el) return;
+    const f = () => setN(el.value.length);
+    el.addEventListener("input", f);
+    return () => el.removeEventListener("input", f);
+  }, [id]);
+  return <span className={n > max ? "text-warn" : "text-muted"}>{n}/{max}</span>;
+}
+
+function ItemCard({ b, i, tipo, posicao }: { b: BlocoLongo; i: number; tipo: RoteiroLongo["tipo"]; posicao: string }) {
+  const p = `b${i}_`;
+  const [textos, setTextos] = useState<string[]>([b.gancho, ...b.cenas.map((c) => c.fala)]);
+  const [titulo, setTitulo] = useState(b.titulo_curto);
+  const muda = (k: number) => (e: React.ChangeEvent<HTMLTextAreaElement>) => setTextos((t) => t.map((x, j) => (j === k ? e.target.value : x)));
+  const palavras = textos.reduce((a, t) => a + contarPalavras(t), 0);
+  return (
+    <section id={`item-${i}`} className="scroll-mt-24 border border-line bg-ink-2 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-display text-4xl leading-none text-acc">{posicao}</span>
+        <Capinha appid={b.appid} alt="" grande />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {b.jogo && <span className="text-sm text-paper">{b.jogo}</span>}
+          <span className="flex flex-wrap items-center gap-2">
+            <Selo tipo={b.appid ? "trailer" : "imagens"} />
+            {b.url && <a href={b.url} target="_blank" rel="noreferrer" className="font-mono text-[11px] text-acc underline">Ler a matéria ↗</a>}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-4">
+        <Field label="Título na tela" hint={<span className={titulo.length > LIMITES_LONGO.tituloCurto ? "text-warn" : "text-muted"}>{titulo.length}/{LIMITES_LONGO.tituloCurto}</span>}>
+          <input name={`${p}titulo`} defaultValue={b.titulo_curto} maxLength={LIMITES_LONGO.tituloCurto} onChange={(e) => setTitulo(e.target.value)} className={cx(inputCls, "min-h-11")} />
+        </Field>
+
+        <fieldset>
+          <legend className="mb-1.5 font-mono text-xs font-bold uppercase text-body">É fato ou rumor?</legend>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup">
+            {(
+              [
+                ["confirmado", "Confirmado"],
+                ["rumor", "Rumor"],
+                ["", "Não mostrar"],
+              ] as const
+            ).map(([v, rotulo]) => (
+              <label key={rotulo} className="cursor-pointer">
+                <input type="radio" name={`${p}status`} value={v} defaultChecked={(b.status ?? "") === v} className="peer sr-only" />
+                <span className="flex min-h-11 items-center justify-center border border-line-soft px-2 text-center font-mono text-[11px] font-bold uppercase text-body transition-colors duration-150 peer-checked:bg-acc peer-checked:text-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-acc">{rotulo}</span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted">Aparece como selo no começo do item.</p>
+        </fieldset>
+
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold uppercase text-body">O que a voz fala</span>
+            <MedidorFala palavras={palavras} tipo={tipo} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <textarea
+              id={`${p}gancho`}
+              name={`${p}gancho`}
+              defaultValue={b.gancho}
+              rows={2}
+              style={altoAuto}
+              onChange={muda(0)}
+              aria-label={`Item ${posicao}, frase de abertura`}
+              className="w-full resize-none border-0 border-b border-line-soft bg-transparent py-2 text-[15px] leading-relaxed text-paper focus:border-acc focus:outline-none"
+            />
+            {b.cenas.map((c, k) => (
+              <textarea
+                key={k}
+                id={`${p}c${k}_fala`}
+                name={`${p}c${k}_fala`}
+                defaultValue={c.fala}
+                rows={2}
+                style={altoAuto}
+                onChange={muda(k + 1)}
+                aria-label={`Item ${posicao}, trecho ${k + 2}`}
+                className="w-full resize-none border-0 border-b border-line-soft bg-transparent py-2 text-[15px] leading-relaxed text-paper focus:border-acc focus:outline-none"
+              />
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted">A primeira frase também abre o vídeo curto deste item.</p>
+        </div>
+
+        <details id={`${p}avancado`} className="border border-line">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 font-mono text-xs text-muted hover:text-acc">Ajustes avançados deste item (música, o que aparece, palavras gigantes)</summary>
+          <div className="flex flex-col gap-4 border-t border-line p-3">
+            <Field label="Música de fundo">
+              <select name={`${p}clima`} defaultValue={b.clima ?? ""} className={cx(inputCls, "min-h-11")}>
+                <option value="">Automática</option>
+                <option value="energia">Animada</option>
+                <option value="tensao">Tensa</option>
+                <option value="aventura">Aventura</option>
+              </select>
+            </Field>
+            <div className="flex flex-col gap-3">
+              <span className="font-mono text-xs font-bold uppercase text-body">O que aparece em cada trecho</span>
+              {b.cenas.map((c, k) => (
+                <div key={k} className="grid gap-2 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1 text-xs text-muted">
+                    Trecho {k + 2}: imagem
+                    <select name={`${p}c${k}_visual`} defaultValue={c.visual ?? ""} className={cx(inputCls, "min-h-11")}>
+                      <option value="">Automático (recomendado)</option>
+                      <option value="trailer">Trailer</option>
+                      <option value="imagem">Foto</option>
+                      <option value="dividido">Trailer + dado ao lado</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-muted">
+                    Trecho {k + 2}: dado na tela
+                    <select id={`${p}c${k}_cartao`} name={`${p}c${k}_cartao`} defaultValue={c.cartao ?? ""} className={cx(inputCls, "min-h-11")}>
+                      <option value="">Sem dado na tela</option>
+                      {CARTOES_LONGO.map((t) => <option key={t} value={t}>{ROTULO_CARTAO[t]}</option>)}
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <Field label="Palavras gigantes na tela" hint="1 ou 2, separadas por vírgula; precisam estar na fala.">
+              <input name={`${p}destaques`} defaultValue={(b.destaques ?? []).join(", ")} className={cx(inputCls, "min-h-11")} />
+            </Field>
+          </div>
+        </details>
+      </div>
+    </section>
+  );
+}
+
+function AberturaEFinal({ r }: { r: RoteiroLongo }) {
+  const [gancho, setGancho] = useState(r.gancho.fala);
+  return (
+    <Card title="Abertura e final">
+      <div className="flex flex-col gap-4">
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="gancho" className="font-mono text-xs font-bold uppercase text-body">Primeira frase do vídeo</label>
+            <MedidorFala palavras={contarPalavras(gancho)} tipo={r.tipo} gancho />
+          </div>
+          <textarea id="gancho" name="gancho" defaultValue={r.gancho.fala} rows={2} style={altoAuto} onChange={(e) => setGancho(e.target.value)} className={inputCls} />
+          <p className="mt-1 text-xs text-muted">Promete sem contar qual é o #1.</p>
+        </div>
+        <Field label="Pergunta para os comentários">
+          <input name="pergunta" defaultValue={r.pergunta} maxLength={90} className={cx(inputCls, "min-h-11")} />
+        </Field>
+        <details className="border border-line">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 font-mono text-xs text-muted hover:text-acc">Ajustes avançados (chamadas "Ainda vem", item mais forte, despedida)</summary>
+          <div className="flex flex-col gap-4 border-t border-line p-3">
+            {r.lista && !r.lista.ranking && (
+              <Field label="Item mais forte" hint="A chamada 'Ainda vem' mostra o nome dele.">
+                <select name="lista_forte" defaultValue={r.blocos[indiceDoAlvo(r)]?.materia ?? ""} className={cx(inputCls, "min-h-11")}>
+                  {r.blocos.map((b, k) => <option key={k} value={b.materia ?? k}>{`${k + 1}. ${b.titulo_curto}`}</option>)}
+                </select>
+              </Field>
+            )}
+            {r.previas.length === 0 ? (
+              <p className="text-xs text-muted">Sem chamadas "Ainda vem" neste vídeo.</p>
+            ) : (
+              r.previas.map((pv, k) => (
+                <Field key={k} label={`Chamada "Ainda vem" nº ${k + 1}`} hint="Aparece entre os itens para segurar quem está assistindo; máx. 16 palavras.">
+                  <input id={`previa_${k}`} name={`previa_${k}`} defaultValue={pv.fala} className={cx(inputCls, "min-h-11")} />
+                </Field>
+              ))
+            )}
+            <Field label="Frase de despedida">
+              <input name="fechamento" defaultValue={r.fechamento} maxLength={90} className={cx(inputCls, "min-h-11")} />
+            </Field>
+          </div>
+        </details>
+      </div>
+    </Card>
+  );
+}
+
+/** Arte de fundo (entre as candidatas do item mais forte) e palavras das miniaturas A e B; o destaque é por toque na palavra. */
+function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: string[] }) {
+  const [arte, setArte] = useState(Math.min(r.miniatura.arte ?? 0, Math.max(0, artes.length - 1)));
+  const [a, setA] = useState(r.miniatura.a.join(" "));
+  const [dA, setDA] = useState(r.miniatura.destaqueA);
+  const palavrasA = a.trim().split(/[\s,]+/).filter(Boolean).slice(0, 3).map((x) => x.toUpperCase());
+  const destaque = Math.min(dA, Math.max(0, palavrasA.length - 1));
+  return (
+    <div className="flex flex-col gap-4">
+      {artes.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-mono text-xs font-bold uppercase text-body">Imagem de fundo</legend>
+          <input type="hidden" name="mini_arte" value={arte} />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {artes.map((src, k) => (
+              <button key={src} type="button" onClick={() => setArte(k)} aria-pressed={arte === k} aria-label={k === 0 ? "Arte grande" : `Imagem ${k}`} className={cx("relative aspect-video overflow-hidden border-2", arte === k ? "border-acc" : "border-transparent opacity-70 hover:opacity-100")}>
+                <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+                {arte === k && <span className="absolute left-1 top-1 bg-acc px-1.5 font-mono text-[10px] font-bold text-ink">ESCOLHIDA</span>}
+              </button>
+            ))}
+          </div>
+          <div className="relative aspect-video w-full max-w-sm overflow-hidden border border-line bg-ink">
+            <img src={artes[arte]} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[rgba(6,8,7,0.92)] via-[rgba(6,8,7,0.5)] to-transparent" />
+            <div className="absolute inset-y-0 left-3 flex flex-col justify-center font-display text-3xl uppercase leading-[0.92]">
+              {palavrasA.map((w, k) => <span key={k} className={k === destaque ? "text-acc" : "text-paper"}>{w}</span>)}
+            </div>
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-acc" />
+          </div>
+        </fieldset>
+      )}
+      <Field label="Palavras da miniatura (até 3)">
+        <input id="mini_a" name="mini_a" value={a} onChange={(e) => setA(e.target.value)} className={cx(inputCls, "min-h-11")} />
+      </Field>
+      {palavrasA.length > 1 && (
+        <div>
+          <p className="mb-1.5 font-mono text-xs font-bold uppercase text-body">Toque na palavra que fica verde</p>
+          <div className="flex flex-wrap gap-2">
+            {palavrasA.map((w, k) => (
+              <button key={`${w}-${k}`} type="button" aria-pressed={k === destaque} onClick={() => setDA(k)} className={cx("min-h-11 px-4 font-mono text-xs font-bold", k === destaque ? "bg-acc text-ink" : "border border-line-soft text-paper hover:border-acc")}>{w}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <input type="hidden" name="mini_destaque" value={destaque} />
+      <Field label="Palavras da 2ª miniatura (2)">
+        <input id="mini_b" name="mini_b" defaultValue={r.miniatura.b.join(" ")} className={cx(inputCls, "min-h-11")} />
+      </Field>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Passo 3: montar (YP9)
+
+function Montar({ l, busy }: { l: Longo; busy: boolean }) {
+  const e = etapasDaMontagem(l);
+  const falhou = l.status === "falhou";
+  const fila = l.status === "aprovado";
+  const comecou = l.approved_at ? new Date(l.approved_at) : null;
+  const hora = comecou ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(comecou) : "";
+  const min = comecou ? Math.max(0, Math.round((Date.now() - comecou.getTime()) / 60000)) : 0;
+  const atual = e.partes.find((p) => p.estado === "atual")?.nome ?? "";
+  return (
+    <div className="flex max-w-[720px] flex-col gap-4">
+      {falhou ? (
+        <>
+          <Notice tone="warn">A montagem parou: {l.error}</Notice>
+          <div className="flex flex-wrap gap-2">
+            <Form method="post"><Button tone="primary" name="intent" value="aprovar" disabled={busy} className="min-h-11">Tentar de novo (continua de onde parou)</Button></Form>
+            <Link to="?editar=1" className={botaoNormal}>Voltar ao roteiro</Link>
+          </div>
+          <p className="text-xs text-muted">Copie a mensagem e mande no chat se repetir.</p>
+        </>
+      ) : (
+        <Card title={fila ? "Na fila" : "Montando o vídeo"}>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-end justify-between gap-3">
+              <div className="h-3 flex-1 bg-ink" role="progressbar" aria-label="Andamento da montagem" aria-valuemin={0} aria-valuemax={100} aria-valuenow={e.pct} aria-valuetext={`${e.pct}%${atual ? `, montando ${atual}` : ""}`}>
+                <div className="h-3 bg-acc transition-[width] duration-500" style={{ width: `${e.pct}%` }} />
+              </div>
+              <span className="font-display text-5xl leading-none text-acc">{e.pct}%</span>
+            </div>
+            <p className="font-mono text-[11px] text-muted" suppressHydrationWarning>
+              {fila ? "Esperando a vez: o servidor monta um vídeo por vez." : comecou ? `Começou às ${hora} · há ${min} min · costuma levar de 20 a 40 min` : "Começando…"}
+            </p>
+            <ol className="flex flex-col gap-1">
+              {e.etapas.map((et, k) => (
+                <li key={et.nome} className={cx("flex flex-col gap-1.5 px-2 py-1.5", et.estado === "atual" && "bg-ink-3")}>
+                  <span className={cx("flex items-center gap-2 text-sm", et.estado === "atual" ? "font-bold text-paper" : et.estado === "feita" ? "text-body" : "text-muted")}>
+                    <span aria-hidden className="flex w-4 justify-center font-mono text-xs">
+                      {et.estado === "feita" ? <span className="text-acc">✓</span> : et.estado === "atual" ? <span className="h-2 w-2 bg-acc motion-safe:animate-pulse" /> : "·"}
+                    </span>
+                    {et.nome}
+                  </span>
+                  {k === 2 && e.partes.length > 0 && (
+                    <span className="flex flex-wrap gap-1 pl-6 font-mono text-[11px]">
+                      {e.partes.map((p, j) => (
+                        <span key={`${p.nome}-${j}`} className={cx("px-1.5 py-0.5", p.estado === "feita" ? "bg-acc/15 text-acc" : p.estado === "atual" ? "border border-acc text-paper" : "bg-line text-muted")}>
+                          {p.estado === "feita" ? "✓ " : ""}{p.nome}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <p className="text-sm text-body">Pode fechar esta página: a montagem continua no servidor.</p>
+            <Form method="post" onSubmit={(ev) => { if (!confirm("Cancelar a montagem? O vídeo volta para o rascunho na hora, com o seu roteiro. As partes já montadas ficam guardadas e a próxima montagem continua delas.")) ev.preventDefault(); }}>
+              <Button tone="danger" name="intent" value="cancelar" disabled={busy} className="min-h-11">{fila ? "Tirar da fila" : "Cancelar a montagem"}</Button>
+            </Form>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Passo 4: publicar (YP10)
+
+/** "2026-12-07 15:00:00" (UTC) → "seg 07/12 12h" (Brasília). */
+const quandoBR = (utc: string) => {
+  const d = new Date(new Date(`${utc.replace(" ", "T")}Z`).getTime() - 3 * 3600_000);
+  return quandoCurto(d.toISOString().slice(0, 10), d.getUTCHours());
+};
+
+function Publicar({ l, cortes, artes, agendar, busy }: { l: Longo; cortes: CorteResumo[]; artes: string[]; agendar: string | null; busy: boolean }) {
+  const publicado = l.youtube_status === "publicado";
+  const chave = `yt-publicar-${l.id}`;
+  const [feitos, setFeitos] = useState<number[]>([]);
+  const [titulo, setTitulo] = useState(0);
+  const [verTudo, setVerTudo] = useState(false);
+  useEffect(() => {
+    try {
+      setFeitos(JSON.parse(localStorage.getItem(chave) ?? "[]") as number[]);
+    } catch {
+      /* sem localStorage */
+    }
+  }, [chave]);
+  const marcar = (n: number, v = true) =>
+    setFeitos((a) => {
+      const novo = v ? [...new Set([...a, n])] : a.filter((x) => x !== n);
+      try {
+        localStorage.setItem(chave, JSON.stringify(novo));
+      } catch {
+        /* ignora */
+      }
+      return novo;
+    });
+  const tem = (n: number) => feitos.includes(n);
+  const c = l.captions;
+  const proximo = [1, 2, 3, 4, 5, 6].find((n) => !tem(n)) ?? 7;
+  const todos16 = [1, 2, 3, 4, 5, 6].every(tem);
+  const total = [1, 2, 3, 4, 5, 6].filter(tem).length + (publicado ? 1 : 0);
+  const sit1 = proximo === 1;
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+      <div className="flex min-w-0 flex-col gap-6">
+        {l.video && (
+          <video controls playsInline preload="metadata" poster={l.covers[0]} className="aspect-video w-full bg-ink">
+            <source src={l.video} type="video/mp4" />
+          </video>
+        )}
+        <p className="font-mono text-[11px] text-muted">
+          {mmss(l.duration_s)} · 1920×1080{l.chars ? ` · gastou ${l.chars.toLocaleString("pt-BR")} créditos` : ""}
+        </p>
+        <Cortes l={l} cortes={cortes} busy={busy} />
+        {l.script && (
+          <details className="border border-line bg-ink-2">
+            <summary className="flex min-h-11 cursor-pointer items-center px-4 font-mono text-xs font-bold uppercase text-body hover:text-acc">Refazer as miniaturas</summary>
+            <Form method="post" className="flex flex-col gap-4 border-t border-line p-4">
+              <CamposMiniatura r={l.script} artes={artes} />
+              <div>
+                <Button name="intent" value="miniaturas" disabled={busy} className="min-h-11">Refazer miniaturas</Button>
+                <p className="mt-1 text-xs text-muted">O vídeo não muda e não gasta crédito.</p>
+              </div>
+            </Form>
+          </details>
+        )}
+      </div>
+
+      <section aria-labelledby="publicar" className="border border-line bg-ink-2 p-4 lg:sticky lg:top-4 lg:self-start">
+        <div className="flex items-center justify-between">
+          <h2 id="publicar" className="font-mono text-xs font-bold uppercase text-acc">&gt; PUBLICAR NO YOUTUBE</h2>
+          <span className="font-mono text-xs text-muted">{total} DE 7</span>
+        </div>
+        <ol className="mt-2 divide-y divide-line">
+          <ItemChecklist n={1} titulo="Baixar o vídeo" dica="Arquivo grande (centenas de MB)." feito={tem(1)} onFeito={(v) => marcar(1, v)}>
+            {l.video && <a href={l.video} download onClick={() => marcar(1)} className={sit1 ? botaoPrimario : botaoNormal}>Baixar MP4</a>}
+          </ItemChecklist>
+          <ItemChecklist n={2} titulo="Baixar as 2 miniaturas" dica="Use as duas no 'Testar e comparar' do YouTube Studio." feito={tem(2)} onFeito={(v) => marcar(2, v)}>
+            {l.covers.map((cv, k) => (
+              <a key={cv} href={cv} download onClick={() => marcar(2)} className="flex items-center gap-2">
+                <img src={cv} alt={`Miniatura ${k === 0 ? "A" : "B"}`} className="aspect-video w-24 object-cover" loading="lazy" />
+                <span className={botaoNormal}>Baixar {k === 0 ? "A" : "B"}</span>
+              </a>
+            ))}
+          </ItemChecklist>
+          <ItemChecklist n={3} titulo="Escolher e copiar o título" feito={tem(3)} onFeito={(v) => marcar(3, v)}>
+            <div className="flex w-full flex-col gap-2">
+              {(c?.titulos ?? []).map((t, k) => (
+                <label key={k} className="flex min-h-11 cursor-pointer items-start gap-2 text-sm text-paper">
+                  <input type="radio" name="titulo" checked={titulo === k} onChange={() => setTitulo(k)} className="mt-1 h-4 w-4 accent-[#c8ff2e]" />
+                  <span className="min-w-0 flex-1 break-words">{t}</span>
+                </label>
+              ))}
+              <Copiar texto={c?.titulos[titulo] ?? ""} rotulo="Copiar" aoCopiar={() => marcar(3)} className="self-start" />
+            </div>
+          </ItemChecklist>
+          <ItemChecklist n={4} titulo="Copiar a descrição" dica={c?.capitulos?.length ? "Já tem os capítulos, os links das matérias e os créditos dos trailers." : undefined} feito={tem(4)} onFeito={(v) => marcar(4, v)}>
+            <div className="flex w-full flex-col gap-2">
+              {!c?.capitulos?.length && <p className="text-xs text-warn">Sem capítulos: o vídeo tem menos de 3 partes de 10 s.</p>}
+              <pre className={cx("overflow-auto whitespace-pre-wrap border border-line bg-ink p-2 font-sans text-xs text-body", !verTudo && "max-h-40")}>{c?.descricao ?? ""}</pre>
+              <div className="flex flex-wrap gap-2">
+                <Copiar texto={c?.descricao ?? ""} rotulo="Copiar" aoCopiar={() => marcar(4)} />
+                <button type="button" onClick={() => setVerTudo((v) => !v)} className="min-h-11 font-mono text-xs text-muted hover:text-acc">{verTudo ? "ver menos" : "ver tudo"}</button>
+              </div>
+            </div>
+          </ItemChecklist>
+          <ItemChecklist n={5} titulo="Copiar as tags" dica="Cole no campo Tags, em 'Mostrar mais'." feito={tem(5)} onFeito={(v) => marcar(5, v)}>
+            <Copiar texto={(c?.tags ?? []).join(", ")} rotulo="Copiar" aoCopiar={() => marcar(5)} />
+          </ItemChecklist>
+          <ItemChecklist n={6} titulo="Subir no YouTube Studio" dica={agendar ? `Agende para ${agendar}.` : undefined} feito={tem(6)} onFeito={(v) => marcar(6, v)}>
+            <a href="https://studio.youtube.com" target="_blank" rel="noreferrer" onClick={() => marcar(6)} className={botaoNormal}>Abrir o YouTube Studio ↗</a>
+          </ItemChecklist>
+          <li className="flex flex-col gap-2 py-3">
+            <div className="flex items-start gap-3">
+              <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center font-mono text-xs font-bold", publicado ? "bg-acc text-ink" : "border border-line-soft text-muted")}>{publicado ? "✓" : 7}</span>
+              <div className="min-w-0 flex-1">
+                <p className={cx("text-sm", publicado ? "text-muted line-through" : "text-paper")}>Marcar como publicado</p>
+                {publicado && (
+                  <p className="mt-0.5 text-xs text-acc">
+                    Publicado ✓{l.youtube_id && <> · <a href={`https://youtu.be/${l.youtube_id}`} target="_blank" rel="noreferrer" className="underline">Ver no YouTube ↗</a></>}
+                  </p>
+                )}
+              </div>
+            </div>
+            {publicado ? (
+              <Form method="post" className="pl-10">
+                <button name="intent" value="despublicado" className="min-h-11 font-mono text-xs text-muted underline hover:text-acc">desfazer</button>
+              </Form>
+            ) : (
+              <Form method="post" className="flex flex-col gap-2 pl-10">
+                <input name="youtube" inputMode="url" placeholder="Link do vídeo no YouTube (opcional)" aria-label="Link do vídeo no YouTube" className={cx(inputCls, "min-h-11")} />
+                <Button tone={todos16 ? "primary" : "default"} name="intent" value="publicado" disabled={busy} className="min-h-11 self-start">Marcar como publicado</Button>
+              </Form>
+            )}
+          </li>
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+function Cortes({ l, cortes, busy }: { l: Longo; cortes: CorteResumo[]; busy: boolean }) {
+  const posicao = (b: number | null) => (b != null ? l.script?.blocos[b]?.posicao : undefined);
+  const faltam = cortes.length < Math.min(3, l.script?.blocos.length ?? 0);
+  const estado = (c: CorteResumo): ReactNode => {
+    const g = /^g:(\d+):/.exec(c.progress ?? "");
+    if (c.status === "pronto") return "pronto";
+    if (c.status === "gerando") return `montando${g ? ` ${g[1]}%` : ""}`;
+    if (c.status === "aprovado") return "na fila para montar";
+    if (c.status === "falhou") return <span className="text-warn">não saiu{c.error ? `: ${c.error}` : ""}</span>;
+    return "rascunho";
+  };
+  return (
+    <section aria-labelledby="curtos" className="flex flex-col gap-3">
+      <h2 id="curtos" className="font-mono text-xs font-bold uppercase text-acc">&gt; VÍDEOS CURTOS (TIKTOK E REELS)</h2>
+      <p className="text-sm text-body">
+        {cortes.length ? `${cortes.length} vídeos verticais feitos deste, com a mesma voz (não gastam crédito). ` : ""}Vão sozinhos para a caixa de entrada do app do TikTok na data abaixo; o Reels você publica no painel dos vídeos curtos.
+      </p>
+      {cortes.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line border border-line">
+          {[...cortes].sort((a, b) => (posicao(a.bloco) ?? 99) - (posicao(b.bloco) ?? 99)).map((c) => (
+            <li key={c.id} className="flex items-center gap-3 p-2">
+              {c.cover ? <img src={c.cover} alt="" className="h-16 w-9 shrink-0 object-cover" loading="lazy" /> : <span className="h-16 w-9 shrink-0 bg-line" />}
+              <span className="w-10 shrink-0 font-display text-2xl text-acc">#{posicao(c.bloco) ?? "?"}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-sm text-paper">{l.script?.blocos[c.bloco ?? -1]?.titulo_curto ?? `vídeo ${c.id}`}</span>
+                <span className="text-xs text-muted">{estado(c)}</span>
+                {c.publish_at && <span className="font-mono text-xs text-paper">TikTok: {quandoBR(c.publish_at)}</span>}
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                {c.video && <a href={c.video} download className="font-mono text-xs text-acc underline">MP4</a>}
+                <Link to="/admin/videos" className="inline-flex min-h-11 items-center font-mono text-xs text-acc">Abrir →</Link>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {faltam && (
+        <Form method="post">
+          <Button name="intent" value="cortes" disabled={busy} className="min-h-11">{cortes.length ? "Criar os que faltam" : "Criar os vídeos curtos"}</Button>
+        </Form>
+      )}
+    </section>
+  );
 }

@@ -144,16 +144,16 @@ export function problemasDoRoteiro(r: RoteiroLongo): Problema[] {
   });
   // Frases de robô: o primeiro campo que as contém.
   const campos: { campo: string; onde: string; texto: string }[] = [
-    { campo: "gancho", onde: "a primeira frase do vídeo", texto: r.gancho.fala },
-    ...r.previas.map((p, k) => ({ campo: `previa_${k}`, onde: "uma chamada 'Ainda vem'", texto: p.fala })),
+    { campo: "gancho", onde: "da primeira frase do vídeo", texto: r.gancho.fala },
+    ...r.previas.map((p, k) => ({ campo: `previa_${k}`, onde: "de uma chamada 'Ainda vem'", texto: p.fala })),
     ...r.blocos.flatMap((b, i) => [
-      { campo: `b${i}_gancho`, onde: `o item #${b.posicao}`, texto: b.gancho },
-      ...b.cenas.map((c, k) => ({ campo: `b${i}_c${k}_fala`, onde: `o item #${b.posicao}`, texto: c.fala })),
+      { campo: `b${i}_gancho`, onde: `do item #${b.posicao}`, texto: b.gancho },
+      ...b.cenas.map((c, k) => ({ campo: `b${i}_c${k}_fala`, onde: `do item #${b.posicao}`, texto: c.fala })),
     ]),
   ];
   for (const f of PROIBIDAS_LONGO) {
     const achou = campos.find((c) => contem(c.texto, f));
-    if (achou) out.push({ texto: `Tire "${f}" de ${achou.onde}: soa como robô.`, campo: achou.campo });
+    if (achou) out.push({ texto: `Tire "${f}" ${achou.onde}: soa como robô.`, campo: achou.campo });
   }
   // O nome do #1 não pode aparecer na primeira frase nem nas chamadas.
   const um = r.tipo === "resumo" || (r.lista?.ranking && r.lista.ordem === "decrescente") ? r.blocos.find((b) => b.posicao === 1) : undefined;

@@ -66,7 +66,7 @@ export function FaixaSituacao({ s, compacta = false }: { s: Pick<Situacao, "selo
   return (
     <div role="status" className={cx("flex flex-wrap items-start gap-x-3 gap-y-1 border-l-4 py-2 pl-3", TOM_BORDA[s.tom], !compacta && "bg-ink-2 pr-3")}>
       <span className={cx("shrink-0 px-2 py-0.5 font-mono text-[11px] font-bold uppercase", TOM_SELO[s.tom])}>{s.selo}</span>
-      <p className="min-w-0 flex-1 text-sm text-body">{s.frase}</p>
+      <p className="min-w-0 flex-1 basis-56 text-sm text-body">{s.frase}</p>
       {s.prazo && <span className={cx("font-mono text-xs", s.prazo.faltaH < 12 ? "text-warn" : "text-muted")}>{s.prazo.contagem}</span>}
     </div>
   );
@@ -101,9 +101,9 @@ export function Selo({ tipo }: { tipo: "trailer" | "imagens" }) {
 // ---------------------------------------------------------------- 4. Capinha
 
 /** Miniatura do jogo (a capa da Steam); sem appid ou se a imagem falhar, um quadro vazio. */
-export function Capinha({ appid, alt, className }: { appid?: number | null; alt: string; className?: string }) {
+export function Capinha({ appid, alt, grande = false, className }: { appid?: number | null; alt: string; grande?: boolean; className?: string }) {
   const [falhou, setFalhou] = useState(false);
-  const caixa = cx("aspect-[460/215] w-[72px] shrink-0 sm:w-[92px]", className);
+  const caixa = cx("aspect-[460/215] shrink-0", grande ? "w-[120px] sm:w-[160px]" : "w-[72px] sm:w-[92px]", className);
   if (!appid || falhou)
     return (
       <span role="img" aria-label={alt} className={cx(caixa, "flex items-center justify-center border border-line bg-ink-3 text-muted")}>
@@ -275,7 +275,7 @@ export function ItemChecklist({
   children?: ReactNode;
 }) {
   return (
-    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-3">
+    <li className="flex flex-col gap-2 py-3">
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <button
           type="button"
@@ -296,7 +296,7 @@ export function ItemChecklist({
           {dica && <p className="mt-0.5 text-xs text-muted">{dica}</p>}
         </div>
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2 pl-10 sm:pl-0 sm:[&>*]:shrink-0">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 pl-10">{children}</div>}
     </li>
   );
 }
