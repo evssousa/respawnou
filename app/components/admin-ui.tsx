@@ -1,5 +1,5 @@
 // Peças visuais do painel /admin (tema "Central de Comando", versão compacta para trabalho).
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Form, Link, useLocation } from "react-router";
 import { grupoDaUrl, somaSelo } from "~/admin-menus/ativo";
 import { MENUS } from "~/admin-menus/menus";
@@ -70,10 +70,14 @@ export function AdminShell({ email, pendencias = [], children }: { email: string
   );
 }
 
+/** Dentro de um grupo com abas o h1 é o nome do grupo; o título da página vira h2 (um h1 por tela). */
+export const TituloDeGrupo = createContext(false);
+
 export function PageTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  const emGrupo = useContext(TituloDeGrupo);
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <h1 className="font-display text-4xl uppercase leading-none">{children}</h1>
+      {emGrupo ? <h2 className="font-display text-2xl uppercase leading-none text-body">{children}</h2> : <h1 className="font-display text-4xl uppercase leading-none">{children}</h1>}
       {aside}
     </div>
   );
