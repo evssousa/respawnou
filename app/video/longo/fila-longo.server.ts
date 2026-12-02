@@ -257,6 +257,12 @@ export async function salvarLongo(id: number, roteiro: RoteiroLongo, o: { exigir
   return r.affected ? "ok" : "Só dá para mudar o roteiro enquanto o vídeo está em rascunho.";
 }
 
+/** Resumo (não descartado) criado nos últimos 3 dias: o passo 1 avisa antes de criar outro para a mesma semana. */
+export async function resumoRecente(): Promise<Longo | null> {
+  const [r] = await query<Record<string, unknown>>("SELECT * FROM video_longos WHERE tipo = 'resumo' AND status <> 'descartado' AND created_at > UTC_TIMESTAMP() - INTERVAL 3 DAY ORDER BY id DESC LIMIT 1").catch(() => [] as Record<string, unknown>[]);
+  return r ? linha(r) : null;
+}
+
 /** Marca o vídeo pronto como publicado no YouTube (o id do vídeo é opcional). */
 export async function marcarPublicado(id: number, youtubeId: string | null): Promise<boolean> {
   const r = await exec("UPDATE video_longos SET youtube_status = 'publicado', youtube_id = ? WHERE id = ? AND status = 'pronto'", [youtubeId, id]);
