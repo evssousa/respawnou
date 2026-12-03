@@ -123,7 +123,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 ## Próximos passos
 
 - **Onde paramos (2026-12-03):** menus do /admin juntados e no ar (5 grupos: Painel numa página só com Resumo + Visitas; Redes Sociais com Visão geral/Instagram/TikTok/Vídeos; Anúncios com Patrocinado/Receita/AdSense; Configuração com Robô/Fila/Fontes/Ajustes; nome do grupo em `h1` e título da aba em `h2`). Falta: conferir no ar com o painel aberto (o dono viu "// Título" em versão antiga; era deploy atrasado), AM11 (teclado e Lighthouse) e AM12 (capturas 375/768/1440). Depois repetir no vibecoin e no criasite (item já nos docs deles). O dono quer **reorganizar os docs e o planejamento** (feito muito; `PLANEJAMENTO.md` ainda está no plano de 2026-11-29): fazer no chat de planejamento com `/hoje`.
-- **Instagram, "não deu para conferir…" (2026-12-02):** corrigido em `fila.server.ts`: conferência no limite da Meta pausa a fila 1 h sem gravar erro; "incerto" conta tentativa e para em 3 com pedido de conferência manual (TikTok igual). Falta ver em produção se a fila volta a andar (`docker logs` com `[social] uso da API` e `conferência antes =`).
+- **Instagram, fila: conferida em produção (2026-12-03):** voltou a andar depois da correção de `fila.server.ts` (matérias 116, 119, 120 e 121 saíram no feed e nos stories em 02 e 03/12; nenhuma pausa deixando a fila parada). Só a linha 347 (feed da matéria 114) parou em 3 tentativas pedindo conferência manual, como previsto (ver Pendências suas). Os `pending` restantes são manuais (só saem por "Postar agora"). Os logs anteriores ao último deploy se perderam, então o `[social] uso da API` não pôde ser lido.
 - **VPS, disco (2026-12-02):** lotou e derrubou os 4 sites; limpeza semanal agendada (`deploy-vps.md`). Falta um alerta de disco acima de 80%.
 - **Juntar menus do /admin: FEITO NO CÓDIGO (2026-12-02; falta AM10–AM12)** em [admin-menus.md](admin-menus.md). Executar AM0–AM14 na ordem
   (AM3, AM6 e AM8 são a parte visual; seguir os tokens e classes do plano). Nenhum endereço muda; sem migration. As 6
@@ -181,8 +181,8 @@ Em ordem (atualizado em 2026-11-22):
 
 8. **Patrocinado v2: FEITO NO CÓDIGO (2026-12-02)** em [patrocinado-v2.md](patrocinado-v2.md) (P2-1 a P2-20): pedido pelo
    site em `/anuncie/pedir`, editoria Vitrine, extras pagos com agenda (destaque principal, Log, lateral, botão), migration 022.
-   Falta só o teste real em produção (P2-19, item 3: Vitrine com Log 24 h + Lateral 7 dias, valor combinado R$ 1,00, Pix) e conferir
-   `[migrate] 1 aplicada(s): 022_patrocinado_v2` no log do Coolify. Depois: levar para animeprofile → vibecoin → criasite
+   Falta só o teste real em produção (P2-19, item 3: Vitrine com Log 24 h + Lateral 7 dias, valor combinado R$ 1,00, Pix). Migration 022 conferida no banco (aplicada em 02/12 às 13:23 de Brasília).
+   Depois: levar para animeprofile → vibecoin → criasite
    (`app/patrocinado/README.md`) e, quando o Instagram (IG0) e o 1º vídeo real existirem, os extras de Instagram e Reel.
 
 9. **Editor visual do corpo: PLANEJADO (2026-11-29)** em [editor-visual.md](editor-visual.md). Executar **depois** do
@@ -199,6 +199,7 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
+- **Instagram, Kirby (matéria 114), até 03/12 às 17:05 de Brasília:** ver no perfil se o post do feed existe; se não existir, "Postar agora" em `/admin/instagram` (o story saiu).
 - **Menus do /admin (2026-12-02, `admin-menus.md`):** responder, se quiser, as 6 perguntas do fim do plano (ordem do menu,
   AdSense dentro de Anúncios, YouTube como aba própria, 1ª aba de Configuração, visão geral em outros menus, rascunhos no
   selo). Sem resposta, seguem as recomendações. Depois da execução: abrir o painel no celular e no computador e aprovar.
