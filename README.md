@@ -134,7 +134,7 @@ Algumas escolhas que valem a explicação (o registro completo está em
 A pasta [`docs/`](docs/README.md) tem o status do projeto e os detalhes de cada parte:
 [arquitetura](docs/arquitetura.md) · [banco de dados](docs/banco-de-dados.md) ·
 [automação](docs/automacao.md) · [painel](docs/admin.md) · [AdSense](docs/adsense.md) ·
-[deploy](docs/deploy-hostinger.md) · [decisões](docs/decisoes.md)
+[deploy](docs/deploy-vps.md) · [decisões](docs/decisoes.md)
 
 ## Licença
 

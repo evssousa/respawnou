@@ -9,7 +9,7 @@ Status: ✅ no ar na VPS desde **2026-11-26** (virada às 13:06–13:30 de Bras�
 | Painel | Coolify 4 em `https://painel.criasite.app` (2FA). Acesso de emergência: SSH root só por chave |
 | App | projeto `respawnou` → app `respawnou` (uuid `flq1qcdivqix2fwh8rrqtshq`), build pelo `Dockerfile`, porta 3000, healthcheck `/robots.txt`, 1.280 MB, `cpu_shares` 512 |
 | Deploy | **auto-deploy a cada push** na `main` (GitHub App `coolify-sites-evssousa`), troca sem queda |
-| Domínios | `https://respawnou.com.br` (principal), `https://www.respawnou.com.br` (301), `https://respawnou.189-24-17-85.sslip.io` (ensaio, noindex; tirar em 7 dias) |
+| Domínios | `https://respawnou.com.br` (principal), `https://www.respawnou.com.br` (301) (o endereço temporário de ensaio saiu em 2026-12-03) |
 | SSL | Let's Encrypt pelo Traefik do Coolify, renovação automática |
 | Banco | MariaDB 11.8 compartilhado `mariadb-sites` (projeto `bancos`), banco e usuário `respawnou`; `DB_HOST` = `djg6eojhrivnayhax7ohoszd`. Migrations rodam a cada início do app |
 | Mídia | `/srv/sites/respawnou/media` no servidor → `/data/media` no container (imagens, artes do Instagram, vídeos) |

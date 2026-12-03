@@ -237,3 +237,8 @@ Começar aos **:52** de uma hora (depois do `coletar` das :30 e antes do das :00
 - 17:06 UTC: com o ok do dono, **site antigo apagado do Cloud Startup** (`hosting_websites_delete`). Zona: sumiu só o `ftp`
   e o TTL do `@` foi para 1800; A da VPS, MX, SPF, DKIM, DMARC e TXT do Google intactos. Caixa `contato@respawnou.com.br`
   ativa (pedido de e-mail separado, válido até 2027-11-14). Site seguiu 200 na VPS.
+
+**2026-12-03, limpeza dos 7 dias (Claude; autorizada pelo dono)**
+- Tirado o domínio temporário `respawnou.189-24-17-85.sslip.io` (domínios, `noindex_domains` e só as linhas dele nos rótulos); deploy `finished`; site 200, `http` e `www` com 301, temporário 503, sem `defined multiple` no proxy.
+- Com o backup do dia (06:30 UTC) conferido, apagados os dumps, o `.env` e as listas de imagens do respawnou em `/root/migracao` e os dumps em `projetos\_migracao`.
+- Falta: TTL 3600 em `@` e `www` na zona da Hostinger (em 2026-12-03: `@` 1800, `www` 300).
