@@ -858,8 +858,10 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
                   onChange={(e) => {
-                    setFila((f) => [...f, ...(e.target.files ?? [])]);
+                    // Copiar antes de limpar o campo: a lista de e.target.files esvazia junto e o setFila roda depois.
+                    const escolhidas = Array.from(e.target.files ?? []);
                     e.target.value = "";
+                    setFila((f) => [...f, ...escolhidas]);
                   }}
                 />
               </label>
