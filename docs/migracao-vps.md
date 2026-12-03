@@ -242,3 +242,6 @@ Começar aos **:52** de uma hora (depois do `coletar` das :30 e antes do das :00
 - Tirado o domínio temporário `respawnou.189-24-17-85.sslip.io` (domínios, `noindex_domains` e só as linhas dele nos rótulos); deploy `finished`; site 200, `http` e `www` com 301, temporário 503, sem `defined multiple` no proxy.
 - Com o backup do dia (06:30 UTC) conferido, apagados os dumps, o `.env` e as listas de imagens do respawnou em `/root/migracao` e os dumps em `projetos\_migracao`.
 - Falta: TTL 3600 em `@` e `www` na zona da Hostinger (em 2026-12-03: `@` 1800, `www` 300).
+
+**2026-12-03, TTL (Claude, API da Hostinger)**
+- `A` de `@` e `www` passaram para TTL 3600, mesmo IP; MX, TXT, DKIM e DMARC sem mudança (conferido na lista da zona). Parte D: TTL feito.
