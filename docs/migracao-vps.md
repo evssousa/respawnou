@@ -245,3 +245,5 @@ Começar aos **:52** de uma hora (depois do `coletar` das :30 e antes do das :00
 
 **2026-12-03, TTL (Claude, API da Hostinger)**
 - `A` de `@` e `www` passaram para TTL 3600, mesmo IP; MX, TXT, DKIM e DMARC sem mudança (conferido na lista da zona). Parte D: TTL feito.
+
+**2026-12-03:** o dono confirmou o 1º vídeo real na VPS. Parte D concluída.
