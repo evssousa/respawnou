@@ -76,7 +76,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 4 | Search Console, relatório de Páginas (2026-11-16, dado de 12/11): 33 indexadas, 33 não indexadas (26 noindex de propósito, 1 redirecionamento, 6 "rastreada, mas não indexada") | ✅ |
 | 4 | Acompanhar o Bing (Sitemaps) e o crescimento das indexadas | ⏳ |
 | 4 | Anúncios preparados no código: locais/formatos, `<AdSlot>`, IDs no `/admin/config`, modo "ver espaços" (anuncios.md, fase A) | ✅ 2026-11-22 |
-| 4 | Pedido do AdSense (checklist em adsense.md): pedido de revisão feito em 2026-11-22; `ads.txt` e sitemap conferidos no ar em 2026-11-24 (136 endereços, 15 fichas liberadas) | ⏳ aguardando resposta do Google |
+| 4 | Pedido do AdSense (checklist em adsense.md): pedido de revisão feito em 2026-11-22; `ads.txt` e sitemap conferidos no ar em 2026-11-24 (136 endereços, 15 fichas liberadas) | ⏳ aguardando resposta do Google (03/12: status "Preparando", sem avisos; `ads.txt` e script conferidos no ar; se seguir assim em 20/12, rever) |
 | 4 | Ao aprovar: painel do AdSense (automáticos desligados, 4 blocos, exclusão `/arcade/*`, categorias, CMP Europa) — anuncios.md fase C | 💤 dono |
 | 4 | Cadastrar `ADSENSE_CLIENT` no hPanel ao se inscrever no AdSense | 💤 dono |
 | 4 | **Google Analytics 4** com consentimento por categoria (módulo `app/analytics/` copiado do animeprofile; `GA_MEASUREMENT_ID=G-SDG7DBP241` no Coolify; banner em 2 camadas; textos de Cookies e Privacidade) | ✅ 2026-11-28 |
