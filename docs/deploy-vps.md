@@ -45,3 +45,13 @@ segundos). Tirar um domínio só apaga roteadores e é seguro. Para **mudar** um
 **Apagado em 2026-11-26** (17:06 UTC) com o ok do dono; não há mais volta. A exclusão apagou arquivos e banco antigos e o
 registro `ftp` da zona, e mudou o TTL do `@` para 1800; `@` e `www` (A da VPS), MX, SPF, DKIM, DMARC e a verificação do
 Google ficaram. A caixa `contato@respawnou.com.br` (pedido "Free Business Email", separado, até 2027-11-14) continua ativa.
+
+## Disco cheio (2026-12-02) e limpeza automática
+
+Em 2026-12-02 o disco de 50 GB lotou (cache de build e imagens antigas dos deploys: ~20 GB cada) e os 4 sites e o painel do Coolify ficaram em 503/500. Corrigido com `docker builder prune -af` e `docker image prune -af` (19,5 GB liberados, disco em 29%) e reinício dos contêineres.
+
+- **Prevenção:** `/etc/cron.d/docker-limpeza` roda todo domingo às 03:30 UTC (00:30 de Brasília) essas duas limpezas e grava em `/var/log/docker-limpeza.log`. Não mexe em volumes, banco nem mídia.
+- **Se os sites caírem de novo com 503:** `ssh` → `df -h /` e `docker system df`. Disco cheio = rodar a limpeza acima e `docker restart` no banco/Redis do Coolify, depois no Coolify, proxy e apps.
+- Consequência: não há imagens antigas guardadas, então "voltar à versão anterior" refaz o build.
+- Pendência: um alerta de disco acima de 80% ainda não existe; conferir `df -h /` de vez em quando (o volume `media` e os vídeos também crescem).
+
