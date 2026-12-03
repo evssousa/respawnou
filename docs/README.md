@@ -122,6 +122,9 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Onde paramos (2026-12-03):** menus do /admin juntados e no ar (5 grupos: Painel numa página só com Resumo + Visitas; Redes Sociais com Visão geral/Instagram/TikTok/Vídeos; Anúncios com Patrocinado/Receita/AdSense; Configuração com Robô/Fila/Fontes/Ajustes; nome do grupo em `h1` e título da aba em `h2`). Falta: conferir no ar com o painel aberto (o dono viu "// Título" em versão antiga; era deploy atrasado), AM11 (teclado e Lighthouse) e AM12 (capturas 375/768/1440). Depois repetir no vibecoin e no criasite (item já nos docs deles). O dono quer **reorganizar os docs e o planejamento** (feito muito; `PLANEJAMENTO.md` ainda está no plano de 2026-11-29): fazer no chat de planejamento com `/hoje`.
+- **Instagram, "não deu para conferir…" (2026-12-02):** corrigido em `fila.server.ts`: conferência no limite da Meta pausa a fila 1 h sem gravar erro; "incerto" conta tentativa e para em 3 com pedido de conferência manual (TikTok igual). Falta ver em produção se a fila volta a andar (`docker logs` com `[social] uso da API` e `conferência antes =`).
+- **VPS, disco (2026-12-02):** lotou e derrubou os 4 sites; limpeza semanal agendada (`deploy-vps.md`). Falta um alerta de disco acima de 80%.
 - **Juntar menus do /admin: FEITO NO CÓDIGO (2026-12-02; falta AM10–AM12)** em [admin-menus.md](admin-menus.md). Executar AM0–AM14 na ordem
   (AM3, AM6 e AM8 são a parte visual; seguir os tokens e classes do plano). Nenhum endereço muda; sem migration. As 6
   perguntas do fim do plano seguem as recomendações até o dono dizer outra coisa. Depois de aprovado no ar, levar para
