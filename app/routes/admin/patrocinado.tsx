@@ -62,7 +62,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     mail: mailConfigured(),
     precos,
     padrao: TABELA_PADRAO,
-    modelos: modelosDeResposta(SITE.url, aPartirDe(precos)).map((m) => ({ ...m, html: modeloHtml(m.texto, SITE.url, SITE.email) })),
+    modelos: modelosDeResposta(SITE.url, precos).map((m) => ({ ...m, html: modeloHtml(m.texto, SITE.url, SITE.email) })),
     assinatura: assinaturaHtml(SITE.url, SITE.email),
     kit: await lerManual(),
     kitAtivo: await kitAtivo(),

@@ -34,11 +34,14 @@ export const PACOTES: Record<
   Pacote,
   { nome: string; centavos: number; minPalavras: number; maxPalavras: number; minImagens: number; maxImagens: number; maxLinks: number }
 > = {
-  pequena: { nome: "Matéria pequena", centavos: 4990, minPalavras: 150, maxPalavras: 600, minImagens: 1, maxImagens: 2, maxLinks: 1 },
-  maior: { nome: "Matéria maior", centavos: 8990, minPalavras: 300, maxPalavras: 3000, minImagens: 1, maxImagens: 6, maxLinks: 3 },
+  pequena: { nome: "Matéria pequena", centavos: 1490, minPalavras: 150, maxPalavras: 600, minImagens: 1, maxImagens: 2, maxLinks: 1 },
+  maior: { nome: "Matéria maior", centavos: 2990, minPalavras: 300, maxPalavras: 3000, minImagens: 1, maxImagens: 6, maxLinks: 3 },
   // Vitrine do jogo: ficha + botão da loja + trailer. Os 2 links são além do link da loja (que fica só no botão).
-  vitrine: { nome: "Vitrine do jogo", centavos: 5990, minPalavras: 150, maxPalavras: 600, minImagens: 1, maxImagens: 5, maxLinks: 2 },
+  vitrine: { nome: "Vitrine do jogo", centavos: 1990, minPalavras: 150, maxPalavras: 600, minImagens: 1, maxImagens: 5, maxLinks: 2 },
 };
+
+/** Mostra o aviso "preço de lançamento" no /anuncie. Desligar quando os valores subirem (e revisar modelos.ts). */
+export const PRECO_LANCAMENTO = true;
 
 export const SECAO_VITRINE = "vitrine"; // só o pacote "vitrine" vai para cá, e ele só vai para cá
 export const ROTA_INICIO = "/anuncie/pedir";
@@ -62,9 +65,9 @@ export const EXTRAS: Record<ExtraCodigo, ExtraConfig> = {
     curto: "Destaque",
     descricao: "Sua matéria no bloco grande do topo da home.",
     opcoes: {
-      "24h": { rotulo: "24 h", horas: 24, centavos: 2490 },
-      "48h": { rotulo: "48 h", horas: 48, centavos: 4490 },
-      "72h": { rotulo: "72 h", horas: 72, centavos: 5990 },
+      "24h": { rotulo: "24 h", horas: 24, centavos: 790 },
+      "48h": { rotulo: "48 h", horas: 48, centavos: 1290 },
+      "72h": { rotulo: "72 h", horas: 72, centavos: 1790 },
     },
     capacidade: 1,
     intervaloHoras: 24,
@@ -74,9 +77,9 @@ export const EXTRAS: Record<ExtraCodigo, ExtraConfig> = {
     curto: "Log",
     descricao: "Na lista ao lado do destaque, sempre em 3º lugar.",
     opcoes: {
-      "24h": { rotulo: "24 h", horas: 24, centavos: 990 },
-      "48h": { rotulo: "48 h", horas: 48, centavos: 1790 },
-      "72h": { rotulo: "72 h", horas: 72, centavos: 2490 },
+      "24h": { rotulo: "24 h", horas: 24, centavos: 390 },
+      "48h": { rotulo: "48 h", horas: 48, centavos: 590 },
+      "72h": { rotulo: "72 h", horas: 72, centavos: 790 },
     },
     capacidade: 1,
     intervaloHoras: 0,
@@ -86,9 +89,9 @@ export const EXTRAS: Record<ExtraCodigo, ExtraConfig> = {
     curto: "Lateral",
     descricao: "Card na lateral das matérias do site (fora de Reviews).",
     opcoes: {
-      "7d": { rotulo: "7 dias", horas: 7 * 24, centavos: 1490 },
-      "15d": { rotulo: "15 dias", horas: 15 * 24, centavos: 2490 },
-      "30d": { rotulo: "30 dias", horas: 30 * 24, centavos: 3990 },
+      "7d": { rotulo: "7 dias", horas: 7 * 24, centavos: 590 },
+      "15d": { rotulo: "15 dias", horas: 15 * 24, centavos: 990 },
+      "30d": { rotulo: "30 dias", horas: 30 * 24, centavos: 1490 },
     },
     capacidade: 4,
     intervaloHoras: 0,
@@ -97,7 +100,7 @@ export const EXTRAS: Record<ExtraCodigo, ExtraConfig> = {
     nome: "Botão de ação",
     curto: "Botão",
     descricao: "Botão grande no fim da sua matéria, levando ao seu link.",
-    opcoes: { sempre: { rotulo: "Enquanto estiver no ar", horas: null, centavos: 990 } },
+    opcoes: { sempre: { rotulo: "Enquanto estiver no ar", horas: null, centavos: 390 } },
     capacidade: null,
     intervaloHoras: 0,
     soNaoVitrine: true,
@@ -119,8 +122,8 @@ export const PLATAFORMAS_VITRINE: { id: string; rotulo: string; postPlataforma?:
 
 export const DURACOES: Record<Duracao, { nome: string; extraCentavos: number; meses: number | null }> = {
   "6m": { nome: "6 meses", extraCentavos: 0, meses: 6 },
-  "12m": { nome: "12 meses", extraCentavos: 1990, meses: 12 },
-  perm: { nome: "Permanente", extraCentavos: 3990, meses: null },
+  "12m": { nome: "12 meses", extraCentavos: 790, meses: 12 },
+  perm: { nome: "Permanente", extraCentavos: 1490, meses: null },
 };
 
 export const MOTIVOS_AJUSTE: Motivo[] = [

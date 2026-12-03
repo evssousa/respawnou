@@ -20,7 +20,7 @@ export interface TabelaPrecos {
 export const TABELA_PADRAO: TabelaPrecos = {
   pacotes: { pequena: PACOTES.pequena.centavos, maior: PACOTES.maior.centavos, vitrine: PACOTES.vitrine.centavos },
   duracoes: { "6m": DURACOES["6m"].extraCentavos, "12m": DURACOES["12m"].extraCentavos, perm: DURACOES.perm.extraCentavos },
-  prorrogacao: { "6m": 1990, "12m": 3490, perm: 3990 },
+  prorrogacao: { "6m": 790, "12m": 1290, perm: 1490 },
   extras: Object.fromEntries(
     CODIGOS_EXTRA.map((c) => [c, Object.fromEntries(Object.entries(EXTRAS[c].opcoes).map(([k, o]) => [k, o.centavos]))]),
   ) as TabelaPrecos["extras"],

@@ -2,6 +2,13 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-12-03: preço de lançamento do patrocinado
+
+Quem entrou em contato achou caro e não houve cliente. Padrão novo (config.ts/precos.ts): pequena R$ 14,90, Vitrine
+R$ 19,90, maior R$ 29,90; 12 meses + 7,90, permanente + 14,90; extras de R$ 3,90 a 17,90. É o piso recomendado: menos que
+isso não paga o tempo de análise e passa pouca confiança. Aviso no /anuncie pela chave `PRECO_LANCAMENTO`; modelos de
+resposta reescritos, com dois novos (desenvolvedor independente e voltar a quem achou caro).
+
 ## 2026-12-02 — Juntar os menus do /admin em 5, sem mudar endereços (`admin-menus.md`)
 
 - **Dono:** juntar menus que tratam da mesma coisa (Painel + Visitas; Instagram + TikTok + Vídeos; Patrocinado + Receita;

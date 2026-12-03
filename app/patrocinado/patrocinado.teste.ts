@@ -23,8 +23,8 @@ assert.deepEqual(termosRecusados("betting não, mas o alfabeto sim"), []); // "b
 assert.equal(validarEnvio({ ...base, texto: palavras(200) }).length, 0);
 assert.equal(validarEnvio({ ...base, texto: palavras(100) }).length, 1);
 
-assert.equal(precoCentavos("maior", "12m"), 10980);
-assert.equal(precoCentavos("pequena", "6m"), 4990);
+assert.equal(precoCentavos("maior", "12m"), 3780);
+assert.equal(precoCentavos("pequena", "6m"), 1490);
 assert.equal(formatarReais(10980), "R$ 109,80");
 assert.equal(lerReais("1,00"), 100);
 assert.equal(lerReais("R$ 1.049,90"), 104990);
@@ -54,10 +54,10 @@ assert.equal((textoParaBlocos("A\n\n[imagem 3]", ids, img)[1] as { src: string }
 assert.equal(tirarMarca("A\n\n[imagem:bb22]\n\nB", "bb22.webp"), "A\n\nB");
 
 // v2: preços com Vitrine e extras.
-assert.equal(precoCentavos("vitrine", "6m"), 5990);
+assert.equal(precoCentavos("vitrine", "6m"), 1990);
 assert.equal(
   precoCentavos("maior", "12m", TABELA_PADRAO, [{ codigo: "home_principal", opcao: "24h" }, { codigo: "botao", opcao: "sempre" }]),
-  8990 + 1990 + 2490 + 990,
+  2990 + 790 + 790 + 390,
 );
 
 // v2: agenda dos extras (proximaVaga).

@@ -8,7 +8,7 @@ import { seo } from "~/lib/seo";
 import { SITE } from "~/lib/site";
 import { ASSUNTO, KIT, PARCERIAS_ATIVAS } from "~/midia-kit/config";
 import { mailtoKit, mesAnoBR, todayInBrazil } from "~/midia-kit/regras";
-import { EDITORIAS, FRASE_FATURA, RESPOSTA_DIAS_UTEIS, ROTA_INICIO } from "~/patrocinado/config";
+import { EDITORIAS, FRASE_FATURA, PRECO_LANCAMENTO, RESPOSTA_DIAS_UTEIS, ROTA_INICIO } from "~/patrocinado/config";
 import { aPartirDe, formatarReais } from "~/patrocinado/precos";
 import { carregarPrecos } from "~/patrocinado/precos.server";
 import { kitAtivo } from "~/midia-kit/manual.server";
@@ -21,7 +21,7 @@ export const loader = async () => {
 export const meta = ({ loaderData }: Route.MetaArgs) =>
   seo({
     title: "Anuncie: matéria patrocinada, preços e regras",
-    description: `Anuncie no ${SITE.name}: matéria patrocinada a partir de ${formatarReais(loaderData?.aPartir ?? 4990)}, com preço fechado, regras do conteúdo pago e como contratar.`,
+    description: `Anuncie no ${SITE.name}: matéria patrocinada a partir de ${formatarReais(loaderData?.aPartir ?? 1490)}${PRECO_LANCAMENTO ? " (preço de lançamento)" : ""}, preço fechado, regras do conteúdo pago e como contratar.`,
     path: "/anuncie",
   });
 
@@ -150,6 +150,12 @@ export default function Advertise({ loaderData }: Route.ComponentProps) {
           Você envia o texto, as imagens e os links; a redação revisa e, se aprovar, você paga e a matéria entra no ar marcada como publicidade, na
           editoria que escolher.
         </p>
+        {PRECO_LANCAMENTO && (
+          <p className="chs flex max-w-[65ch] flex-col gap-1 border border-acc bg-ink-2 p-4 text-[15px] text-paper">
+            <span className="font-mono text-xs font-bold text-acc">&gt; PREÇO DE LANÇAMENTO</span>
+            O site está começando e os valores desta fase são menores. Pedido aprovado mantém o valor aprovado.
+          </p>
+        )}
         <div id="pacotes">
           <PacotesPatrocinado precos={precos} />
         </div>
