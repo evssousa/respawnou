@@ -414,8 +414,7 @@ function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaP
         </div>
       )}
       {aberto && (
-        <Form method="post" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <input type="hidden" name="intent" value="precos" />
+        <Form key={JSON.stringify(precos)} method="post" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {campos.map(([k, nome, v, pd]) => (
             <Field key={k} label={nome} hint={`padrão ${formatarReais(pd)}`}>
               <input name={k} defaultValue={reais(v)} inputMode="decimal" required className={inputCls} />
@@ -440,7 +439,8 @@ function Precos({ precos, padrao, msg }: { precos: TabelaPrecos; padrao: TabelaP
             ))}
           </div>
           <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
-            <Button tone="primary">Salvar preços</Button>
+            {/* o intent fica nos botões: um campo escondido com o mesmo nome venceria o do "Voltar ao padrão" */}
+            <Button tone="primary" name="intent" value="precos">Salvar preços</Button>
             <Button name="intent" value="precos_padrao" formNoValidate>
               Voltar ao padrão
             </Button>
