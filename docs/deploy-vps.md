@@ -53,5 +53,5 @@ Em 2026-12-02 o disco de 50 GB lotou (cache de build e imagens antigas dos deplo
 - **Prevenção:** `/etc/cron.d/docker-limpeza` roda todo domingo às 03:30 UTC (00:30 de Brasília) essas duas limpezas e grava em `/var/log/docker-limpeza.log`. Não mexe em volumes, banco nem mídia.
 - **Se os sites caírem de novo com 503:** `ssh` → `df -h /` e `docker system df`. Disco cheio = rodar a limpeza acima e `docker restart` no banco/Redis do Coolify, depois no Coolify, proxy e apps.
 - Consequência: não há imagens antigas guardadas, então "voltar à versão anterior" refaz o build.
-- Pendência: um alerta de disco acima de 80% ainda não existe; conferir `df -h /` de vez em quando (o volume `media` e os vídeos também crescem).
+- **Alerta (2026-12-03):** `scripts/vps/alerta-disco.sh`, instalado em `/usr/local/bin/alerta-disco`, roda de hora em hora (`/etc/cron.d/alerta-disco`, minuto 17; log em `/var/log/alerta-disco.log`). Com o disco em 80% ou mais, manda e-mail para `contato@respawnou.com.br` (no máximo 1 a cada 24 h) pelo SMTP do app do respawnou, lendo a senha do contêiner na hora. Teste: `LIMITE=1 /usr/local/bin/alerta-disco`. Mudou o script: copiar de novo para o servidor (o deploy não faz isso). Se o servidor inteiro cair, não há aviso.
 
