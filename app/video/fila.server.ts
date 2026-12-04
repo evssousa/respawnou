@@ -27,7 +27,7 @@ import { dicionarioCompleto } from "./pronuncia.server";
 import { dadosDaSerie, dicaDoPost, rotuloDaSerie, serieDeCalendario, serieDoFormato } from "./series.server";
 import { termosDeDestaque, type FatosVideo } from "./cartoes";
 import { fatosDe } from "./fatos.server";
-import { gerarRoteiro, imagensDisponiveis, validarRoteiro } from "./roteiro.server";
+import { gerarRoteiro, imagensDisponiveis, RoteiroForaDoTamanho, validarRoteiro } from "./roteiro.server";
 
 export type StatusVideo = "aguardando" | "aprovado" | "gerando" | "pronto" | "falhou" | "descartado";
 
@@ -177,6 +177,13 @@ export async function gerarRoteiroDoJob(id: number): Promise<string> {
       return aviso;
     }
     tentativasGemini.delete(id);
+    // Roteiro fora do tamanho: guarda o texto como rascunho (sem passar por cima de um roteiro que já era válido).
+    // Notícia quente sai sem revisão, então não guarda rascunho.
+    if (err instanceof RoteiroForaDoTamanho && job.serie !== "quente" && (!job.script || !validarRoteiro(job.script, job.images.length, e.section, job.facts as FatosVideo | null, job.serie ?? "").ok)) {
+      await exec("UPDATE video_jobs SET script = ?, status = 'falhou', error = ?, progress = NULL WHERE id = ?", [JSON.stringify(err.rascunho), bruto.slice(0, 400), id]);
+      if (!job.script) await trailerAutomatico(id);
+      return bruto;
+    }
     const msg = bruto.slice(0, 400);
     await exec("UPDATE video_jobs SET status = 'falhou', error = ?, progress = NULL WHERE id = ?", [msg, id]);
     return msg;

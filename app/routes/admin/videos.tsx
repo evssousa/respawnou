@@ -20,7 +20,7 @@ import { lerPronuncia, salvarPronuncia } from "~/video/pronuncia.server";
 import { ehFocoManual, foco as focoValido, FOCOS, ROTULO_FOCO } from "~/social/core/overrides";
 import type { Foco } from "~/social/tipos";
 import type { PreviaVoz } from "~/video/fila.server";
-import { ENERGIA_VOZ, perfilDaSecao, SECOES_VOZ, serieAtiva, VIDEO, type VideoConfig } from "~/video/config";
+import { ENERGIA_VOZ, perfilDoJob, SECOES_VOZ, serieAtiva, VIDEO, type VideoConfig } from "~/video/config";
 import { lerConfig, salvarConfig } from "~/video/config.server";
 import { ErroUpload } from "~/social/server/uploads.server";
 import { getContaTikTok } from "~/social/server/tiktok-conta.server";
@@ -762,7 +762,7 @@ function CenaLinha({ i, c, fala, onFala, images, focus, max, jobId, fatos, usado
 }
 
 function CartaoJob({ j, cfg, busy, dicionario, previa, tiktok }: { j: Job; cfg: VideoConfig; busy: boolean; dicionario: ItemPronuncia[]; previa: PreviaVoz | null; tiktok: { conectado: boolean; linha?: { status: string; permalink: string | null } } }) {
-  const perfil = perfilDaSecao(j.section ?? "");
+  const perfil = perfilDoJob(j.section ?? "", j.serie ?? "");
   const r = j.script;
   const palavras = r ? palavrasDoRoteiro(r) : 0;
   const chars = r ? caracteresDoRoteiro(r, dicionario) : 0;

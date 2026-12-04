@@ -55,7 +55,7 @@ function fatos(e: EntradaSocial): string {
 const BLOCO_SERIE: Record<string, string> = {
   "gratis-semana": "- SÉRIE Grátis da semana: faça EXATAMENTE uma cena por jogo da lista DADOS (Grátis 0, Grátis 1...), na mesma ordem. Cada fala diz o nome do jogo, a loja e até quando está grátis; o preço normal se houver. O gancho resume quantos jogos estão grátis.",
   "lancamentos-semana": "- SÉRIE Lançamentos da semana: faça EXATAMENTE uma cena por dia da lista DADOS (Dia 0, Dia 1...), na mesma ordem, dizendo o dia e os jogos que saem (até 3 nomes). O gancho diz quantos lançamentos tem e o destaque da semana.",
-  "review-60": "- SÉRIE Review em 60 s: faça EXATAMENTE 4 cenas: (1) o jogo e a nota média da crítica com o número de veículos; (2) o que a crítica mais elogia; (3) o que a crítica mais critica; (4) o veredito e onde jogar ou o preço.",
+  "review-60": "- SÉRIE Review em 60 s: faça EXATAMENTE 4 cenas: (1) o jogo e a nota média da crítica com o número de veículos; (2) o que a crítica mais elogia; (3) o que a crítica mais critica; (4) o veredito e onde jogar ou o preço. Como são só 4 cenas, cada fala tem 2 ou 3 frases e de 27 a 32 palavras.",
   top5: "- SÉRIE Top 5: faça EXATAMENTE 5 cenas, uma por item da lista DADOS (Item 1 a 5), na ordem em que aparecem. Cada fala diz a posição do item (se vier #5, diga \"em quinto lugar\"; se vier 01, \"número um\") e por que ele está na lista, só com o que o texto diz. O gancho apresenta o tema da lista.",
 };
 
@@ -113,7 +113,7 @@ const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, 
  * Confere o roteiro: tamanhos, cenas, índices de imagem, soma de palavras. Aceita o formato antigo (só `gancho`) e o novo
  * (`ganchos`, pergunta, destaques, cartões). Pergunta, destaques e cartões inválidos viram vazio, sem falhar o roteiro.
  */
-export function validarRoteiro(r: unknown, nImagens: number, secao = "", fatos: FatosVideo | null = null, serie = ""): { ok: true; roteiro: Roteiro } | { ok: false; erro: string } {
+export function validarRoteiro(r: unknown, nImagens: number, secao = "", fatos: FatosVideo | null = null, serie = ""): { ok: true; roteiro: Roteiro } | { ok: false; erro: string; rascunho?: Roteiro } {
   const P = perfilDoJob(secao, serie);
   const L = { ...VIDEO.limites, ...P, cenas: P.cenas, palavras: P.palavras, cena: P.cena };
   // Séries de lista: uma cena por item (jogos grátis, dias, itens do ranking).
@@ -173,7 +173,8 @@ export function validarRoteiro(r: unknown, nImagens: number, secao = "", fatos: 
       .slice(0, 6);
   }
   const n = palavrasDoRoteiro(roteiro);
-  if (n < L.palavras[0] || n > L.palavras[1]) return { ok: false, erro: `${n} palavras (precisa de ${L.palavras[0]} a ${L.palavras[1]})` };
+  // Só o tamanho falhou: o roteiro vai junto, para poder ser ampliado (Gemini) ou completado pelo dono.
+  if (n < L.palavras[0] || n > L.palavras[1]) return { ok: false, erro: `${n} palavras (precisa de ${L.palavras[0]} a ${L.palavras[1]})`, rascunho: roteiro };
   return { ok: true, roteiro };
 }
 
@@ -198,7 +199,19 @@ export function reforcarCartoes(r: Roteiro, fatos: FatosVideo | null, serie = ""
   return { ...r, cenas };
 }
 
-/** Pede o roteiro ao Gemini. 1 tentativa só (o dono pode pedir outro). Lança erro com a razão se não passar na validação. */
+/** Nem com as correções o roteiro coube na faixa de palavras: leva o texto junto, para o dono completar em vez de perder. */
+export class RoteiroForaDoTamanho extends Error {
+  constructor(
+    message: string,
+    readonly rascunho: Roteiro,
+  ) {
+    super(message);
+  }
+}
+
+const CORRECOES = 2;
+
+/** Pede o roteiro ao Gemini, com até 2 correções em cima do próprio texto. Lança erro com a razão se não passar na validação. */
 export async function gerarRoteiro(e: EntradaSocial, imagens: Imagem[], fatosVideo: FatosVideo | null = null, serie = ""): Promise<Roteiro> {
   const dados = serie ? dadosDoPrompt(fatosVideo) || fatos(e) : fatos(e);
   const cartoes = cartoesDisponiveis(fatosVideo, serie);
@@ -217,18 +230,43 @@ ${imagens.map((x, i) => `${i}: ${x.alt}`).join("\n")}`;
   const modelos = [process.env.GEMINI_MODEL_VIDEO, "gemini-3.5-flash-lite", "gemini-3.8-flash"].filter(Boolean) as string[];
   const { data } = await generateJson<unknown>({ system: systemDoPerfil(e.section, serie), prompt, schema: schemaDoJob(cartoes), temperature: 0.6, modelos });
   let v = validarRoteiro(data, imagens.length, e.section, fatosVideo, serie);
-  if (!v.ok && !/vazio/.test(v.erro)) {
-    // Uma única correção: devolve o motivo ao Gemini (ex.: "62 palavras, precisa de 70 a 140") e pede de novo.
-    const { data: data2 } = await generateJson<unknown>({
-      system: systemDoPerfil(e.section, serie),
-      prompt: `${prompt}\n\nCORREÇÃO OBRIGATÓRIA: o roteiro que você mandou foi recusado: ${v.erro}. Escreva de novo, corrigindo exatamente isso e mantendo todas as outras regras.`,
-      schema: schemaDoJob(cartoes),
-      temperature: 0.5,
-      modelos,
-    });
-    v = validarRoteiro(data2, imagens.length, e.section, fatosVideo, serie);
+  let anterior: unknown = data;
+  let rascunho = v.ok ? undefined : v.rascunho;
+  for (let i = 0; i < CORRECOES && !v.ok && !/vazio/.test(v.erro); i++) {
+    // Devolve o motivo E o roteiro recusado: sem o texto, o Gemini escrevia outro do zero, curto de novo.
+    const [min, max] = perfilDoJob(e.section, serie).palavras;
+    const n = v.rascunho ? palavrasDoRoteiro(v.rascunho) : null;
+    const ajuste =
+      n === null
+        ? "Corrija exatamente isso."
+        : n < min
+          ? `AMPLIE as falas deste mesmo roteiro: faltam pelo menos ${min - n} palavras (mire ${Math.round((min + max) / 2)} no total). Acrescente detalhes que estão no texto da matéria, sem inventar e sem encher linguiça.`
+          : `ENCURTE as falas deste mesmo roteiro: sobram pelo menos ${n - max} palavras (mire ${Math.round((min + max) / 2)} no total).`;
+    try {
+      ({ data: anterior } = await generateJson<unknown>({
+        system: systemDoPerfil(e.section, serie),
+        prompt: `${prompt}\n\nROTEIRO RECUSADO\n${JSON.stringify(anterior)}\n\nCORREÇÃO OBRIGATÓRIA: ${v.erro}. ${ajuste} Mantenha todas as outras regras.`,
+        schema: schemaDoJob(cartoes),
+        temperature: 0.5,
+        modelos,
+      }));
+    } catch (err) {
+      if (rascunho) break; // já há um texto para o dono completar: não troca por um erro de cota ou sobrecarga
+      throw err;
+    }
+    v = validarRoteiro(anterior, imagens.length, e.section, fatosVideo, serie);
+    // Guarda o texto que chegou mais perto da faixa.
+    if (!v.ok && v.rascunho && (!rascunho || Math.abs(palavrasDoRoteiro(v.rascunho) - min) < Math.abs(palavrasDoRoteiro(rascunho) - min))) rascunho = v.rascunho;
   }
-  if (!v.ok) throw new Error(`roteiro inválido: ${v.erro}`);
+  if (!v.ok) {
+    if (!rascunho) throw new Error(`roteiro inválido: ${v.erro}`);
+    const [min, max] = perfilDoJob(e.section, serie).palavras;
+    const r = reforcarCartoes(rascunho, fatosVideo, serie);
+    throw new RoteiroForaDoTamanho(
+      `O roteiro ficou com ${palavrasDoRoteiro(rascunho)} palavras (a faixa é de ${min} a ${max}). Guardei o texto abaixo: complete e salve, aprove assim mesmo ou peça outro.`,
+      serie && fatosVideo ? normalizarSerie(r, serie, fatosVideo, imagens) : r,
+    );
+  }
   const r = reforcarCartoes(v.roteiro, fatosVideo, serie);
   return serie && fatosVideo ? normalizarSerie(r, serie, fatosVideo, imagens) : r;
 }

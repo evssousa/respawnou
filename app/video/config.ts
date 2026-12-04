@@ -16,7 +16,7 @@ export const VIDEO = {
     /** Séries: estrutura fixa (cenas contadas pela série; o roteiro precisa bater com o número de itens). */
     gratis: { rotulo: "30 a 60 s", cenas: [2, 5] as const, palavras: [70, 140] as const, cena: 200, alvoPalavras: "entre 85 e 130" },
     semana: { rotulo: "35 a 60 s", cenas: [2, 6] as const, palavras: [80, 140] as const, cena: 200, alvoPalavras: "entre 90 e 130" },
-    review60: { rotulo: "50 a 60 s", cenas: [4, 4] as const, palavras: [125, 150] as const, cena: 220, alvoPalavras: "entre 130 e 145" },
+    review60: { rotulo: "40 a 60 s", cenas: [4, 4] as const, palavras: [100, 150] as const, cena: 260, alvoPalavras: "entre 120 e 140" },
     top5: { rotulo: "50 a 75 s", cenas: [5, 5] as const, palavras: [120, 180] as const, cena: 220, alvoPalavras: "entre 130 e 170" },
   },
   /** Voz: pausa (s) antes de preço, nota e data para a pessoa acompanhar o número; 0 desliga. No máximo 4 por vídeo. */
