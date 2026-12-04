@@ -21,6 +21,7 @@ export const MENUS: Grupo[] = [
       { id: "geral", rotulo: "Visão geral", to: "/admin/redes", prefixos: ["/admin/redes"] },
       { id: "instagram", rotulo: "Instagram", to: "/admin/instagram", prefixos: ["/admin/instagram"] },
       { id: "tiktok", rotulo: "TikTok", to: "/admin/tiktok", prefixos: ["/admin/tiktok"] },
+      { id: "agenda", rotulo: "Agenda", to: "/admin/videos/agenda", prefixos: ["/admin/videos/agenda"] },
       { id: "videos", rotulo: "Vídeos", to: "/admin/videos", prefixos: ["/admin/videos"] },
     ],
   },

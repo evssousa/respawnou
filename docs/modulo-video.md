@@ -98,3 +98,5 @@ social (Instagram) funcionando.
 - Teste de ponta a ponta com voz falsa: `scripts/video/teste-local.ts` (imprime o tempo de cada fase).
 - Não coberto por teste automático: voz real da ElevenLabs, Gemini real, Instagram real e a hospedagem. Confira no primeiro
   vídeo de cada site.
+
+**Agenda (`app/video/agenda/`, 2026-12-03):** módulo copiável; adaptar `textos.ts` (ver `agenda-videos.md`).

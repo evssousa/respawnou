@@ -68,6 +68,7 @@ export default [
       route("instagram", "routes/admin/instagram.tsx"),
       route("tiktok", "routes/admin/tiktok.tsx"),
       route("videos", "routes/admin/videos.tsx"),
+      route("videos/agenda", "routes/admin/videos-agenda.tsx", { id: "admin-videos-agenda" }),
       route("videos/longos", "routes/admin/videos-longos.tsx", { id: "admin-videos-longos" }),
       route("videos/longos/:id", "routes/admin/videos-longos.tsx", { id: "admin-videos-longo" }),
       route("videos/youtube", "routes/admin/videos-youtube.tsx", { id: "admin-videos-youtube" }),

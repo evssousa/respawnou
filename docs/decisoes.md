@@ -2,6 +2,16 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-12-03: agenda de vídeos no painel (`agenda-videos.md`)
+
+- **O quê:** cartão "Hoje nos vídeos" no Painel e aba "Agenda" (`/admin/videos/agenda`) que dizem o que fazer hoje, como
+  (passos + botão para a tela certa), o que sai sozinho e os próximos dias.
+- **Por quê:** o dono se perde no painel e o calendário (Decisão 10) só existia no código.
+- **Como:** tudo derivado de `MARCA.video.longo.calendario`/`MARCA.video.quente` e do estado de `video_longos`, `video_jobs`
+  e `social_posts`; **sem migration e sem checklist manual** ("feito" vem do banco, inclusive "Já publiquei"/"Já postei").
+  Núcleo puro e copiável em `app/video/agenda/` (textos do site em `textos.ts`). Lista de missão, não grade de calendário,
+  para funcionar no celular.
+
 ## 2026-12-03: preço de lançamento do patrocinado
 
 Quem entrou em contato achou caro e não houve cliente. Padrão novo (config.ts/precos.ts): pequena R$ 14,90, Vitrine

@@ -8,13 +8,15 @@ import { requireAdmin } from "~/lib/admin/auth.server";
 import { dashboard, getSettings } from "~/lib/admin/data.server";
 import { carregarVisitas } from "~/lib/admin/visitas-loader.server";
 import { Painel as PainelVisitas } from "~/visitas/ui/Painel";
+import { carregarAgenda } from "~/video/agenda/agenda.server";
+import { HojeNosVideos } from "~/video/agenda/ui/HojeNosVideos";
 
 export const meta = () => adminMeta("Painel");
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const [d, settings, visitas] = await Promise.all([dashboard(), getSettings(), carregarVisitas(request)]);
-  return { ...d, settings, visitas };
+  const [d, settings, visitas, agenda] = await Promise.all([dashboard(), getSettings(), carregarVisitas(request), carregarAgenda().catch(() => null)]);
+  return { ...d, settings, visitas, agenda };
 }
 
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
@@ -31,6 +33,8 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
         <Stat label="Total no ar" value={d.posts.total} />
         <Stat label="Pautas na fila (48 h)" value={d.queue.fresh} tone={d.queue.fresh === 0 ? "warn" : undefined} />
       </div>
+
+      {d.agenda && <HojeNosVideos agenda={d.agenda} />}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Últimas execuções do robô">

@@ -10,6 +10,8 @@ assert.equal(t("/admin/materias/12"), "materias/-");
 assert.equal(t("/admin/redes"), "redes/geral");
 assert.equal(t("/admin/videos/youtube/novo"), "redes/videos");
 assert.equal(t("/admin/tiktok"), "redes/tiktok");
+assert.equal(t("/admin/videos/agenda"), "redes/agenda");
+assert.equal(t("/admin/videos"), "redes/videos");
 assert.equal(t("/admin/instagram"), "redes/instagram");
 assert.equal(t("/admin/patrocinado/7"), "anuncios/patrocinado");
 assert.equal(t("/admin/receita"), "anuncios/receita");
