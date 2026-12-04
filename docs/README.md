@@ -123,6 +123,10 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Vertical sem enviar material (incluído pelo dono em 03/12 para domingo 06/12; ele só faz vídeo com movimento, imagem parada engaja pouco):**
+  0. Medir primeiro: quantas notícias recentes têm jogo na Steam com trailer (e quantas têm YouTube incorporado); conferir no ar se o vídeo do YouTube da matéria funciona (yt-dlp). Se a fatia for pequena, o foco vira achar mais trailers.
+  1. Selo "Tem trailer" na lista de matérias. 2. Escolha automática (vertical diário e Resumo) só/primeiro entre matérias com trailer. 3. Ligar o jogo da Steam à matéria quando o robô publica. 4. Reels dos cortes saindo sozinhos no dia marcado (hoje só pelo botão).
+  Limites: créditos da ElevenLabs não comportam um vertical diário além de Resumos, Listas e quentes; jogos fora da Steam dependem do YouTube da matéria; não baixar vídeo de outros canais (direitos).
 - **AdSense recusado em 2026-12-03: "Requer atenção, conteúdo de baixo valor". Não pedir nova revisão antes do plano abaixo (meta: fim de dezembro).** Medido no dia: 118 matérias publicadas em 22 dias, todas do robô (84 notícias), mediana ~470 palavras, nenhuma abaixo de 350; `/plataforma/*` ~135 palavras, `/autores` ~22; fichas ~340–400; sitemap com 190 endereços.
   1. (domingo, P) noindex e fora do sitemap: `/plataforma/*`, `/autores`, fichas sem matéria nem texto próprio.
   2. (domingo, P) robô: menos notícias reescritas (2 por dia) e prioridade a guias e artigos com dado próprio (preço em reais, requisitos, PT-BR, calendário).
