@@ -77,7 +77,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 | 4 | Search Console, relatório de Páginas (2026-11-16, dado de 12/11): 33 indexadas, 33 não indexadas (26 noindex de propósito, 1 redirecionamento, 6 "rastreada, mas não indexada") | ✅ |
 | 4 | Acompanhar o Bing (Sitemaps) e o crescimento das indexadas | ⏳ |
 | 4 | Anúncios preparados no código: locais/formatos, `<AdSlot>`, IDs no `/admin/config`, modo "ver espaços" (anuncios.md, fase A) | ✅ 2026-11-22 |
-| 4 | Pedido do AdSense (checklist em adsense.md): pedido de revisão feito em 2026-11-22; `ads.txt` e sitemap conferidos no ar em 2026-11-24 (136 endereços, 15 fichas liberadas) | ⏳ aguardando resposta do Google (03/12: status "Preparando", sem avisos; `ads.txt` e script conferidos no ar; se seguir assim em 20/12, rever) |
+| 4 | Pedido do AdSense (checklist em adsense.md): pedido de revisão feito em 2026-11-22; `ads.txt` e sitemap conferidos no ar em 2026-11-24 (136 endereços, 15 fichas liberadas) | ❌ recusado em 03/12 à noite: "conteúdo de baixo valor" (ver Próximos passos). Antes (03/12: status "Preparando", sem avisos; `ads.txt` e script conferidos no ar; se seguir assim em 20/12, rever) |
 | 4 | Ao aprovar: painel do AdSense (automáticos desligados, 4 blocos, exclusão `/arcade/*`, categorias, CMP Europa) — anuncios.md fase C | 💤 dono |
 | 4 | Cadastrar `ADSENSE_CLIENT` no hPanel ao se inscrever no AdSense | 💤 dono |
 | 4 | **Google Analytics 4** com consentimento por categoria (módulo `app/analytics/` copiado do animeprofile; `GA_MEASUREMENT_ID=G-SDG7DBP241` no Coolify; banner em 2 camadas; textos de Cookies e Privacidade) | ✅ 2026-11-28 |
@@ -123,6 +123,12 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **AdSense recusado em 2026-12-03: "Requer atenção, conteúdo de baixo valor". Não pedir nova revisão antes do plano abaixo (meta: fim de dezembro).** Medido no dia: 118 matérias publicadas em 22 dias, todas do robô (84 notícias), mediana ~470 palavras, nenhuma abaixo de 350; `/plataforma/*` ~135 palavras, `/autores` ~22; fichas ~340–400; sitemap com 190 endereços.
+  1. (domingo, P) noindex e fora do sitemap: `/plataforma/*`, `/autores`, fichas sem matéria nem texto próprio.
+  2. (domingo, P) robô: menos notícias reescritas (2 por dia) e prioridade a guias e artigos com dado próprio (preço em reais, requisitos, PT-BR, calendário).
+  3. (dono, o que mais pesa) 8 a 10 textos com experiência própria em 3 semanas (jogou, testou, opinião, capturas próprias), 2 a 3 por semana; o Claude ajuda a estruturar sem inventar experiência.
+  4. (domingo, M) planejar: revisar as matérias mais fracas (ampliar, juntar ou arquivar) e mostrar na `/redacao` quem é o responsável real.
+  5. Depois de 3 a 4 semanas, conferir indexação no Search Console e só então pedir a revisão.
 - **Agenda de vídeos no painel: feita em 2026-12-03** (`agenda-videos.md`, AV1–AV9): cartão "Hoje nos vídeos" no Painel e aba Redes Sociais → Agenda. Falta o dono conferir no ar (celular e computador).
 - **Vídeo vertical, roteiro curto: corrigido em 2026-12-03:** até 2 correções que devolvem ao Gemini o próprio texto com quantas palavras faltam; se ainda não couber, o texto fica salvo no job para o dono completar ou aprovar; Review em 60 s passou a aceitar 100 a 150 palavras (antes 125) com falas de até 260 caracteres. Falta ver num vídeo real.
 - **Vídeo, "aprovar sozinho" (achado em 2026-12-03, lendo o código; P):** em `escolherDoDia` (`app/video/fila.server.ts`) o `aprovar` roda logo depois do `criarJob`, quando o roteiro ainda está sendo gerado em segundo plano, então não aprova nada. Confirmar e aprovar no fim de `gerarRoteiroDoJob`.
