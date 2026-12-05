@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MARCA } from "~/marca";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/post-edit";
 import { criarJobDoFormato } from "~/video/fila.server";
@@ -270,16 +271,18 @@ export default function AdminPostEdit({ loaderData, actionData }: Route.Componen
                   <Button name="intent" value="video" disabled={busy}>
                     Fazer vídeo desta matéria
                   </Button>
-                  <Button
-                    name="intent"
-                    value="quente"
-                    disabled={busy}
-                    onClick={(e) => {
-                      if (!confirm("Notícia quente: o vídeo vertical com o trailer da Steam sai SEM a sua revisão (o sistema confere números e rumor e aprova sozinho). Continuar?")) e.preventDefault();
-                    }}
-                  >
-                    Notícia quente (sai sem revisão)
-                  </Button>
+                  {MARCA.video.quente.ligado && (
+                    <Button
+                      name="intent"
+                      value="quente"
+                      disabled={busy}
+                      onClick={(e) => {
+                        if (!confirm("Notícia quente: o vídeo vertical com o trailer da Steam sai SEM a sua revisão (o sistema confere números e rumor e aprova sozinho). Continuar?")) e.preventDefault();
+                      }}
+                    >
+                      Notícia quente (sai sem revisão)
+                    </Button>
+                  )}
                 </>
               )}
               <Button name="intent" value="destaque" disabled={busy}>

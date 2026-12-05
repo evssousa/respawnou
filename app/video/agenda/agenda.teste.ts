@@ -3,7 +3,7 @@ import { MARCA } from "~/marca";
 import { agendaDaSemana, agendaDeHoje, type EstadoAgenda, type EstadoLongo } from "./agenda";
 
 const cal = MARCA.video.longo.calendario;
-const q = MARCA.video.quente;
+const q = { ...MARCA.video.quente, ligado: true }; // o teste cobre a regra mesmo com a função desligada no site
 const vazio: EstadoAgenda = { longos: [], cortes: [], quentes: [], tiktokInbox: 0 };
 const resumo = (x: Partial<EstadoLongo>): EstadoLongo => ({ id: 1, tipo: "resumo", status: "aguardando", prazoPassou: false, publicadoYT: false, criadoDia: "2026-11-28", ...x });
 const com = (l: EstadoLongo): EstadoAgenda => ({ ...vazio, longos: [l] });

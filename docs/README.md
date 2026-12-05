@@ -123,6 +123,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Notícia quente desligada pelo dono em 2026-12-05** (`MARCA.video.quente.ligado = false`: some o botão na matéria, o robô não cria e a agenda não mostra). Motivo: quer ver o roteiro e enviar o vídeo antes de sair, e o site ainda tem poucas visitas. O código fica; não religar sem ele pedir.
+
 - **Vertical sem enviar material (incluído pelo dono em 03/12 para domingo 06/12; ele só faz vídeo com movimento, imagem parada engaja pouco):**
   0. Medir primeiro: quantas notícias recentes têm jogo na Steam com trailer (e quantas têm YouTube incorporado); conferir no ar se o vídeo do YouTube da matéria funciona (yt-dlp). Se a fatia for pequena, o foco vira achar mais trailers.
   1. Selo "Tem trailer" na lista de matérias. 2. Escolha automática (vertical diário e Resumo) só/primeiro entre matérias com trailer. 3. Ligar o jogo da Steam à matéria quando o robô publica. 4. Reels dos cortes saindo sozinhos no dia marcado (hoje só pelo botão).
@@ -235,10 +237,6 @@ Em ordem (atualizado em 2026-11-22):
   plano (rota nova em paralelo, marcas do checklist no navegador, trocar notícias antes de criar, salvar rascunho com
   pendências, "fato ou rumor" à vista, nome "YouTube" no menu); sem resposta, seguem as recomendações. Depois do YP12:
   olhar as capturas (celular e computador) e aprovar a tela nova para a antiga sair.
-
-- **Vídeo horizontal, notícia quente (VH13, 2026-12-01):** testar uma vez pelo botão "Notícia quente (sai sem revisão)" na
-  edição de uma notícia com jogo da Steam: o vertical tem de sair com o trailer em cima, sem você aprovar, e entrar no
-  TikTok. Se a conferência recusar, o motivo aparece no card do vídeo. A automática começa na próxima qui/sáb da semana B.
 
 - **Vídeo horizontal, calendário (VH12, 2026-12-01):** a partir deste sábado (05/12, 3h) o Resumo aparece sozinho como
   rascunho na aba "YouTube" (em "Para você agora"): revisar e aprovar até domingo 9h (sem aprovação ele não sai; segui a recomendação da pergunta 3

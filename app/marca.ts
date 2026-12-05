@@ -186,7 +186,8 @@ export const MARCA = {
      * pelo botão na matéria). Precisa de trailer da Steam; no máximo `maxSemana` por semana; a automática só nos `dias`
      * (qui e sáb) da semana B (a sem Lista), entre `inicioHora` e `fimHora`.
      */
-    quente: { ligado: true, visitas: 150, horas: 3, maxSemana: 2, dias: [4, 6], soSemanaB: true, inicioHora: 8, fimHora: 22 },
+    // Desligada pelo dono em 05/12/2026: quer ver o roteiro e enviar o vídeo antes de sair, e o site ainda tem poucas visitas.
+    quente: { ligado: false, visitas: 150, horas: 3, maxSemana: 2, dias: [4, 6], soSemanaB: true, inicioHora: 8, fimHora: 22 },
     /** Frase fixa do fechamento (falada) e texto do botão do cartão final. */
     fechamento: "Matéria completa no Respawnou. O link está no perfil.",
     /** Fechamento quando há pergunta: a pergunta vem antes (falada e no cartão). */
