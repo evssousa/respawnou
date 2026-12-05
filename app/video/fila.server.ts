@@ -156,12 +156,19 @@ export async function gerarRoteiroDoJob(id: number): Promise<string> {
     await exec("UPDATE video_jobs SET script = ?, facts = ?, status = 'aguardando', error = NULL, progress = NULL WHERE id = ?", [JSON.stringify(roteiro), JSON.stringify(fatosVideo), id]);
     tentativasGemini.delete(id);
     // 1º roteiro: trailer automático da Steam (VH4), que liga a tela dividida. Sem jogo na Steam, segue em tela cheia.
-    if (!job.script) {
+    const primeiro = !job.script;
+    if (primeiro) {
       const t = await trailerAutomatico(id);
       if (t.startsWith("ok")) console.log(`[video] job ${id}: trailer da Steam na tela dividida`);
     }
     // Notícia quente (VH13): confere o roteiro com a validação rígida e aprova sozinha (ou recusa com o motivo).
-    if (!job.script && job.serie === "quente") await import("./longo/quente.server").then((m) => m.aprovarQuente(id));
+    if (primeiro && job.serie === "quente") await import("./longo/quente.server").then((m) => m.aprovarQuente(id));
+    // "Aprovar sozinho": só aqui, com o roteiro já salvo, e só no 1º de um vídeo da escolha automática. Lançamentos da semana
+    // cai na segunda (fora de qui/sáb/dom): nunca aprova sozinho; o dono aprova pelo painel.
+    else if (primeiro && job.origin === "auto" && job.serie !== "lancamentos-semana" && (await lerConfig()).autoApprove) {
+      const a = await aprovar(id);
+      if (a.ok) console.log(`[video] job ${id}: aprovado sozinho`);
+    }
     return "ok";
   } catch (err) {
     const bruto = String((err as Error)?.message ?? err);
@@ -818,11 +825,7 @@ export async function escolherDoDia(): Promise<string> {
   const cal = await serieDeCalendario(cfg);
   if (cal) {
     const r = await criarJob(cal.postId, "auto", cal.serie);
-    if (!("erro" in r)) {
-      // Lançamentos da semana cai na segunda (fora de qui/sáb/dom): nunca aprova sozinho; o dono aprova pelo painel.
-      if (cfg.autoApprove && cal.serie !== "lancamentos-semana") await aprovar(r.id);
-      return `job ${r.id} criado (série ${cal.serie})`;
-    }
+    if (!("erro" in r)) return `job ${r.id} criado (série ${cal.serie})`;
     console.warn(`[video] série ${cal.serie} não criou: ${r.erro}`);
   }
   const { hora, dia } = horaBR(new Date());
@@ -853,7 +856,6 @@ export async function escolherDoDia(): Promise<string> {
   let r = await criarJob(melhor.id, "auto", formato);
   if ("erro" in r && formato) r = await criarJob(melhor.id, "auto"); // sem dados para a série: vídeo avulso
   if ("erro" in r) return `não criou: ${r.erro}`;
-  if (cfg.autoApprove) await aprovar(r.id);
   return `job ${r.id} criado`;
 }
 
