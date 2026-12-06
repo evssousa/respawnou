@@ -557,13 +557,33 @@ export async function lerPreviaLongo(l: Longo): Promise<{ falas: FalaPrevia[]; g
   if (typeof v === "string") return { falas: [], gravando: null, erro: v };
   const { falas, falados } = falasFaladas(l.script, v.eleven);
   return {
-    falas: falas.map((f, i) => {
-      const chave = chaveVozLonga(falados[i], v.eleven);
-      return { id: f.id, grupo: grupoDaFala(f.id), texto: f.texto, url: existsSync(join(dirVozLonga(), `${chave}.mp3`)) ? `/media/video/longos/voz/${chave}.mp3` : null };
-    }),
+    falas: await Promise.all(
+      falas.map(async (f, i) => {
+        const chave = chaveVozLonga(falados[i], v.eleven);
+        const st = await stat(join(dirVozLonga(), `${chave}.mp3`)).catch(() => null);
+        return { id: f.id, grupo: grupoDaFala(f.id), texto: f.texto, url: st ? `/media/video/longos/voz/${chave}.mp3?v=${Math.round(st.mtimeMs)}` : null };
+      }),
+    ),
     gravando: estado?.ativo ? estado.grupo : null,
     erro: estado?.erro ?? null,
   };
+}
+
+/** Apaga a gravação de uma fala (saiu engasgada ou estranha) e grava outra tomada; gasta os créditos dessa fala. */
+export async function regravarFala(id: number, falaId: string): Promise<string> {
+  if (previas.get(id)?.ativo) return "Já estou gravando a voz deste vídeo; aguarde um instante.";
+  const l = await obterLongo(id);
+  if (!l?.script || (l.status !== "aguardando" && l.status !== "falhou")) return "Só dá para regravar enquanto o vídeo está em rascunho.";
+  const v = await vozDoLongo().catch((e) => String((e as Error).message));
+  if (typeof v === "string") return v;
+  const { falas, falados } = falasFaladas(l.script, v.eleven);
+  const i = falas.findIndex((f) => f.id === falaId);
+  if (i < 0) return "Fala não encontrada.";
+  const chave = chaveVozLonga(falados[i], v.eleven);
+  for (const ext of ["mp3", "json"]) await rm(join(dirVozLonga(), `${chave}.${ext}`), { force: true });
+  // As partes já montadas usavam a gravação antiga.
+  await rm(dirTrabalho(id), { recursive: true, force: true }).catch(() => undefined);
+  return pedirPreviaLongo(id, grupoDaFala(falaId));
 }
 
 /** Grava em segundo plano a voz de um trecho ("gancho", "b0"…, "fim") ou de "tudo". Só o que ainda não está no cache gasta crédito. */
@@ -593,6 +613,31 @@ export async function pedirPreviaLongo(id: number, grupo: string): Promise<strin
   return "ok";
 }
 
+/** Monta as 2 miniaturas (A e B) de um roteiro, baixando só os materiais do item de onde sai a arte. */
+async function renderizarMiniaturas(l: Longo, r: RoteiroLongo): Promise<{ a: Buffer; b: Buffer }> {
+  const k = indiceDaArte(r);
+  const blocos = [...r.blocos];
+  blocos[k] = await materiaisDoBloco(l, blocos[k]);
+  const { miniaturasDoLongo } = await import("./gerador-longo.server");
+  const { pngFundoGrade } = await import("../render/quadros-h.server");
+  const tmp = join(dirLongos(), "trabalho", `mini-l${l.id}-${Date.now()}`);
+  await mkdir(tmp, { recursive: true });
+  try {
+    const fundo = join(tmp, "fundo-grade.png");
+    await writeFile(fundo, await pngFundoGrade());
+    return await miniaturasDoLongo({ ...r, blocos }, (x) => x ?? "", fundo);
+  } finally {
+    await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Botão "Ver como fica": as miniaturas de verdade com o que está no formulário, sem salvar. */
+export async function previaMiniaturas(l: Longo, get: (k: string) => string | null): Promise<string[]> {
+  if (!l.script) throw new Error("Ainda não há roteiro.");
+  const m = await renderizarMiniaturas(l, aplicarFormulario(l.script, (k) => (k.startsWith("mini_") ? get(k) : null)));
+  return [m.a, m.b].map((x) => `data:image/jpeg;base64,${x.toString("base64")}`);
+}
+
 /**
  * Vídeo pronto: troca a arte e/ou as palavras das miniaturas e refaz só as 2 imagens (sem montar o vídeo de novo, 0 crédito).
  * Os arquivos ganham nome novo (o navegador e o YouTube não ficam com a versão velha em cache).
@@ -601,17 +646,8 @@ export async function refazerMiniaturas(id: number, get: (k: string) => string |
   const l = await obterLongo(id);
   if (!l?.script || l.status !== "pronto") return "Só dá para refazer as miniaturas de um vídeo pronto.";
   const novo = aplicarFormulario(l.script, (k) => (k.startsWith("mini_") ? get(k) : null));
-  const k = indiceDaArte(novo);
-  const blocos = [...novo.blocos];
-  blocos[k] = await materiaisDoBloco(l, blocos[k]);
-  const { miniaturasDoLongo } = await import("./gerador-longo.server");
-  const { pngFundoGrade } = await import("../render/quadros-h.server");
-  const tmp = join(dirLongos(), "trabalho", `mini-l${id}`);
-  await mkdir(tmp, { recursive: true });
-  try {
-    const fundo = join(tmp, "fundo-grade.png");
-    await writeFile(fundo, await pngFundoGrade());
-    const mini = await miniaturasDoLongo({ ...novo, blocos }, (x) => x ?? "", fundo);
+  const mini = await renderizarMiniaturas(l, novo);
+  {
     const rel = (l.covers[0] ?? "").replace(/^\/media\//, "").replace(/\/[^/]+$/, "") || `video/${new Date().toISOString().slice(0, 7).replace("-", "/")}`;
     const base = `l${id}-${createHash("sha1").update(`${id}-${Date.now()}`).digest("hex").slice(0, 8)}`;
     await mkdir(join(mediaDir(), rel), { recursive: true });
@@ -621,8 +657,6 @@ export async function refazerMiniaturas(id: number, get: (k: string) => string |
     await exec("UPDATE video_longos SET script = ?, covers = ? WHERE id = ? AND status = 'pronto'", [JSON.stringify(novo), JSON.stringify(covers), id]);
     for (const c of l.covers) await rm(absMedia(c), { force: true }).catch(() => undefined);
     return "ok";
-  } finally {
-    await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
@@ -659,7 +693,7 @@ async function montarLongo(l: Longo): Promise<void> {
     const v = await vozDoLongo();
     const roteiro = await materiaisDosBlocos(l, l.script);
     // Roteiro mudou desde a última tentativa: as partes montadas não servem mais.
-    const hash = createHash("sha1").update("montagem-2").update(JSON.stringify(roteiro)).update(JSON.stringify({ ...v.eleven, chave: "", cacheDir: "" })).digest("hex");
+    const hash = createHash("sha1").update("montagem-3").update(JSON.stringify(roteiro)).update(JSON.stringify({ ...v.eleven, chave: "", cacheDir: "" })).digest("hex");
     if ((await readFile(join(dir, "roteiro.hash"), "utf8").catch(() => "")) !== hash) await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, "roteiro.hash"), hash);

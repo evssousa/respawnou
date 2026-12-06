@@ -397,7 +397,7 @@ export async function miniaturasDoLongo(r: RoteiroLongo, mat: (rel?: string) => 
   const arte = escolhida ? await readFile(mat(escolhida)) : await readFile(fundo);
   // Lista sem ranking: chip "LISTA" e, no lugar do "#1" da miniatura B, quantos itens a lista tem.
   const chip = r.tipo === "resumo" ? `RESUMO #${r.edicao}` : mostraRanking(r) ? `TOP ${r.blocos.length}` : "LISTA";
-  return miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, chip, numero: mostraRanking(r) ? "#1" : String(r.blocos.length) });
+  return miniaturas({ arte, a: r.miniatura.a, destaqueA: r.miniatura.destaqueA, b: r.miniatura.b, escalaA: r.miniatura.escalaA, escalaB: r.miniatura.escalaB, chip, numero: mostraRanking(r) ? "#1" : String(r.blocos.length) });
 }
 
 /** Efeitos sonoros da parte (instantes globais). */

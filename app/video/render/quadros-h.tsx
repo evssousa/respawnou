@@ -4,7 +4,7 @@
 // Cantos retos, cores e fontes da marca. Margens seguras: 64 px nas laterais, 40 px no topo.
 import { COR, SOCIAL } from "~/social/config";
 import { cortar } from "~/social/core/texto";
-import { linhasDaMiniatura, tamanhoDoTitulo } from "./miniatura-linhas";
+import { ajustarTitulo } from "./miniatura-linhas";
 import { ANTON, MONO, caixa } from "~/social/render/ui";
 import { FONTES } from "~/social/config";
 
@@ -189,9 +189,8 @@ const LogoSelo = ({ icone }: { icone?: string }) => (
 );
 
 /** A, "palavra forte": arte em tela cheia, logo, tipo do vídeo e o título em no máximo 2 linhas (uma palavra em verde). */
-export function MiniaturaA({ arte, palavras, destaque, chip, icone }: { arte: string; palavras: string[]; destaque: number; chip: string; icone?: string }) {
-  const linhas = linhasDaMiniatura(palavras);
-  const tam = tamanhoDoTitulo(linhas);
+export function MiniaturaA({ arte, palavras, destaque, chip, icone, escala }: { arte: string; palavras: string[]; destaque: number; chip: string; icone?: string; escala?: number }) {
+  const { linhas, tam } = ajustarTitulo(palavras, escala);
   return (
     <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
       <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />
@@ -214,9 +213,8 @@ export function MiniaturaA({ arte, palavras, destaque, chip, icone }: { arte: st
 }
 
 /** B, "número": arte escurecida, "#1" gigante à direita e 2 palavras (uma por linha) à esquerda, com a logo do site. */
-export function MiniaturaB({ arte, palavras, chip, numero = "#1", icone }: { arte: string; palavras: string[]; chip: string; numero?: string; icone?: string }) {
-  const linhas = linhasDaMiniatura(palavras.slice(0, 4), 3);
-  const tam = tamanhoDoTitulo(linhas, 780, 80, 200);
+export function MiniaturaB({ arte, palavras, chip, numero = "#1", icone, escala }: { arte: string; palavras: string[]; chip: string; numero?: string; icone?: string; escala?: number }) {
+  const { linhas, tam } = ajustarTitulo(palavras.slice(0, 4), escala, { linhas: 3, larguraMax: 780, max: 200 });
   return (
     <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
       <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />

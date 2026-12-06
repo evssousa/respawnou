@@ -123,6 +123,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Vídeo do YouTube, miniatura e voz (05/12):** tamanho da letra (70% a 140%) por miniatura, "Ver como fica de verdade", "Gerar título chamativo" (Gemini, 6 opções). Voz engasgando: pausas `<break>` desligadas (`VIDEO.voz.pausaAntesNumero = 0`), "Animada" recuada para estabilidade 0,4 / estilo 0,4 / 1,06, e botão "Gravar de novo" por fala. Falta o dono ouvir; se persistir, testar outra voz ou modelo.
+
 - **Numeração do vídeo do YouTube (05/12):** excluir ou substituir um rascunho libera o número (excluídos vão para 1000000+id; publicados excluídos mantêm o número); o número de um rascunho pode ser corrigido em "Número deste vídeo". O dono corrige o #8 atual à mão.
 
 - **Vídeo do YouTube, 8 ajustes pedidos pelo dono em 05/12: no código e no ar (falta ver num vídeo real):** volume estável (o `amix` aumentava a voz a cada fala que terminava); frase de abertura do item sem repetir no 1º trecho (roteiros salvos são limpos ao ler); miniatura A até 8 palavras e B até 4; voz "Animada" mais solta (estabilidade 0,28, estilo 0,65) e roteiro pedido com mais empolgação; logo + nome no vídeo inteiro; "Enviar todos os vídeos" em Seus vídeos; ouvir a voz antes de montar (por trecho ou tudo, mesmo cache da montagem) com "Corrigir pronúncia" na própria página; imagem da miniatura escolhida entre todos os itens, com prévia de A e B. Os mínimos de palavras por item baixaram (45 no Resumo, 38 na Lista).

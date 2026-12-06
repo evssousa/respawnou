@@ -19,8 +19,8 @@ export const VIDEO = {
     review60: { rotulo: "40 a 60 s", cenas: [4, 4] as const, palavras: [100, 150] as const, cena: 260, alvoPalavras: "entre 120 e 140" },
     top5: { rotulo: "50 a 75 s", cenas: [5, 5] as const, palavras: [120, 180] as const, cena: 220, alvoPalavras: "entre 130 e 170" },
   },
-  /** Voz: pausa (s) antes de preço, nota e data para a pessoa acompanhar o número; 0 desliga. No máximo 4 por vídeo. */
-  voz: { pausaAntesNumero: 0.25 },
+  /** Voz: pausa (s) antes de preço, nota e data; 0 desliga (desligada em 2026-12-05: a marca de pausa fazia a voz engasgar). */
+  voz: { pausaAntesNumero: 0 },
   /** Música de fundo: volume da trilha e quanto ela abaixa quando alguém fala (razão do sidechain; maior = abaixa mais). */
   musica: {
     baixa: { rotulo: "Baixa", volume: 0.3, razao: 9 },
@@ -80,7 +80,7 @@ export type Energia = VideoConfig["energia"];
 export const ENERGIA_VOZ: Record<Energia, { estabilidade: number; estilo: number; velocidade: number; rotulo: string }> = {
   calma: { estabilidade: 0.6, estilo: 0, velocidade: 1, rotulo: "Calma (como era antes)" },
   normal: { estabilidade: 0.5, estilo: 0.15, velocidade: 1.03, rotulo: "Normal" },
-  animada: { estabilidade: 0.28, estilo: 0.65, velocidade: 1.08, rotulo: "Animada (recomendada)" },
+  animada: { estabilidade: 0.4, estilo: 0.4, velocidade: 1.06, rotulo: "Animada (recomendada)" },
 };
 
 export type PerfilVideo = keyof typeof VIDEO.perfis;

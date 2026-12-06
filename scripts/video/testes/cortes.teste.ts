@@ -14,7 +14,7 @@ import { fechamentoFinal, partesDoRoteiro } from "../../../app/video/roteiro";
 
 const r = JSON.parse(readFileSync("scripts/video/fixtures/resumo-exemplo.json", "utf8")) as RoteiroLongo;
 const dic = MARCA.video.pronunciaBase;
-const pausa = VIDEO.voz.pausaAntesNumero;
+const pausa = 0.25; // o site desliga a pausa (a voz engasgava); o teste cobre a regra com ela ligada
 // Números em vários blocos (pausas antes de número) para pegar o teto de pausas por grupo.
 r.blocos.forEach((b, i) => (b.cenas[0].fala = `${b.cenas[0].fala} Custa R$ ${49 + i},90 desde 12/03 e tem nota ${80 + i}.`));
 r.blocos[0].fatos = { ...(r.blocos[0].fatos ?? {}), preco: "R$ 49,90", status: { valor: "rumor", fonte: "X" } };

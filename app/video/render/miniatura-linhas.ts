@@ -43,3 +43,27 @@ export function tamanhoDoTitulo(linhas: PalavraDaLinha[][], larguraMax = 1150, m
   const naAltura = Math.floor(540 / Math.max(1, linhas.length));
   return Math.max(min, Math.min(max, naAltura, Math.floor(larguraMax / (maior * 0.5))));
 }
+
+export const ESCALA = { min: 0.7, max: 1.4, passo: 0.1 } as const;
+export const limitarEscala = (v: number) => (Number.isFinite(v) ? Math.round(Math.max(ESCALA.min, Math.min(ESCALA.max, v)) * 10) / 10 : 1);
+
+/**
+ * Linhas e tamanho com o ajuste do dono. Diminuir só encolhe a letra. Aumentar também pode quebrar em mais linhas (até 4),
+ * para a letra crescer sem passar da borda: fica o arranjo que dá a maior letra até o tamanho pedido.
+ */
+export function ajustarTitulo(palavras: string[], escala = 1, o: { linhas?: number; larguraMax?: number; min?: number; max?: number } = {}): { linhas: PalavraDaLinha[][]; tam: number } {
+  const { larguraMax = 1150, min = 80, max = 240 } = o;
+  const linhas = linhasDaMiniatura(palavras, o.linhas);
+  const auto = tamanhoDoTitulo(linhas, larguraMax, min, max);
+  const k = limitarEscala(escala);
+  if (k <= 1) return { linhas, tam: Math.round(auto * k) };
+  const pedido = Math.round(auto * k);
+  let melhor = { linhas, tam: auto };
+  const total = linhas.reduce((a, l) => a + l.length, 0);
+  for (let n = Math.max(1, linhas.length); n <= Math.min(4, total); n++) {
+    const l = linhasDaMiniatura(palavras, n);
+    const cabe = Math.min(pedido, tamanhoDoTitulo(l, Math.round(larguraMax * 1.05), 0, 10_000), Math.floor(555 / n));
+    if (cabe > melhor.tam) melhor = { linhas: l, tam: cabe };
+  }
+  return melhor;
+}

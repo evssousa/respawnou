@@ -1,6 +1,7 @@
 // NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
 // Editor do vídeo longo (docs/video-horizontal.md, VH8), puro: aplica o formulário do painel ao roteiro salvo e reordena
 // os blocos. Vale no navegador e no servidor.
+import { limitarEscala } from "../render/miniatura-linhas";
 import { contagemRegressiva, indiceDoAlvo, LIMITES_LONGO, rotuloDaPosicao, type BlocoLongo, type ClimaBloco, type RoteiroLongo, type TipoCartaoLongo, type VisualCena } from "./roteiro-longo";
 
 const CLIMAS: ClimaBloco[] = ["energia", "tensao", "aventura"];
@@ -124,6 +125,8 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
     fechamento: tem("fechamento") ? limpa(get("fechamento"), 90) || r.fechamento : r.fechamento,
     youtube: { titulos, resumo: tem("yt_resumo") ? limpa(get("yt_resumo"), 500) : r.youtube.resumo },
     miniatura: {
+      ...(tem("mini_escala_a") ? { escalaA: limitarEscala(Number(get("mini_escala_a"))) } : r.miniatura.escalaA != null ? { escalaA: r.miniatura.escalaA } : {}),
+      ...(tem("mini_escala_b") ? { escalaB: limitarEscala(Number(get("mini_escala_b"))) } : r.miniatura.escalaB != null ? { escalaB: r.miniatura.escalaB } : {}),
       a: miniA,
       destaqueA: Number.isInteger(dA) && dA >= 0 && dA < miniA.length ? dA : Math.min(r.miniatura.destaqueA, Math.max(0, miniA.length - 1)),
       b: tem("mini_b") ? palavras(get("mini_b")).slice(0, 4) : r.miniatura.b,

@@ -1,7 +1,7 @@
 // NÚCLEO (copiar igual para outro site)
 // Teste puro do título da miniatura em 2 linhas: npx tsx --tsconfig tsconfig.json scripts/video/testes/miniatura-linhas.teste.ts
 import assert from "node:assert";
-import { linhasDaMiniatura, tamanhoDoTitulo } from "../../../app/video/render/miniatura-linhas";
+import { ajustarTitulo, linhasDaMiniatura, tamanhoDoTitulo } from "../../../app/video/render/miniatura-linhas";
 
 const t = (p: string[]) => linhasDaMiniatura(p).map((l) => l.map((x) => x.texto).join(" "));
 assert.deepEqual(t([]), []);
@@ -18,4 +18,11 @@ assert.deepEqual(linhasDaMiniatura(["SILKSONG", "DLC", "GRÁTIS"]).map((l) => l.
 assert.equal(tamanhoDoTitulo(linhasDaMiniatura(["SIM"])), 240);
 assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["HOLLOW", "KNIGHT", "SILKSONG", "GRÁTIS"])) < 240);
 assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["ANTIDISESTABELECIMENTARISMO"])) >= 80);
+// Ajuste do dono: diminuir encolhe; aumentar nunca diminui e pode ganhar linhas.
+const kirby = ["KIRBY", "GANHA", "MUNDO", "ABERTO", "NO", "SWITCH", "2"];
+const base = ajustarTitulo(kirby).tam;
+assert.equal(ajustarTitulo(kirby, 0.7).tam, Math.round(base * 0.7));
+assert.ok(ajustarTitulo(kirby, 1.4).tam >= base);
+assert.ok(ajustarTitulo(["SILKSONG", "ADIADO"], 0.8).tam < ajustarTitulo(["SILKSONG", "ADIADO"]).tam);
+assert.ok(ajustarTitulo(["HOLLOW", "KNIGHT", "SILKSONG", "ADIADO"], 1.4).tam > ajustarTitulo(["HOLLOW", "KNIGHT", "SILKSONG", "ADIADO"]).tam, "4 palavras crescem com mais linhas");
 console.log("ok");

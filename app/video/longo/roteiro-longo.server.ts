@@ -8,7 +8,7 @@ import { lerEntrada, urlDaMateria } from "~/social/site.server";
 import { cartoesDisponiveis, dadosDoPrompt } from "../cartoes";
 import { fatosDe } from "../fatos.server";
 import { dicaDoPost } from "../series.server";
-import { LIMITES_LONGO, limitesDoBloco, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga, type RoteiroLongo } from "./roteiro-longo";
+import { indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga, type RoteiroLongo } from "./roteiro-longo";
 
 const L = LIMITES_LONGO;
 
@@ -199,4 +199,38 @@ export async function materiaLongaDaUrl(url: string, extra: { jogo?: string; app
   const paragrafos = [...html.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => semTags(m[1])).filter((t) => t.length > 60);
   const secao = /https?:\/\/[^/]+\/([^/]+)\//.exec(url)?.[1] ?? "noticias";
   return { titulo, excerpt, secao, texto: primeiros(paragrafos), url, jogo: extra.jogo ?? null, appid: extra.appid ?? null, fatos: { jogo: extra.jogo ?? null }, rumor: /rumor|vazamento|vazou/i.test(titulo) };
+}
+
+export interface Chamada {
+  a: string;
+  destaque: number;
+  b: string;
+}
+
+const SCHEMA_CHAMADAS = {
+  type: "OBJECT",
+  properties: { opcoes: { type: "ARRAY", items: { type: "OBJECT", properties: { a: { type: "ARRAY", items: { type: "STRING" } }, destaque: { type: "INTEGER" }, b: { type: "ARRAY", items: { type: "STRING" } } }, required: ["a", "destaque", "b"] } } },
+  required: ["opcoes"],
+};
+
+/** Botão "Sugerir chamadas": opções de texto para a miniatura, a partir do roteiro (o item prometido na frente). */
+export async function sugerirChamadas(r: RoteiroLongo): Promise<Chamada[]> {
+  const alvo = r.blocos[indiceDoAlvo(r)];
+  const texto = (b: RoteiroLongo["blocos"][number]) => `${b.titulo_curto}: ${[b.gancho, ...b.cenas.map((c) => c.fala)].join(" ")}`;
+  const { data } = await generateJson<{ opcoes?: { a?: string[]; destaque?: number; b?: string[] }[] }>({
+    system: `Você cria o texto de miniaturas (thumbnails) de vídeos de games no YouTube, em português do Brasil. O texto precisa dar MUITA vontade de clicar: curto, forte, com curiosidade, surpresa ou novidade. Use SOMENTE fatos do material: nada de inventar, exagerar o que não aconteceu ou tratar rumor como confirmado. Sem emoji e sem ponto final; ? e ! são permitidos.
+Devolva 6 opções bem diferentes entre si. "a" = de 2 a 5 palavras (destaque = índice da palavra mais forte); "b" = 2 ou 3 palavras (nome curto do jogo + o que aconteceu).`,
+    prompt: `ASSUNTO PRINCIPAL\n${alvo ? texto(alvo) : ""}\n\nOUTROS ASSUNTOS DO VÍDEO\n${r.blocos.filter((b) => b !== alvo).map(texto).join("\n")}`,
+    schema: SCHEMA_CHAMADAS,
+    temperature: 1,
+    modelos: modelos(),
+  });
+  const limpa = (w: string[] | undefined, max: number) => (w ?? []).flatMap((x) => String(x).split(/[\s,]+/)).filter(Boolean).slice(0, max).map((x) => x.toLocaleUpperCase("pt-BR"));
+  return (data.opcoes ?? [])
+    .map((o) => {
+      const a = limpa(o.a, 8);
+      return { a: a.join(" "), destaque: Math.max(0, Math.min(a.length - 1, Number(o.destaque) || 0)), b: limpa(o.b, 4).join(" ") };
+    })
+    .filter((o) => o.a && o.b)
+    .slice(0, 6);
 }

@@ -2,13 +2,14 @@
 // Passos 2, 3 e 4 de um vídeo do YouTube (docs/video-horizontal-pagina.md, YP7 a YP10): conferir o roteiro, acompanhar a
 // montagem e publicar. A tela muda pelo estado do vídeo. A lógica de servidor é a mesma da tela antiga.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Form, isRouteErrorResponse, Link, redirect, useActionData, useNavigation, useRevalidator, useSearchParams } from "react-router";
+import { Form, isRouteErrorResponse, Link, redirect, useActionData, useFetcher, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import type { Route } from "./+types/videos-youtube-video";
 import { adminMeta, Button, Card, Field, inputCls, Notice, PageTitle } from "~/components/admin-ui";
 import { cx } from "~/components/ui";
 import { BarraPe, Capinha, Copiar, FaixaSituacao, irAteOCampo, ItemChecklist, LinhaItem, ListaProblemas, MedidorFala, MedidorTrailer, MenuOutrasAcoes, Passos, Selo } from "~/components/youtube-painel";
 import { requireAdmin } from "~/lib/admin/auth.server";
-import { linhasDaMiniatura } from "~/video/render/miniatura-linhas";
+import { ajustarTitulo, ESCALA, limitarEscala } from "~/video/render/miniatura-linhas";
+import { sugerirChamadas, type Chamada } from "~/video/longo/roteiro-longo.server";
 import { hasDatabase } from "~/lib/db.server";
 import { MARCA } from "~/marca";
 import { lerPronuncia, salvarPronuncia } from "~/video/pronuncia.server";
@@ -31,6 +32,8 @@ import {
   gerarRoteiroDoLongo,
   lerPreviaLongo,
   pedirPreviaLongo,
+  previaMiniaturas,
+  regravarFala,
   reabrirLongo,
   type FalaPrevia,
   type OpcaoArte,
@@ -91,6 +94,27 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "roteiro") {
     void gerarRoteiroDoLongo(id);
     return voltar("ok=roteiro");
+  }
+  // Pedidos dos botões da miniatura (não salvam nem recarregam a página).
+  if (intent === "ver_miniatura") {
+    try {
+      return { imagens: await previaMiniaturas(l, (k) => (f.has(k) ? String(f.get(k)) : null)) };
+    } catch (e) {
+      return { falhaMini: `Não deu para gerar a miniatura: ${String((e as Error)?.message ?? e).slice(0, 160)}` };
+    }
+  }
+  if (intent === "chamadas") {
+    if (!l.script) return { falhaMini: "Ainda não há roteiro." };
+    try {
+      return { chamadas: await sugerirChamadas(aplicarFormulario(l.script, (k) => (f.has(k) ? String(f.get(k)) : null))) };
+    } catch (e) {
+      return { falhaMini: `O Gemini não respondeu agora: ${String((e as Error)?.message ?? e).slice(0, 160)}` };
+    }
+  }
+  if (intent.startsWith("regravar_")) {
+    if (l.script) await salvarLongo(id, aplicarFormulario(l.script, (k) => (f.has(k) ? String(f.get(k)) : null)), { exigirValido: false });
+    const s = await regravarFala(id, intent.slice("regravar_".length));
+    return s === "ok" ? voltar("ok=regravando") : erro(s);
   }
   if (intent === "reabrir") {
     const s = await reabrirLongo(id);
@@ -193,6 +217,7 @@ const MSG: Record<string, string> = {
   voz: "Rascunho salvo. Gravando a voz; os players aparecem em instantes.",
   pronuncia: "Pronúncia salva. Toque em ouvir de novo nos trechos que têm essa palavra.",
   reaberto: "Voltou ao rascunho. Ajuste o que quiser, ouça a voz e aprove para montar de novo.",
+  regravando: "Gravando outra tomada dessa fala; o player atualiza em instantes.",
   miniaturas: "Miniaturas refeitas (o vídeo não mudou, 0 crédito).",
 };
 
@@ -385,7 +410,7 @@ function Editor({ l, r, artes, previa, problemas: inicial, credito, busy }: { l:
   const [problemas, setProblemas] = useState<Problema[]>(inicial);
   // "Aprovar" recusado: a lista vem do servidor e a tela rola até ela (sem recarregar o texto antigo).
   useEffect(() => {
-    if (ad && "problemas" in ad) {
+    if (ad && "problemas" in ad && ad.problemas) {
       setProblemas(ad.problemas);
       document.getElementById("falta-corrigir")?.scrollIntoView({ block: "center" });
     }
@@ -547,10 +572,11 @@ function VozTrecho({ grupo, previa, busy }: { grupo: string; previa: Previa; bus
         {gravando && faltam ? "Gravando a voz…" : faltam === falas.length ? "▶ Ouvir a voz deste trecho" : faltam ? `Gravar o que mudou (${faltam})` : "Voz gravada: ouça abaixo"}
       </button>
       {falas.filter((f) => f.url).map((f) => (
-        <label key={f.id} className="flex flex-col gap-1 text-xs text-muted">
+        <div key={f.id} className="flex flex-col gap-1 text-xs text-muted">
           <span className="truncate">{f.texto}</span>
-          <audio controls preload="none" src={f.url!} className="h-10 w-full" />
-        </label>
+          <audio controls preload="none" src={f.url!} aria-label={f.texto} className="h-10 w-full" />
+          <button type="submit" name="intent" value={`regravar_${f.id}`} disabled={busy || !!previa?.gravando} className="min-h-11 self-start font-mono text-[11px] text-muted underline hover:text-acc disabled:opacity-40">↻ Saiu engasgada? Gravar de novo</button>
+        </div>
       ))}
     </div>
   );
@@ -778,12 +804,26 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: OpcaoArte[] }) 
   const [a, setA] = useState(r.miniatura.a.join(" "));
   const [b, setB] = useState(r.miniatura.b.join(" "));
   const [dA, setDA] = useState(r.miniatura.destaqueA);
+  const [escalaA, setEscalaA] = useState(r.miniatura.escalaA ?? 1);
+  const [escalaB, setEscalaB] = useState(r.miniatura.escalaB ?? 1);
+  const sugestoes = useFetcher<{ chamadas?: Chamada[]; falhaMini?: string }>();
+  const real = useFetcher<{ imagens?: string[]; falhaMini?: string }>();
+  const pedir = (f: typeof real | typeof sugestoes, intent: string, botaoClicado: HTMLButtonElement) => {
+    const fd = new FormData(botaoClicado.form!);
+    fd.set("intent", intent);
+    void f.submit(fd, { method: "post" });
+  };
+  const usar = (c: Chamada) => {
+    setA(c.a);
+    setB(c.b);
+    setDA(c.destaque);
+  };
   const separar = (t: string, max: number) => t.trim().split(/[\s,]+/).filter(Boolean).slice(0, max).map((x) => x.toUpperCase());
   const palavrasA = separar(a, 8);
   const destaque = Math.min(dA, Math.max(0, palavrasA.length - 1));
   const escolhida = artes.find((x) => x.valor === arte) ?? artes[0];
-  const linhasA = linhasDaMiniatura(palavrasA);
-  const linhasB = linhasDaMiniatura(separar(b, 4), 3);
+  const ajusteA = ajustarTitulo(palavrasA, escalaA);
+  const ajusteB = ajustarTitulo(separar(b, 4), escalaB, { linhas: 3, larguraMax: 780, max: 200 });
   return (
     <div className="flex flex-col gap-4">
       {escolhida && (
@@ -800,13 +840,14 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: OpcaoArte[] }) 
             ))}
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {[linhasA, linhasB].map((linhas, m) => (
+            {[ajusteA, ajusteB].map(({ linhas, tam }, m) => (
               <figure key={m} className="flex flex-col gap-1">
-                <div className="relative aspect-video w-full overflow-hidden border border-line bg-ink">
+                <div className="relative aspect-video w-full overflow-hidden border border-line bg-ink [container-type:inline-size]">
                   <img src={escolhida.src} alt="" className="absolute inset-0 h-full w-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-r from-[rgba(6,8,7,0.92)] via-[rgba(6,8,7,0.5)] to-transparent" />
                   <div className="absolute left-2 top-2 flex items-center bg-ink/80 px-1.5 py-0.5 font-display text-[10px] uppercase leading-none text-paper">RESPAWNOU<span className="text-acc">.</span></div>
-                  <div className={cx("absolute inset-y-0 left-3 flex flex-col justify-center font-display uppercase leading-[0.95]", linhas.length > 2 ? "text-2xl" : "text-3xl")}>
+                  {/* Tamanho proporcional ao da imagem real (1280 px de largura). */}
+                  <div className="absolute inset-y-0 left-3 flex flex-col justify-center font-display uppercase leading-[0.98]" style={{ fontSize: `${(tam / 1280) * 100}cqw` }}>
                     {linhas.map((linha, k) => (
                       <span key={k} className="flex gap-1.5">
                         {linha.map((w) => <span key={w.indice} className={m === 0 && w.indice === destaque ? "text-acc" : "text-paper"}>{w.texto}</span>)}
@@ -822,6 +863,24 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: OpcaoArte[] }) 
           </div>
         </fieldset>
       )}
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={(e) => pedir(sugestoes, "chamadas", e.currentTarget)} disabled={sugestoes.state !== "idle"} className={cx(botaoPrimario, "self-start disabled:opacity-40")}>
+          {sugestoes.state !== "idle" ? "Criando chamadas…" : "✦ Gerar título chamativo"}
+        </button>
+        {sugestoes.data?.falhaMini && <p className="text-xs text-warn">{sugestoes.data.falhaMini}</p>}
+        {!!sugestoes.data?.chamadas?.length && (
+          <ul className="flex flex-col divide-y divide-line border border-line">
+            {sugestoes.data.chamadas.map((c) => (
+              <li key={`${c.a}|${c.b}`}>
+                <button type="button" onClick={() => usar(c)} aria-pressed={a === c.a && b === c.b} className={cx("flex min-h-11 w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-ink-3", a === c.a && b === c.b && "bg-ink-3")}>
+                  <span className="font-display text-lg uppercase leading-tight text-paper">{c.a.split(" ").map((w, k) => <span key={k} className={k === c.destaque ? "text-acc" : ""}>{w} </span>)}</span>
+                  <span className="font-mono text-[11px] text-muted">Miniatura B: {c.b}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <Field label="Palavras da miniatura A (até 8)">
         <input id="mini_a" name="mini_a" value={a} onChange={(e) => setA(e.target.value)} className={cx(inputCls, "min-h-11")} />
       </Field>
@@ -836,9 +895,31 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: OpcaoArte[] }) 
         </div>
       )}
       <input type="hidden" name="mini_destaque" value={destaque} />
+      <TamanhoDaLetra rotulo="Tamanho da letra na miniatura A" campo="mini_escala_a" valor={escalaA} mudar={setEscalaA} />
       <Field label="Palavras da miniatura B (até 4)">
         <input id="mini_b" name="mini_b" value={b} onChange={(e) => setB(e.target.value)} className={cx(inputCls, "min-h-11")} />
       </Field>
+      <TamanhoDaLetra rotulo="Tamanho da letra na miniatura B" campo="mini_escala_b" valor={escalaB} mudar={setEscalaB} />
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <button type="button" onClick={(e) => pedir(real, "ver_miniatura", e.currentTarget)} disabled={real.state !== "idle"} className={cx(botaoNormal, "self-start disabled:opacity-40")}>
+          {real.state !== "idle" ? "Gerando a imagem…" : "Ver como fica de verdade"}
+        </button>
+        {real.data?.falhaMini && <p className="text-xs text-warn">{real.data.falhaMini}</p>}
+        {real.data?.imagens?.map((src, k) => <img key={k} src={src} alt={`Miniatura ${k === 0 ? "A" : "B"} real`} className="w-full max-w-xl border border-line" />)}
+      </div>
+    </div>
+  );
+}
+
+function TamanhoDaLetra({ rotulo, campo, valor, mudar }: { rotulo: string; campo: string; valor: number; mudar: (v: number) => void }) {
+  const b = "h-11 w-11 border border-line-soft font-mono text-lg text-paper hover:border-acc hover:text-acc disabled:opacity-30";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name={campo} value={valor} />
+      <span className="font-mono text-xs font-bold uppercase text-body">{rotulo}</span>
+      <button type="button" aria-label={`Diminuir: ${rotulo}`} disabled={valor <= ESCALA.min} onClick={() => mudar(limitarEscala(valor - ESCALA.passo))} className={b}>−</button>
+      <span aria-live="polite" className="w-14 text-center font-mono text-xs text-paper">{Math.round(valor * 100)}%</span>
+      <button type="button" aria-label={`Aumentar: ${rotulo}`} disabled={valor >= ESCALA.max} onClick={() => mudar(limitarEscala(valor + ESCALA.passo))} className={b}>+</button>
     </div>
   );
 }
