@@ -9,7 +9,7 @@ import { mediaDir } from "../../../server-paths.mjs";
 import { horaBR } from "~/social/core/agenda";
 import { MARCA } from "~/marca";
 import { lerEntrada } from "~/social/site.server";
-import { ENERGIA_VOZ, VIDEO, vozDaSecao } from "../config";
+import { ENERGIA_VOZ, VIDEO, vozDoYoutube } from "../config";
 import { lerConfig } from "../config.server";
 import { exec, hasDatabase, query } from "../db";
 import { dicionarioCompleto } from "../pronuncia.server";
@@ -536,7 +536,7 @@ const lerContaPrevia = async (id: number) => Number(await readFile(contaPrevia(i
 /** Configuração da voz do longo (a mesma na prévia e na montagem). */
 async function vozDoLongo(): Promise<{ eleven: NonNullable<PacoteLongo["eleven"]>; modelo: string }> {
   const cfg = await lerConfig();
-  const voz = vozDaSecao(cfg, "noticias");
+  const voz = vozDoYoutube(cfg);
   const chave = process.env.ELEVENLABS_API_KEY;
   if (!chave) throw new Error("ELEVENLABS_API_KEY ausente");
   if (!voz) throw new Error("nenhuma voz configurada (painel de vídeos → Configuração)");

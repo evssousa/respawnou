@@ -123,6 +123,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Locutor do YouTube (05/12):** `voiceYoutube` em Vídeos → Configuração (lista da ElevenLabs com amostra; sem a lista, campo voice_id). Vazio = voz de Notícias ou padrão.
+
 - **Vídeo do YouTube, miniatura e voz (05/12):** tamanho da letra (70% a 140%) por miniatura, "Ver como fica de verdade", "Gerar título chamativo" (Gemini, 6 opções). Voz engasgando: pausas `<break>` desligadas (`VIDEO.voz.pausaAntesNumero = 0`), "Animada" recuada para estabilidade 0,4 / estilo 0,4 / 1,06, e botão "Gravar de novo" por fala. Falta o dono ouvir; se persistir, testar outra voz ou modelo.
 
 - **Numeração do vídeo do YouTube (05/12):** excluir ou substituir um rascunho libera o número (excluídos vão para 1000000+id; publicados excluídos mantêm o número); o número de um rascunho pode ser corrigido em "Número deste vídeo". O dono corrige o #8 atual à mão.

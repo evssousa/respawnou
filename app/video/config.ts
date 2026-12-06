@@ -69,6 +69,8 @@ export const VIDEO = {
     creditsMonth: 30000,
     /** Uma voz por editoria (seção da matéria). Vazio = usa a voz padrão. */
     voiceDefault: "",
+    /** Locutor só dos vídeos do YouTube (Resumo, Lista e os cortes deles). Vazio = a voz de Notícias ou a padrão. */
+    voiceYoutube: "",
     voices: {} as Record<string, string>,
   },
 };
@@ -103,6 +105,9 @@ export const SECOES_VOZ: { id: string; rotulo: string }[] = Object.entries(MARCA
 
 /** Voz da editoria da matéria (ou a padrão). */
 export const vozDaSecao = (cfg: VideoConfig, secao: string) => cfg.voices[secao] || cfg.voiceDefault;
+
+/** Voz dos vídeos do YouTube: a própria, se configurada; senão a de Notícias (ou a padrão). */
+export const vozDoYoutube = (cfg: VideoConfig) => cfg.voiceYoutube || vozDaSecao(cfg, "noticias");
 
 /** Série de vídeo ligada no site? (`MARCA.video.series[s].ativa === false` = desligada e escondida no painel.) */
 export const serieAtiva = (s: string) => MARCA.video.series[s]?.ativa !== false;

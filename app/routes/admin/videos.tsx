@@ -22,6 +22,8 @@ import type { Foco } from "~/social/tipos";
 import type { PreviaVoz } from "~/video/fila.server";
 import { ENERGIA_VOZ, perfilDoJob, SECOES_VOZ, serieAtiva, VIDEO, type VideoConfig } from "~/video/config";
 import { lerConfig, salvarConfig } from "~/video/config.server";
+import { listarVozes } from "~/video/vozes.server";
+import { LocutorYoutube } from "~/components/video/LocutorYoutube";
 import { ErroUpload } from "~/social/server/uploads.server";
 import { getContaTikTok } from "~/social/server/tiktok-conta.server";
 import { enfileirarVideo, estadoDosVideos } from "~/social/server/tiktok-fila.server";
@@ -82,6 +84,7 @@ async function carregar(request: Request) {
     const p = periodoDaSemana(horaBR(new Date()).dia);
     semana = await noticiasDaSemana(p.ini, p.fim, 7).then((itens) => ({ ...p, itens }), (e) => ({ ...p, itens: [], erro: String((e as Error)?.message ?? e).slice(0, 200) }));
   }
+  const vozes = aba === "config" ? await listarVozes() : [];
   const previas: Record<number, PreviaVoz | null> = {};
   for (const j of jobs) if ((j.status === "aguardando" || j.status === "falhou") && j.script) previas[j.id] = await lerPrevia(j);
   return {
@@ -89,6 +92,7 @@ async function carregar(request: Request) {
     aba,
     previas,
     semana,
+    vozes,
     jobs,
     publicados,
     pronunciaDono,
@@ -145,6 +149,7 @@ export async function action({ request }: Route.ActionArgs) {
         energia: f.get("energia") === "calma" || f.get("energia") === "normal" ? (String(f.get("energia")) as "calma" | "normal") : "animada",
         creditsMonth: Math.round(num("creditsMonth", 1000, 1_000_000, atual.creditsMonth)),
         voiceDefault: String(f.get("voiceDefault") ?? "").trim().slice(0, 40),
+        voiceYoutube: String(f.get("voiceYoutube") ?? "").trim().slice(0, 40),
         voices: Object.fromEntries(SECOES_VOZ.map((s) => [s.id, String(f.get(`voz_${s.id}`) ?? "").trim().slice(0, 40)]).filter(([, v]) => v)),
       };
       await salvarConfig(cfg);
@@ -1062,6 +1067,7 @@ export default function AdminVideos({ loaderData: d }: Route.ComponentProps) {
               <option value="eleven_flash_v2_5">eleven_flash_v2_5 (mais barato, 0,5 crédito por caractere)</option>
             </select>
           </Field>
+          <LocutorYoutube atual={cfg.voiceYoutube} vozes={d.vozes} />
           <p className="font-mono text-xs font-bold text-body">VOZ POR EDITORIA (o código da voz, “voice_id”, copiado da ElevenLabs)</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Voz padrão (usada onde não houver uma da editoria)"><input name="voiceDefault" defaultValue={cfg.voiceDefault} maxLength={40} className={inputCls} /></Field>

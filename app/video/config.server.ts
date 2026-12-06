@@ -32,6 +32,7 @@ export async function lerConfig(): Promise<VideoConfig> {
     energia: v.energia === "calma" || v.energia === "normal" || v.energia === "animada" ? v.energia : p.energia,
     creditsMonth: Math.round(num(v.creditsMonth, 1000, 1_000_000, p.creditsMonth)),
     voiceDefault: typeof v.voiceDefault === "string" ? v.voiceDefault.trim().slice(0, 40) : "",
+    voiceYoutube: typeof v.voiceYoutube === "string" ? v.voiceYoutube.trim().slice(0, 40) : "",
     voices: Object.fromEntries(Object.entries(v.voices ?? {}).filter(([k, x]) => SECOES_VOZ.some((s) => s.id === k) && typeof x === "string" && x.trim()).map(([k, x]) => [k, String(x).trim().slice(0, 40)])),
   };
 }
