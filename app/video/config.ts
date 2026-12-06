@@ -80,7 +80,7 @@ export type Energia = VideoConfig["energia"];
 export const ENERGIA_VOZ: Record<Energia, { estabilidade: number; estilo: number; velocidade: number; rotulo: string }> = {
   calma: { estabilidade: 0.6, estilo: 0, velocidade: 1, rotulo: "Calma (como era antes)" },
   normal: { estabilidade: 0.5, estilo: 0.15, velocidade: 1.03, rotulo: "Normal" },
-  animada: { estabilidade: 0.35, estilo: 0.45, velocidade: 1.08, rotulo: "Animada (recomendada)" },
+  animada: { estabilidade: 0.28, estilo: 0.65, velocidade: 1.08, rotulo: "Animada (recomendada)" },
 };
 
 export type PerfilVideo = keyof typeof VIDEO.perfis;

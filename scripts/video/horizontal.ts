@@ -471,8 +471,9 @@ export function comandoVozGlobal(o: { partes: { arquivo: string; ini: number }[]
   o.partes.forEach((p, i) => {
     args.push("-i", p.arquivo);
     const ms = Math.max(0, Math.round(p.ini * 1000));
-    f.push(`[${i + 1}:a]aresample=44100,aformat=channel_layouts=mono,adelay=${ms}|${ms}[v${i}]`);
+    f.push(`[${i + 1}:a]aresample=44100,aformat=channel_layouts=mono,adelay=${ms}|${ms},apad=whole_dur=${s3(o.total)}[v${i}]`);
   });
+  // O amix divide pelo número de entradas ATIVAS: por isso todas duram o vídeo inteiro (apad) e a compensação fica constante.
   const n = o.partes.length + 1;
   f.push(`[0:a]${o.partes.map((_, i) => `[v${i}]`).join("")}amix=inputs=${n}:duration=first:dropout_transition=0,volume=${n}[out]`);
   args.push("-filter_complex", f.join(";"), "-map", "[out]", "-ar", "44100", "-ac", "1", o.saida);
@@ -486,7 +487,7 @@ export function comandoRespiros(o: { trechos: { arquivo: string; ss: number; dur
   o.trechos.forEach((t, i) => {
     args.push("-ss", s3(t.ss), "-t", s3(t.dur), "-i", t.arquivo);
     const ms = Math.max(0, Math.round(t.ini * 1000));
-    f.push(`[${i + 1}:a]aresample=44100,aformat=channel_layouts=mono,afade=t=in:d=0.15,afade=t=out:st=${s3(Math.max(0, t.dur - 0.15))}:d=0.15,adelay=${ms}|${ms}[r${i}]`);
+    f.push(`[${i + 1}:a]aresample=44100,aformat=channel_layouts=mono,afade=t=in:d=0.15,afade=t=out:st=${s3(Math.max(0, t.dur - 0.15))}:d=0.15,adelay=${ms}|${ms},apad=whole_dur=${s3(o.total)}[r${i}]`);
   });
   const n = o.trechos.length + 1;
   f.push(`[0:a]${o.trechos.map((_, i) => `[r${i}]`).join("")}amix=inputs=${n}:duration=first:dropout_transition=0,volume=${n}[out]`);

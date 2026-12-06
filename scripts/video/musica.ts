@@ -61,7 +61,7 @@ export function comandoTrilha(estilo: Estilo, total: number, transicoes: number[
     partes.push(`[1:a]highpass=f=500,lowpass=f=7000,afade=t=in:d=0.22,afade=t=out:st=0.22:d=0.38,volume=0.55${n > 1 ? `,asplit=${n}${transicoes.map((_, i) => `[w${i}]`).join("")}` : "[w0]"}`);
     transicoes.forEach((t, i) => {
       const ms = Math.max(0, Math.round((t - 0.2) * 1000));
-      partes.push(`[w${i}]adelay=${ms}|${ms}[s${i}]`);
+      partes.push(`[w${i}]adelay=${ms}|${ms},apad=whole_dur=${(total + 0.5).toFixed(2)}[s${i}]`);
     });
     partes.push(`[mus]${transicoes.map((_, i) => `[s${i}]`).join("")}amix=inputs=${n + 1}:duration=first:dropout_transition=0,volume=${n + 1},alimiter=limit=0.95[out]`);
   } else partes.push("[mus]anull[out]");

@@ -10,11 +10,12 @@ assert.deepEqual(t(["ADIADO", "2027"]), ["ADIADO", "2027"], "2 palavras: uma por
 assert.deepEqual(t(["SILKSONG", "DLC", "GRÁTIS"]), ["SILKSONG", "DLC GRÁTIS"], "3 palavras: equilibra");
 assert.deepEqual(t(["HOLLOW", "KNIGHT", "GRÁTIS"]), ["HOLLOW", "KNIGHT GRÁTIS"], "empate: a primeira palavra sozinha");
 assert.deepEqual(t(["UM", "DLC", "BEM", "GRANDE"]), ["UM DLC", "BEM GRANDE"], "4 palavras: 2 + 2");
-assert.equal(t(["A", "B", "C", "D", "E", "F"]).length, 2, "nunca passa de 2 linhas");
+assert.deepEqual(t(["A", "B", "C", "D", "E", "F"]), ["A B", "C D", "E F"], "5 a 8 palavras: 3 linhas");
+assert.equal(t(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]).join(" ").split(" ").length, 8, "no máximo 8 palavras");
 // O destaque segue a posição original da palavra.
 assert.deepEqual(linhasDaMiniatura(["SILKSONG", "DLC", "GRÁTIS"]).map((l) => l.map((x) => x.indice)), [[0], [1, 2]]);
-// Tamanho: palavras curtas ficam grandes, longas diminuem, nunca fora de 104–196.
+// Tamanho: palavras curtas ficam grandes, longas diminuem, nunca fora de 80–196.
 assert.equal(tamanhoDoTitulo(linhasDaMiniatura(["SIM"])), 196);
 assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["HOLLOW", "KNIGHT", "SILKSONG", "GRÁTIS"])) < 196);
-assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["ANTIDISESTABELECIMENTARISMO"])) >= 104);
+assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["ANTIDISESTABELECIMENTARISMO"])) >= 80);
 console.log("ok");

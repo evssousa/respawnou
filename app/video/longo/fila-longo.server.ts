@@ -20,7 +20,7 @@ import { definirCancelamento } from "../gerador.server";
 import { gerarLongo } from "./gerador-longo.server";
 import { gerarRoteiroLongo, materiaLongaDoPost } from "./roteiro-longo.server";
 import type { MateriaLonga, PedidoLongo } from "./roteiro-longo";
-import { validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "./roteiro-longo";
+import { roteiroSemRepeticao, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "./roteiro-longo";
 import { periodoDaSemana } from "./selecao";
 import { noticiasDaSemana } from "./site.server";
 import { textoYoutube, type TextoYoutube } from "./youtube-texto";
@@ -79,6 +79,9 @@ const json = <T,>(v: unknown, fb: T): T => {
 const dia = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10));
 const quando = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
 
+/** Roteiros salvos antes de 2026-12-05 podem repetir a frase de abertura do item no 1º trecho: limpa ao ler. */
+const limpo = (r: RoteiroLongo | null) => (r?.blocos ? roteiroSemRepeticao(r) : r);
+
 function linha(r: Record<string, unknown>): Longo {
   return {
     id: Number(r.id),
@@ -90,7 +93,7 @@ function linha(r: Record<string, unknown>): Longo {
     progress: (r.progress as string | null) ?? null,
     origin: r.origin as Longo["origin"],
     itens: json<ItemLongo[]>(r.itens, []),
-    script: json<RoteiroLongo | null>(r.script, null),
+    script: limpo(json<RoteiroLongo | null>(r.script, null)),
     partes: json<Longo["partes"]>(r.partes, null),
     chars: r.chars == null ? null : Number(r.chars),
     duration_s: r.duration_s == null ? null : Number(r.duration_s),
@@ -536,7 +539,7 @@ async function montarLongo(l: Longo): Promise<void> {
     if (!voz) throw new Error("nenhuma voz configurada (painel de vídeos → Configuração)");
     const roteiro = await materiaisDosBlocos(l, l.script);
     // Roteiro mudou desde a última tentativa: as partes montadas não servem mais.
-    const hash = createHash("sha1").update(JSON.stringify(roteiro)).update(voz).digest("hex");
+    const hash = createHash("sha1").update("montagem-2").update(JSON.stringify(roteiro)).update(voz).digest("hex");
     if ((await readFile(join(dir, "roteiro.hash"), "utf8").catch(() => "")) !== hash) await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, "roteiro.hash"), hash);

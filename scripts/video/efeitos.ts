@@ -41,7 +41,7 @@ export function comandoEfeitos(eventos: EventoEfeito[], total: number, saida: st
     const s = SONS[e.tipo];
     args.push(...t1, "-f", "lavfi", "-t", s.dur.toFixed(2), "-i", `aevalsrc=exprs='${s.expr}':s=44100:c=mono`);
     const ms = Math.max(0, Math.round(e.t * 1000));
-    partes.push(`[${i + 1}:a]${s.filtro ? `${s.filtro},` : ""}adelay=${ms}|${ms}[e${i}]`);
+    partes.push(`[${i + 1}:a]${s.filtro ? `${s.filtro},` : ""}adelay=${ms}|${ms},apad=whole_dur=${total.toFixed(2)}[e${i}]`);
   });
   // amix divide cada entrada pelo número de entradas: compensa com volume (a opção normalize=0 não existe em todo ffmpeg).
   partes.push(`[0:a]${eventos.map((_, i) => `[e${i}]`).join("")}amix=inputs=${eventos.length + 1}:duration=first:dropout_transition=0,volume=${eventos.length + 1},alimiter=limit=0.95[out]`);

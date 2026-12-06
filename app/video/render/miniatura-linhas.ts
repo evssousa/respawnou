@@ -8,28 +8,34 @@ export interface PalavraDaLinha {
 }
 
 /**
- * Divide as palavras em no máximo 2 linhas, equilibrando o comprimento: 1 palavra = 1 linha; 2 palavras = 1 por linha; 3 ou 4
- * = o corte que deixa a linha mais longa a menor possível. Mais de 4 palavras: só as 4 primeiras.
+ * Divide as palavras em linhas equilibradas: 1 palavra = 1 linha; 2 = 1 por linha; 3 ou 4 = 2 linhas; 5 a 8 = 3 linhas
+ * (sempre o corte que deixa a linha mais longa a menor possível). Mais de 8 palavras: só as 8 primeiras.
  */
 export function linhasDaMiniatura(palavras: string[]): PalavraDaLinha[][] {
-  const w = palavras.map((texto, indice) => ({ texto: texto.trim(), indice })).filter((p) => p.texto).slice(0, 4);
+  const w = palavras.map((texto, indice) => ({ texto: texto.trim(), indice })).filter((p) => p.texto).slice(0, 8);
   if (w.length <= 1) return w.length ? [w] : [];
   if (w.length === 2) return [[w[0]], [w[1]]];
   const comp = (xs: PalavraDaLinha[]) => xs.reduce((a, p) => a + p.texto.length, 0) + Math.max(0, xs.length - 1);
-  let melhor = 1;
-  let menor = Infinity;
-  for (let k = 1; k < w.length; k++) {
-    const m = Math.max(comp(w.slice(0, k)), comp(w.slice(k)));
-    if (m < menor - 0.001) {
-      menor = m;
-      melhor = k;
+  const dividir = (xs: PalavraDaLinha[], n: number): PalavraDaLinha[][] => {
+    if (n === 1) return [xs];
+    let melhor: PalavraDaLinha[][] = [];
+    let menor = Infinity;
+    for (let k = 1; k <= xs.length - n + 1; k++) {
+      const linhas = [xs.slice(0, k), ...dividir(xs.slice(k), n - 1)];
+      const m = Math.max(...linhas.map(comp));
+      if (m < menor - 0.001) {
+        menor = m;
+        melhor = linhas;
+      }
     }
-  }
-  return [w.slice(0, melhor), w.slice(melhor)];
+    return melhor;
+  };
+  return dividir(w, w.length <= 4 ? 2 : 3);
 }
 
-/** Tamanho da letra (Anton) para a linha mais longa caber em `larguraMax` px: entre `min` e `max`. */
-export function tamanhoDoTitulo(linhas: PalavraDaLinha[][], larguraMax = 1080, min = 104, max = 196): number {
+/** Tamanho da letra (Anton) para a linha mais longa caber em `larguraMax` px e as linhas na altura: entre `min` e `max`. */
+export function tamanhoDoTitulo(linhas: PalavraDaLinha[][], larguraMax = 1080, min = 80, max = 196): number {
   const maior = Math.max(1, ...linhas.map((l) => l.reduce((a, p) => a + p.texto.length, 0) + Math.max(0, l.length - 1) * 0.5));
-  return Math.max(min, Math.min(max, Math.floor(larguraMax / (maior * 0.5))));
+  const naAltura = Math.floor(470 / Math.max(1, linhas.length));
+  return Math.max(min, Math.min(max, naAltura, Math.floor(larguraMax / (maior * 0.5))));
 }

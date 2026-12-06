@@ -85,7 +85,7 @@ export const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolea
 /** Limites do roteiro longo (o prompt pede o miolo; o validador aceita uma folga). A Lista usa blocos mais curtos. */
 export const LIMITES_LONGO = {
   palavrasBloco: [70, 115] as const,
-  palavrasBlocoAceito: [60, 130] as const,
+  palavrasBlocoAceito: [45, 130] as const,
   palavrasGancho: 26,
   palavrasPrevia: 16,
   titulo: 60,
@@ -94,7 +94,7 @@ export const LIMITES_LONGO = {
   cartoesPorBloco: 2,
   /** Lista: 5 a 7 itens de 30–35 s (~4 min). */
   palavrasBlocoLista: [60, 90] as const,
-  palavrasBlocoListaAceito: [50, 100] as const,
+  palavrasBlocoListaAceito: [38, 100] as const,
 };
 
 /** Faixa de palavras do bloco (alvo e aceita) pelo tipo do vídeo. */
@@ -194,6 +194,52 @@ export interface RespostaLonga {
   miniatura?: { a?: string[]; destaqueA?: number; b?: string[] };
 }
 
+const palavraNorm = (w: string) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const palavrasNorm = (t: string) => t.split(/\s+/).map(palavraNorm).filter(Boolean);
+
+/** Tira do começo de uma fala a frase de abertura repetida (igual, ou uma 1ª frase quase igual). A voz lê o gancho e depois as cenas. */
+export function semAberturaRepetida(gancho: string, fala: string): string {
+  const g = palavrasNorm(gancho);
+  if (g.length < 3) return fala;
+  let resto = fala.trim();
+  for (;;) {
+    const w = resto.split(/\s+/).filter(Boolean);
+    let k = 0;
+    let achou = 0;
+    while (k < w.length && achou < g.length) {
+      const n = palavraNorm(w[k]);
+      if (n && n !== g[achou]) break;
+      if (n) achou++;
+      k++;
+    }
+    if (achou === g.length) {
+      resto = w.slice(k).join(" ").replace(/^[\s,;:.!?…–—-]+/, "");
+      continue;
+    }
+    const frase = /^[\s\S]*?[.!?…]+(?=\s|$)/.exec(resto)?.[0] ?? resto;
+    const f = palavrasNorm(frase);
+    const comuns = f.filter((x) => g.includes(x)).length;
+    if (f.length >= 4 && comuns / Math.max(f.length, g.length) >= 0.8) {
+      resto = resto.slice(frase.length).trim();
+      continue;
+    }
+    break;
+  }
+  return resto ? resto[0].toLocaleUpperCase("pt-BR") + resto.slice(1) : "";
+}
+
+/** Cenas sem a frase de abertura repetida no começo; cena que fica vazia sai (se sobrar pelo menos uma). */
+export function cenasSemRepeticao<T extends { fala: string }>(gancho: string, cenas: T[]): T[] {
+  if (!cenas.length) return cenas;
+  const primeira = { ...cenas[0], fala: semAberturaRepetida(gancho, cenas[0].fala) };
+  if (primeira.fala) return [primeira, ...cenas.slice(1)];
+  if (cenas.length === 1) return cenas;
+  return cenasSemRepeticao(gancho, cenas.slice(1));
+}
+
+/** Aplica a limpeza a um roteiro já salvo. */
+export const roteiroSemRepeticao = (r: RoteiroLongo): RoteiroLongo => ({ ...r, blocos: r.blocos.map((b) => ({ ...b, cenas: cenasSemRepeticao(b.gancho, b.cenas) })) });
+
 const txt = (v: unknown, max = 600) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const CLIMAS: ClimaBloco[] = ["energia", "tensao", "aventura"];
 const VISUAIS: VisualCena[] = ["trailer", "imagem", "dividido"];
@@ -239,7 +285,7 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
     if (citTexto && quem.length >= 3 && semAcento(m.texto).includes(semAcento(quem))) fatos.citacao = { texto: citTexto, fonte: citFonte };
     const permitidos = new Set<string>([...cartoesDisponiveis(m.fatos), ...(fatos.status ? ["status"] : []), ...(fatos.citacao ? ["citacao"] : [])]);
     const usados = new Set<string>();
-    const cenas: CenaLonga[] = cenasBrutas.map((c) => {
+    const cenas: CenaLonga[] = cenasSemRepeticao(ganchoBloco, cenasBrutas).map((c) => {
       const out: CenaLonga = { fala: c.fala };
       if (VISUAIS.includes(c.visual as VisualCena)) out.visual = c.visual as VisualCena;
       if (c.cartao && permitidos.has(c.cartao) && !usados.has(c.cartao) && usados.size < LIMITES_LONGO.cartoesPorBloco) {
@@ -285,8 +331,8 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
     .filter((p) => p.fala && previaValida(alvo, p.depoisDoBloco))
     .slice(0, Math.floor(n / 2));
   const titulos = (resp.titulos ?? []).map((t) => txt(t, 200)).filter(Boolean).slice(0, 2);
-  const a = (resp.miniatura?.a ?? []).map((w) => txt(w, 20).toUpperCase()).filter(Boolean).slice(0, 3);
-  const bm = (resp.miniatura?.b ?? []).map((w) => txt(w, 20).toUpperCase()).filter(Boolean).slice(0, 2);
+  const a = (resp.miniatura?.a ?? []).map((w) => txt(w, 20).toUpperCase()).filter(Boolean).slice(0, 8);
+  const bm = (resp.miniatura?.b ?? []).map((w) => txt(w, 20).toUpperCase()).filter(Boolean).slice(0, 4);
   const dA = Number(resp.miniatura?.destaqueA);
   const destaqueA = Number.isInteger(dA) && dA >= 0 && dA < a.length ? dA : Math.max(0, a.length - 1);
   return {

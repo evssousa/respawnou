@@ -96,7 +96,7 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
   });
   const previas = r.previas.map((pv, k) => ({ ...pv, fala: tem(`previa_${k}`) ? limpa(get(`previa_${k}`), 200) : pv.fala })).filter((pv) => pv.fala);
   const titulos = [0, 1].map((k) => (tem(`yt_titulo_${k}`) ? limpa(get(`yt_titulo_${k}`), 100) : (r.youtube.titulos[k] ?? ""))).filter(Boolean);
-  const miniA = tem("mini_a") ? palavras(get("mini_a")).slice(0, 3) : r.miniatura.a;
+  const miniA = tem("mini_a") ? palavras(get("mini_a")).slice(0, 8) : r.miniatura.a;
   const dA = tem("mini_destaque") && get("mini_destaque") !== "" ? Number(get("mini_destaque")) : Number.NaN;
   const arte = tem("mini_arte") && get("mini_arte") !== "" ? Number(get("mini_arte")) : Number.NaN;
   // Lista sem ranking: o item mais forte (número da matéria), que a prévia promete.
@@ -114,7 +114,7 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
     miniatura: {
       a: miniA,
       destaqueA: Number.isInteger(dA) && dA >= 0 && dA < miniA.length ? dA : Math.min(r.miniatura.destaqueA, Math.max(0, miniA.length - 1)),
-      b: tem("mini_b") ? palavras(get("mini_b")).slice(0, 2) : r.miniatura.b,
+      b: tem("mini_b") ? palavras(get("mini_b")).slice(0, 4) : r.miniatura.b,
       ...(Number.isInteger(arte) && arte >= 0 && arte < 4 ? { arte } : r.miniatura.arte != null ? { arte: r.miniatura.arte } : {}),
     },
   };

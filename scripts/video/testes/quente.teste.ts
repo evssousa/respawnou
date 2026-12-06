@@ -5,7 +5,7 @@ import { MARCA } from "../../../app/marca";
 import { ehSemanaA, somarDias } from "../../../app/video/longo/calendario";
 import { numerosDe, podeSairQuente, validarQuente } from "../../../app/video/longo/quente";
 
-const q = MARCA.video.quente;
+const q = { ...MARCA.video.quente, ligado: true }; // o teste cobre a regra mesmo com a função desligada no site
 const cal = MARCA.video.longo.calendario;
 const domB = ehSemanaA("2026-12-06", cal) ? "2026-12-13" : "2026-12-06";
 const domA = domB === "2026-12-06" ? "2026-12-13" : "2026-12-06";

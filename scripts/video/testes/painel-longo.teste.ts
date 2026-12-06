@@ -57,7 +57,7 @@ for (const [nome, r] of casos) {
 }
 assert.equal(problemasDoRoteiro(carregar("resumo-exemplo.json")).length, 0, "o exemplo não tem problema");
 const longoP = problemasDoRoteiro(casos[1][1]);
-assert.ok(/está longo: ≈ \d+ s \(aceito de 24 a 52 s\)\. Corte uma frase/.test(longoP[0].texto), longoP[0].texto);
+assert.ok(/está longo: ≈ \d+ s \(aceito de 18 a 52 s\)\. Corte uma frase/.test(longoP[0].texto), longoP[0].texto);
 assert.equal(longoP[0].campo, "b0_gancho");
 
 // Faixas e estimativas.

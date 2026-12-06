@@ -15,7 +15,7 @@ const grade = () => gradeDataUri(1920, 1080);
 export const pngFundoGrade = async () => renderizarPng(createElement(FundoGrade, { grade: await grade() }), TAM);
 export const pngVinhetaTexto = (titulo: string, linha: string) => renderizarPng(createElement(VinhetaTexto, { titulo, linha }), TAM);
 export const pngCartaoNumero = (posicao: number, titulo: string, status?: "confirmado" | "rumor" | null) => renderizarPng(createElement(CartaoNumero, { posicao, titulo, status }), TAM);
-export const pngHud = (posicao: number, total: number, mostrarContador = true) => renderizarPng(createElement(Hud, { posicao, total, mostrarContador }), TAM);
+export const pngHud = async (posicao: number, total: number, mostrarContador = true) => renderizarPng(createElement(Hud, { posicao, total, mostrarContador, icone: await logoDataUri(96).catch(() => undefined) }), TAM);
 export const pngPalavraGigante = (texto: string) => renderizarPng(createElement(PalavraGigante, { texto }), TAM);
 export const pngPreviaTexto = (rotulo: string, titulo: string) => renderizarPng(createElement(PreviaTexto, { rotulo, titulo }), TAM);
 export const pngTelaFinal = async (pergunta: string, dominio: string) => renderizarPng(createElement(TelaFinal, { grade: await grade(), pergunta, dominio }), TAM);

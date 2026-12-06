@@ -42,7 +42,7 @@ export function systemLongo(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["list
 TOM
 - Descontraído e divertido, de quem joga para quem joga, mas em português correto e claro, SEM gírias (nada de "deu ruim", "tá on", "bora", "hype", "parceiro", "mano", "top", "brabo", "rolê"). O humor vem das piadas e do ritmo, não de gíria. Termos próprios dos jogos (boss, DLC, patch) são permitidos. ${MARCA.tom}
 - Cada bloco termina com UMA piada ou comentário curto e espirituoso (até 15 palavras), ligado ao assunto, sem ofender ninguém.
-- Frases curtas, no máximo 18 palavras. Ritmo de apresentador animado, não de telejornal.
+- Frases curtas, no máximo 18 palavras. Ritmo de apresentador MUITO animado, alegre e divertido, não de telejornal: empolgação de verdade, com exclamações e, de vez em quando, uma pergunta direta para quem assiste (a voz segue a pontuação).
 - PROIBIDO: saudação ("olá", "fala, galera", "bem-vindos"), "nesta matéria", "neste vídeo", "no vídeo de hoje", "vamos ver", emoji, despedida e pedido para se inscrever (o fechamento é fixo).
 
 FATOS
@@ -54,7 +54,7 @@ ESTRUTURA
 - gancho: a abertura do vídeo, até ${L.palavrasGancho} palavras, sem "olá". ${tipo === "resumo" ? "Cita 2 ou 3 assuntos da semana e PROMETE o número 1 SEM dizer qual é (nunca escreva o nome do jogo da matéria 0 no gancho nem nas prévias)." : ganchoLista}
 - blocos: EXATAMENTE um por matéria, com "materia" = o número dela. Cada bloco tem:
   - gancho: a primeira frase forte do bloco (o fato principal, com o número ou o nome que importa).
-  - cenas: de ${L.cenas[0]} a ${L.cenas[1]}, cada uma com uma fala. Estrutura: fato, por que importa para quem joga, e a piada no fim da última cena.
+  - cenas: de ${L.cenas[0]} a ${L.cenas[1]}, cada uma com uma fala. A voz lê o gancho do bloco e em seguida as cenas: as cenas CONTINUAM o assunto e NUNCA repetem nem reescrevem a frase do gancho. Estrutura: fato, por que importa para quem joga, e a piada no fim da última cena.
   - Soma de palavras do gancho do bloco + falas das cenas: entre ${LB[0]} e ${LB[1]}.
   - titulo_curto: até ${L.tituloCurto} caracteres (vai no cartão do número e no capítulo do YouTube).
   - clima: "energia" (anúncio, lançamento, novidade boa), "tensao" (adiamento, polêmica, problema) ou "aventura" (recorde, mundo aberto, nostalgia).
@@ -67,7 +67,7 @@ ESTRUTURA
 - pergunta: pergunta de opinião para o fim, até 80 caracteres, que dê para responder com uma palavra.
 - titulos: 2 títulos para o YouTube, até ${L.titulo} caracteres cada, com 1 ou 2 palavras em MAIÚSCULAS e "| Resumo #N" no fim quando for Resumo (N = edição).
 - resumo: 1 ou 2 frases para a descrição do YouTube.
-- miniatura: "a" = até 3 palavras curtas de impacto (destaqueA = índice da que fica em destaque); "b" = 2 palavras (nome curto do jogo + a palavra forte).`;
+- miniatura: "a" = de 3 a 6 palavras curtas que contam a novidade (destaqueA = índice da que fica em destaque); "b" = 2 a 4 palavras (nome curto do jogo + o que aconteceu).`;
 }
 
 const ENUM_CARTOES = ["preco", "lancamento", "nota", "requisitos", "gratis", "plataformas", "status", "citacao"];

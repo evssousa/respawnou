@@ -57,7 +57,7 @@ export function CartaoNumero({ posicao, titulo, status }: { posicao: number; tit
 }
 
 /** Contador "#3 DE 7" no alto à esquerda e a marca d'água no alto à direita (aparecem juntos depois do número). */
-export function Hud({ posicao, total, mostrarContador = true }: { posicao: number; total: number; mostrarContador?: boolean }) {
+export function Hud({ posicao, total, mostrarContador = true, icone }: { posicao: number; total: number; mostrarContador?: boolean; icone?: string }) {
   return (
     <div style={{ display: "flex", position: "relative", width: W, height: H }}>
       {mostrarContador && (
@@ -66,8 +66,9 @@ export function Hud({ posicao, total, mostrarContador = true }: { posicao: numbe
           <span style={{ marginLeft: 14, fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>{`DE ${total}`}</span>
         </div>
       )}
-      <div style={{ position: "absolute", right: 64, top: 52, display: "flex", opacity: 0.85 }}>
-        <Marca tam={34} />
+      <div style={{ position: "absolute", right: 64, top: 32, height: 64, display: "flex", alignItems: "center", padding: icone ? "0 18px 0 10px" : "0 18px", backgroundColor: "rgba(6,8,7,0.82)", borderLeft: `6px solid ${COR.destaque}` }}>
+        {icone && <img src={icone} width={44} height={44} style={{ marginRight: 12 }} />}
+        <Marca tam={38} />
       </div>
     </div>
   );
@@ -214,8 +215,8 @@ export function MiniaturaA({ arte, palavras, destaque, chip, icone }: { arte: st
 
 /** B, "número": arte escurecida, "#1" gigante à direita e 2 palavras (uma por linha) à esquerda, com a logo do site. */
 export function MiniaturaB({ arte, palavras, chip, numero = "#1", icone }: { arte: string; palavras: string[]; chip: string; numero?: string; icone?: string }) {
-  const linhas = linhasDaMiniatura(palavras.slice(0, 2));
-  const tam = tamanhoDoTitulo(linhas, 640, 96, 150);
+  const linhas = linhasDaMiniatura(palavras.slice(0, 4));
+  const tam = tamanhoDoTitulo(linhas, 640, 72, 150);
   return (
     <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
       <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />

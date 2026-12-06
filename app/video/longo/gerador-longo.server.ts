@@ -239,6 +239,9 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
     // Camadas por tipo de parte.
     const camadas: CamadaPng[] = [];
     if (parte.tipo === "gancho" || parte.tipo === "bloco" || parte.tipo === "fechamento") camadas.push({ arquivo: "vinheta-escura.png" });
+    // Logo e nome do site o vídeo inteiro (a vinheta já os mostra grandes; no item, o contador traz a logo depois do número).
+    if (parte.tipo === "gancho" || parte.tipo === "fechamento" || parte.tipo === "telaFinal") camadas.push({ arquivo: "hud-logo.png" });
+    if (parte.tipo === "bloco") camadas.push({ arquivo: "hud-logo.png", ini: 0, fim: 1.6 });
     if (parte.tipo === "vinheta") camadas.push({ arquivo: "vinheta-texto.png", ini: 0.2, fadeIn: 0.3, y: "24*pow(1-min(max((t-0.2)/0.4,0),1),3)" });
     if (parte.tipo === "bloco") {
       const i = parte.bloco!;
