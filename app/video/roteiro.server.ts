@@ -166,6 +166,8 @@ export function validarRoteiro(r: unknown, nImagens: number, secao = "", fatos: 
     roteiro.ganchos = ganchos;
     const pergunta = texto(o.pergunta);
     roteiro.pergunta = pergunta && pergunta.length <= 80 ? pergunta : null;
+    const cta = texto(o.cta);
+    roteiro.cta = cta && cta.length <= 240 ? cta : null;
     roteiro.usarPergunta = roteiro.pergunta ? o.usarPergunta !== false : false;
     const falas = semAcento(cenas.map((c) => c.fala).join(" "));
     roteiro.destaques = (Array.isArray(o.destaques) ? o.destaques.map(texto) : [])

@@ -35,6 +35,8 @@ export interface Roteiro {
   ganchos?: string[];
   /** Pergunta do fechamento, até 80 caracteres. */
   pergunta?: string | null;
+  /** Frase de chamada do dono (até 240 caracteres): falada antes da pergunta e do fechamento fixo. */
+  cta?: string | null;
   usarPergunta?: boolean;
   /** Até 6 termos para destacar na legenda (etapa 7). */
   destaques?: string[];
@@ -54,11 +56,11 @@ export const palavrasDoRoteiro = (r: Roteiro) => contarPalavras(r.gancho) + r.ce
 /** Pergunta que vale para o fechamento (só se o dono deixou ligada e ela existe). */
 export const perguntaDoFechamento = (r: Roteiro): string | null => (r.usarPergunta && r.pergunta ? r.pergunta.trim() : null);
 
-/** Fechamento falado: com pergunta, "<pergunta> Responde aí nos comentários. Matéria completa no link do perfil."; sem, o fixo. */
+/** Fechamento falado: [frase do dono] [pergunta] + o fixo ("Confere mais detalhes, matéria completa no link do perfil."). */
 export const fechamentoFinal = (r: Roteiro) => {
   if (r.fechamento?.trim()) return r.fechamento.trim();
-  const p = perguntaDoFechamento(r);
-  return p ? `${p} ${VIDEO.fechamentoPergunta}` : VIDEO.fechamento;
+  // Ordem falada: frase do dono, pergunta, fechamento fixo.
+  return [r.cta?.trim(), perguntaDoFechamento(r), VIDEO.fechamento].filter(Boolean).join(" ");
 };
 
 /** Partes do roteiro na ordem falada: gancho, cenas e fechamento (texto da TELA). */

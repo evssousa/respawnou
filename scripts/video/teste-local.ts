@@ -79,7 +79,7 @@ function pacote(urls: string[], iVideo = -1): PacoteVideo {
   const gancho = "Olha só esta novidade que muda tudo";
   // --pergunta: fechamento com pergunta (voz e cartão de fechamento novo).
   const pergunta = process.argv.includes("--pergunta") ? "Você pagaria R$ 349 nele?" : null;
-  const fechamento = pergunta ? `${pergunta} ${VIDEO.fechamentoPergunta}` : VIDEO.fechamento;
+  const fechamento = pergunta ? `${pergunta} ${VIDEO.fechamento}` : VIDEO.fechamento;
   const falado = [gancho, ...cenas.map((c) => c.fala), fechamento].map((t) => t.replace(/[.!?…]+$/, "")).join(". ") + ".";
   return {
     id: 7,

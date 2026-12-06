@@ -44,15 +44,20 @@ export function BlocoGancho({ r }: { r: Roteiro }) {
 export function BlocoFechamento({ r }: { r: Roteiro }) {
   const [usar, setUsar] = useState(Boolean(r.usarPergunta && r.pergunta));
   const [pergunta, setPergunta] = useState(r.pergunta ?? "");
+  const [cta, setCta] = useState(r.cta ?? "");
   const ativa = usar && pergunta.trim().length > 0;
+  const falado = [cta.trim(), ativa ? pergunta.trim() : "", VIDEO.fechamento].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-2">
+      <label className="text-paper" htmlFor="cta-dono">Frase de chamada (entra no vídeo antes do final)</label>
+      <textarea id="cta-dono" name="cta" value={cta} onChange={(e) => setCta(e.target.value)} maxLength={240} rows={4} placeholder="Ex.: Segue o Respawnou - quando o Mjolnir liberar para todo mundo, a gente mostra aqui primeiro" className={inputCls} />
+      <p className="text-xs text-muted">{cta.length}/240</p>
       <label className="flex items-center gap-3 text-paper">
         <input type="checkbox" name="usar_pergunta" checked={usar} onChange={(e) => setUsar(e.target.checked)} className="h-5 w-5 accent-[var(--color-acc)]" />
         Fechar com pergunta (puxa comentários)
       </label>
       <input name="pergunta" value={pergunta} onChange={(e) => setPergunta(e.target.value)} maxLength={80} readOnly={!usar} placeholder="Ex.: Você pagaria R$ 349 nele?" aria-label="Pergunta do fechamento" className={`${inputCls} ${usar ? "" : "opacity-50"}`} />
-      <p className="text-xs text-muted">A voz vai falar no fim: “{ativa ? `${pergunta.trim()} ${VIDEO.fechamentoPergunta}` : VIDEO.fechamento}”</p>
+      <p className="text-xs text-muted">A voz vai falar no fim: “{falado}”</p>
     </div>
   );
 }

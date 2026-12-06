@@ -245,7 +245,7 @@ export async function action({ request }: Route.ActionArgs) {
             cenas,
             ...(layout ? { layout } : {}),
             ...(topo != null ? { topo } : {}),
-            ...(v2 ? { ganchos: json<string[]>(f.get("ganchos_json"), []), pergunta: String(f.get("pergunta") ?? ""), usarPergunta: f.get("usar_pergunta") === "on", destaques: json<string[]>(f.get("destaques_json"), []) } : {}),
+            ...(v2 ? { ganchos: json<string[]>(f.get("ganchos_json"), []), pergunta: String(f.get("pergunta") ?? ""), cta: String(f.get("cta") ?? ""), usarPergunta: f.get("usar_pergunta") === "on", destaques: json<string[]>(f.get("destaques_json"), []) } : {}),
           },
           focus,
         );
