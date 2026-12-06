@@ -31,6 +31,7 @@ import {
   gerarRoteiroDoLongo,
   lerPreviaLongo,
   pedirPreviaLongo,
+  reabrirLongo,
   type FalaPrevia,
   type OpcaoArte,
   marcarPublicado,
@@ -89,6 +90,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "roteiro") {
     void gerarRoteiroDoLongo(id);
     return voltar("ok=roteiro");
+  }
+  if (intent === "reabrir") {
+    const s = await reabrirLongo(id);
+    return s === "ok" ? voltar("ok=reaberto") : erro(s);
   }
   if (intent === "cancelar") return (await cancelarLongo(id)) ? voltar("ok=cancelado") : erro("Esse vídeo não está na fila nem montando.");
   if (intent === "descartar") {
@@ -178,6 +183,7 @@ const MSG: Record<string, string> = {
   cortes: "Vídeos curtos criados: saem um por dia e entram no TikTok sozinhos.",
   voz: "Rascunho salvo. Gravando a voz; os players aparecem em instantes.",
   pronuncia: "Pronúncia salva. Toque em ouvir de novo nos trechos que têm essa palavra.",
+  reaberto: "Voltou ao rascunho. Ajuste o que quiser, ouça a voz e aprove para montar de novo.",
   miniaturas: "Miniaturas refeitas (o vídeo não mudou, 0 crédito).",
 };
 
@@ -943,6 +949,11 @@ function Publicar({ l, cortes, artes, agendar, busy }: { l: Longo; cortes: Corte
         <p className="font-mono text-[11px] text-muted">
           {mmss(l.duration_s)} · 1920×1080{l.chars ? ` · gastou ${l.chars.toLocaleString("pt-BR")} créditos` : ""}
         </p>
+        {!publicado && (
+          <Form method="post" onSubmit={(e) => { if (!confirm("Voltar ao roteiro e montar de novo? O MP4 e as miniaturas atuais são apagados. Falas que mudarem gastam crédito de voz.")) e.preventDefault(); }}>
+            <Button name="intent" value="reabrir" disabled={busy} className="min-h-11">Voltar ao roteiro e montar de novo</Button>
+          </Form>
+        )}
         <Cortes l={l} cortes={cortes} busy={busy} />
         {l.script && (
           <details className="border border-line bg-ink-2">

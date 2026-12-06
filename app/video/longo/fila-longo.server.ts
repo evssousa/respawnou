@@ -233,6 +233,16 @@ export async function creditosLongosMes(): Promise<number> {
   return Number(m?.c ?? 0);
 }
 
+/** Vídeo pronto (e não publicado) volta ao rascunho para ajustar e montar de novo; o MP4 e as miniaturas antigas são apagados. */
+export async function reabrirLongo(id: number): Promise<string> {
+  const l = await obterLongo(id);
+  if (!l) return "Vídeo não encontrado.";
+  const r = await exec("UPDATE video_longos SET status = 'aguardando', video = NULL, covers = NULL, captions = NULL, partes = NULL, progress = NULL, error = NULL WHERE id = ? AND status = 'pronto' AND (youtube_status IS NULL OR youtube_status <> 'publicado')", [id]);
+  if (!r.affected) return "Só dá para refazer um vídeo pronto que ainda não foi marcado como publicado.";
+  for (const x of [l.video, ...l.covers]) if (x) await rm(absMedia(x), { force: true }).catch(() => undefined);
+  return "ok";
+}
+
 /** (Re)escreve o roteiro pelo Gemini (1 correção automática). Só em rascunho. */
 export async function gerarRoteiroDoLongo(id: number): Promise<string> {
   const l = await obterLongo(id);
