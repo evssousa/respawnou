@@ -28,11 +28,20 @@ export function indiceNumeroUm(r: Pick<RoteiroLongo, "blocos"> & Partial<Pick<Ro
   return indiceDoAlvo({ tipo: r.tipo ?? "resumo", lista: r.lista, blocos: r.blocos });
 }
 
-/** Candidatas à arte das miniaturas, na ordem do painel: a arte grande (library_hero) e as primeiras imagens, sem repetir (até 4). */
-export function opcoesArte<T>(arte: T | null | undefined, imagens: T[], max = 4): T[] {
+/** Candidatas à arte das miniaturas, na ordem do painel: a arte grande (library_hero) e as primeiras imagens, sem repetir (até 8). */
+export function opcoesArte<T>(arte: T | null | undefined, imagens: T[], max = 8): T[] {
   const out: T[] = [];
   for (const x of [arte, ...imagens]) if (x && !out.includes(x)) out.push(x);
   return out.slice(0, max);
+}
+
+/** Número do item de um bloco (não muda ao reordenar). */
+export const itemDoBlocoNum = (b: BlocoLongo) => b.materia ?? b.posicao - 1;
+
+/** Bloco de onde sai a arte das miniaturas: o item escolhido no painel ou, sem escolha, o prometido (nº 1). */
+export function indiceDaArte(r: RoteiroLongo): number {
+  const k = r.miniatura.arteItem != null ? r.blocos.findIndex((b) => itemDoBlocoNum(b) === r.miniatura.arteItem) : -1;
+  return k >= 0 ? k : indiceNumeroUm(r);
 }
 
 /** A arte escolhida (índice fora do alcance = a 1ª). */
@@ -98,7 +107,10 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
   const titulos = [0, 1].map((k) => (tem(`yt_titulo_${k}`) ? limpa(get(`yt_titulo_${k}`), 100) : (r.youtube.titulos[k] ?? ""))).filter(Boolean);
   const miniA = tem("mini_a") ? palavras(get("mini_a")).slice(0, 8) : r.miniatura.a;
   const dA = tem("mini_destaque") && get("mini_destaque") !== "" ? Number(get("mini_destaque")) : Number.NaN;
-  const arte = tem("mini_arte") && get("mini_arte") !== "" ? Number(get("mini_arte")) : Number.NaN;
+  // "k" (imagem k do item prometido) ou "item:k" (imagem k de outro item).
+  const escolha = /^(?:(\d+):)?(\d+)$/.exec(get("mini_arte") ?? "");
+  const arte = escolha ? Number(escolha[2]) : Number.NaN;
+  const arteItem = escolha?.[1] != null ? Number(escolha[1]) : undefined;
   // Lista sem ranking: o item mais forte (número da matéria), que a prévia promete.
   const forte = tem("lista_forte") && get("lista_forte") !== "" ? Number(get("lista_forte")) : Number.NaN;
   const lista = r.lista && !r.lista.ranking && Number.isInteger(forte) && r.blocos.some((b) => b.materia === forte) ? { ...r.lista, maisForte: forte } : r.lista;
@@ -115,7 +127,9 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
       a: miniA,
       destaqueA: Number.isInteger(dA) && dA >= 0 && dA < miniA.length ? dA : Math.min(r.miniatura.destaqueA, Math.max(0, miniA.length - 1)),
       b: tem("mini_b") ? palavras(get("mini_b")).slice(0, 4) : r.miniatura.b,
-      ...(Number.isInteger(arte) && arte >= 0 && arte < 4 ? { arte } : r.miniatura.arte != null ? { arte: r.miniatura.arte } : {}),
+      ...(Number.isInteger(arte) && arte >= 0 && arte < 8
+        ? { arte, ...(arteItem != null ? { arteItem } : {}) }
+        : { ...(r.miniatura.arte != null ? { arte: r.miniatura.arte } : {}), ...(r.miniatura.arteItem != null ? { arteItem: r.miniatura.arteItem } : {}) }),
     },
   };
 }

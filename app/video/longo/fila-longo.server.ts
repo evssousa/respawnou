@@ -15,9 +15,10 @@ import { exec, hasDatabase, query } from "../db";
 import { dicionarioCompleto } from "../pronuncia.server";
 import { imagensDisponiveis } from "../roteiro.server";
 import { pegarVez, soltarVez } from "../vez.server";
-import { aplicarFormulario, indiceNumeroUm, opcoesArte } from "./editor-longo";
+import { aplicarFormulario, indiceDaArte, indiceNumeroUm, itemDoBlocoNum, opcoesArte } from "./editor-longo";
+import { falasComId, faladosPorGrupo } from "./cortes";
 import { definirCancelamento } from "../gerador.server";
-import { gerarLongo } from "./gerador-longo.server";
+import { chaveVozLonga, gerarLongo, vozEmCache, type PacoteLongo } from "./gerador-longo.server";
 import { gerarRoteiroLongo, materiaLongaDoPost } from "./roteiro-longo.server";
 import type { MateriaLonga, PedidoLongo } from "./roteiro-longo";
 import { roteiroSemRepeticao, validarRoteiroLongo, type BlocoLongo, type RoteiroLongo } from "./roteiro-longo";
@@ -451,13 +452,16 @@ export async function criarCortesDoLongo(id: number): Promise<string> {
 /** URL pública de um arquivo em MEDIA_DIR (o painel mostra as candidatas a arte). */
 const urlMedia = (abs: string) => `/media/${relative(mediaDir(), abs).split(sep).join("/")}`;
 
-/**
- * Candidatas à arte das miniaturas (bloco nº 1), na mesma ordem que a montagem usa (`opcoesArte`): arte grande da Steam e
- * screenshots (do cache, ou os links da Steam se ainda não baixou) ou, sem jogo na Steam, as imagens da matéria.
- */
-export async function opcoesArteDoLongo(l: Longo): Promise<string[]> {
-  if (!l.script?.blocos.length) return [];
-  const { item, appid } = itemDoBloco(l, l.script.blocos[indiceNumeroUm(l.script)]);
+export interface OpcaoArte {
+  /** "item:k": vai no campo `mini_arte`. */
+  valor: string;
+  src: string;
+  rotulo: string;
+}
+
+/** Candidatas à arte de um bloco, na mesma ordem que a montagem usa (`opcoesArte`). */
+async function artesDoBloco(l: Longo, b: BlocoLongo): Promise<string[]> {
+  const { item, appid } = itemDoBloco(l, b);
   if (appid) {
     const { imagensSteamParaPainel } = await import("../fontes/steam.server");
     const s = await imagensSteamParaPainel(appid, urlMedia).catch(() => null);
@@ -469,6 +473,94 @@ export async function opcoesArteDoLongo(l: Longo): Promise<string[]> {
   return opcoesArte(daMateria[0], daMateria);
 }
 
+/** Candidatas à arte das miniaturas: as do item prometido primeiro e depois as dos outros itens. */
+export async function opcoesArteDoLongo(l: Longo): Promise<OpcaoArte[]> {
+  if (!l.script?.blocos.length) return [];
+  const um = indiceNumeroUm(l.script);
+  const ordem = [um, ...l.script.blocos.map((_, i) => i).filter((i) => i !== um)];
+  const out: OpcaoArte[] = [];
+  for (const i of ordem) {
+    const b = l.script.blocos[i];
+    const srcs = await artesDoBloco(l, b).catch(() => [] as string[]);
+    srcs.forEach((src, k) => out.push({ valor: `${itemDoBlocoNum(b)}:${k}`, src, rotulo: b.jogo ?? b.titulo_curto }));
+  }
+  return out;
+}
+
+// ---- Prévia da voz: grava as falas no mesmo cache da montagem (o que for ouvido aqui não gasta de novo).
+export interface FalaPrevia {
+  id: string;
+  grupo: string;
+  texto: string;
+  /** null = ainda não gravada (ou o texto/pronúncia mudou). */
+  url: string | null;
+}
+
+const previas = new Map<number, { grupo: string; ativo: boolean; erro?: string }>();
+const grupoDaFala = (id: string) => /^(b\d+)-/.exec(id)?.[1] ?? (id === "gancho" ? "gancho" : "fim");
+const contaPrevia = (id: number) => join(dirLongos(), "previa", `l${id}.txt`);
+const lerContaPrevia = async (id: number) => Number(await readFile(contaPrevia(id), "utf8").catch(() => "0")) || 0;
+
+/** Configuração da voz do longo (a mesma na prévia e na montagem). */
+async function vozDoLongo(): Promise<{ eleven: NonNullable<PacoteLongo["eleven"]>; modelo: string }> {
+  const cfg = await lerConfig();
+  const voz = vozDaSecao(cfg, "noticias");
+  const chave = process.env.ELEVENLABS_API_KEY;
+  if (!chave) throw new Error("ELEVENLABS_API_KEY ausente");
+  if (!voz) throw new Error("nenhuma voz configurada (painel de vídeos → Configuração)");
+  const energia = ENERGIA_VOZ[cfg.energia];
+  return { modelo: cfg.model, eleven: { chave, voz, modelo: cfg.model, velocidade: Math.min(1.2, Math.max(0.7, cfg.speed * energia.velocidade)), estabilidade: energia.estabilidade, estilo: energia.estilo, dic: await dicionarioCompleto(), pausa: VIDEO.voz.pausaAntesNumero, cacheDir: dirVozLonga() } };
+}
+
+function falasFaladas(r: RoteiroLongo, e: NonNullable<PacoteLongo["eleven"]>) {
+  const falas = falasComId(r);
+  const falados = faladosPorGrupo(falas, e.dic, e.pausa).map((t, i) => t || falas[i].texto);
+  return { falas, falados };
+}
+
+export async function lerPreviaLongo(l: Longo): Promise<{ falas: FalaPrevia[]; gravando: string | null; erro: string | null } | null> {
+  if (!l.script) return null;
+  const estado = previas.get(l.id);
+  const v = await vozDoLongo().catch((e) => String((e as Error).message));
+  if (typeof v === "string") return { falas: [], gravando: null, erro: v };
+  const { falas, falados } = falasFaladas(l.script, v.eleven);
+  return {
+    falas: falas.map((f, i) => {
+      const chave = chaveVozLonga(falados[i], v.eleven);
+      return { id: f.id, grupo: grupoDaFala(f.id), texto: f.texto, url: existsSync(join(dirVozLonga(), `${chave}.mp3`)) ? `/media/video/longos/voz/${chave}.mp3` : null };
+    }),
+    gravando: estado?.ativo ? estado.grupo : null,
+    erro: estado?.erro ?? null,
+  };
+}
+
+/** Grava em segundo plano a voz de um trecho ("gancho", "b0"…, "fim") ou de "tudo". Só o que ainda não está no cache gasta crédito. */
+export async function pedirPreviaLongo(id: number, grupo: string): Promise<string> {
+  if (previas.get(id)?.ativo) return "Já estou gravando a voz deste vídeo; aguarde um instante.";
+  const l = await obterLongo(id);
+  if (!l?.script) return "Ainda não há roteiro.";
+  const v = await vozDoLongo().catch((e) => String((e as Error).message));
+  if (typeof v === "string") return v;
+  const { falas, falados } = falasFaladas(l.script, v.eleven);
+  previas.set(id, { grupo, ativo: true });
+  void (async () => {
+    try {
+      for (const [i, f] of falas.entries()) {
+        if (grupo !== "tudo" && grupoDaFala(f.id) !== grupo) continue;
+        const { novos } = await vozEmCache(v.eleven, falados, i);
+        if (novos) {
+          await mkdir(join(dirLongos(), "previa"), { recursive: true });
+          await writeFile(contaPrevia(id), String((await lerContaPrevia(id)) + novos));
+        }
+      }
+      previas.delete(id);
+    } catch (e) {
+      previas.set(id, { grupo, ativo: false, erro: `Não gravou a voz: ${String((e as Error)?.message ?? e).slice(0, 200)}` });
+    }
+  })();
+  return "ok";
+}
+
 /**
  * Vídeo pronto: troca a arte e/ou as palavras das miniaturas e refaz só as 2 imagens (sem montar o vídeo de novo, 0 crédito).
  * Os arquivos ganham nome novo (o navegador e o YouTube não ficam com a versão velha em cache).
@@ -477,7 +569,7 @@ export async function refazerMiniaturas(id: number, get: (k: string) => string |
   const l = await obterLongo(id);
   if (!l?.script || l.status !== "pronto") return "Só dá para refazer as miniaturas de um vídeo pronto.";
   const novo = aplicarFormulario(l.script, (k) => (k.startsWith("mini_") ? get(k) : null));
-  const k = indiceNumeroUm(novo);
+  const k = indiceDaArte(novo);
   const blocos = [...novo.blocos];
   blocos[k] = await materiaisDoBloco(l, blocos[k]);
   const { miniaturasDoLongo } = await import("./gerador-longo.server");
@@ -532,14 +624,10 @@ async function montarLongo(l: Longo): Promise<void> {
   cancelados.delete(l.id); // um pedido antigo (que chegou tarde demais) não vale para esta montagem
   try {
     if (!l.script) throw new Error("sem roteiro");
-    const cfg = await lerConfig();
-    const voz = vozDaSecao(cfg, "noticias");
-    const chave = process.env.ELEVENLABS_API_KEY;
-    if (!chave) throw new Error("ELEVENLABS_API_KEY ausente");
-    if (!voz) throw new Error("nenhuma voz configurada (painel de vídeos → Configuração)");
+    const v = await vozDoLongo();
     const roteiro = await materiaisDosBlocos(l, l.script);
     // Roteiro mudou desde a última tentativa: as partes montadas não servem mais.
-    const hash = createHash("sha1").update("montagem-2").update(JSON.stringify(roteiro)).update(voz).digest("hex");
+    const hash = createHash("sha1").update("montagem-2").update(JSON.stringify(roteiro)).update(JSON.stringify({ ...v.eleven, chave: "", cacheDir: "" })).digest("hex");
     if ((await readFile(join(dir, "roteiro.hash"), "utf8").catch(() => "")) !== hash) await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, "roteiro.hash"), hash);
@@ -558,15 +646,14 @@ async function montarLongo(l: Longo): Promise<void> {
     };
     progresso(1, "Começando");
     // Voz usada: os cortes verticais (VH10) usam a mesma, para achar as falas no cache.
-    await exec("UPDATE video_longos SET voice_id = ?, voice_model = ? WHERE id = ?", [voz, cfg.model, l.id]);
-    const energia = ENERGIA_VOZ[cfg.energia];
+    await exec("UPDATE video_longos SET voice_id = ?, voice_model = ? WHERE id = ?", [v.eleven.voz, v.modelo, l.id]);
     definirCancelamento(() => cancelados.has(l.id));
     const out = await gerarLongo(
       {
         roteiro,
         baseMateriais: "",
         voz: "eleven",
-        eleven: { chave, voz, modelo: cfg.model, velocidade: Math.min(1.2, Math.max(0.7, cfg.speed * energia.velocidade)), estabilidade: energia.estabilidade, estilo: energia.estilo, dic: await dicionarioCompleto(), pausa: VIDEO.voz.pausaAntesNumero, cacheDir: dirVozLonga() },
+        eleven: v.eleven,
         respiro: false, // decisão 7: sem o áudio original do trailer em produção
         leve: true,
         threads: 1,
@@ -610,7 +697,7 @@ async function concluirLongo(l: Longo, roteiro: RoteiroLongo, dir: string, out: 
   const yt = textoYoutube(roteiro, out.capitulos, { total: out.duracao, avisoVoz: MARCA.video.avisoVoz, hashtags: MARCA.video.longo.hashtags, tags: MARCA.video.longo.tags });
   await exec(
     "UPDATE video_longos SET status = 'pronto', progress = NULL, video = ?, covers = ?, captions = ?, chars = ?, duration_s = ?, error = NULL, locked_at = NULL, rendered_at = UTC_TIMESTAMP() WHERE id = ?",
-    [`/media/${rel}/${base}.mp4`, JSON.stringify(covers), JSON.stringify(yt), Math.round(out.caracteres), Math.round(out.duracao * 10) / 10, l.id],
+    [`/media/${rel}/${base}.mp4`, JSON.stringify(covers), JSON.stringify(yt), Math.round(out.caracteres + (await lerContaPrevia(l.id))), Math.round(out.duracao * 10) / 10, l.id],
   );
   await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   // Sem vídeos verticais automáticos: quem faz o horizontal não quer o vertical junto. Dá para criar à mão na tela do vídeo pronto.

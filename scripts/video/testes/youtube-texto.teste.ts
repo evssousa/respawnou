@@ -84,7 +84,9 @@ assert.ok(ytl.descricao.includes("Matéria completa:"));
 // Arte da miniatura: candidatas do nº 1 (último no Resumo, primeiro na Lista), sem repetir, até 4.
 assert.equal(indiceNumeroUm(r), r.blocos.length - 1);
 assert.equal(indiceNumeroUm({ blocos: lista.blocos.map((b, i) => ({ ...b, posicao: i + 1 })) }), 0);
-assert.deepEqual(opcoesArte("hero", ["a", "b", "c", "d"]), ["hero", "a", "b", "c"]);
+assert.deepEqual(opcoesArte("hero", ["a", "b", "c", "d"]), ["hero", "a", "b", "c", "d"]);
+assert.equal(opcoesArte("hero", [..."abcdefghij"]).length, 8, "até 8 por item");
+assert.deepEqual(aplicarFormulario(r, (k) => (k === "mini_arte" ? "2:5" : null)).miniatura.arteItem, 2);
 assert.deepEqual(opcoesArte("a", ["a", "b"]), ["a", "b"], "arte = 1ª imagem (matéria) não repete");
 assert.deepEqual(opcoesArte(null, ["a"]), ["a"]);
 assert.equal(arteEscolhida(["x", "y"], 1), "y");

@@ -75,9 +75,9 @@ export interface RoteiroLongo {
   /** Fechamento falado curto ("Comenta aqui embaixo."). */
   fechamento: string;
   youtube: { titulos: string[]; resumo: string };
-  /** Palavras das miniaturas: A (até 3 palavras, uma em destaque) e B (2 palavras ao lado do "#1"). `arte` = qual das
+  /** Palavras das miniaturas: A (até 8 palavras, uma em destaque) e B (até 4 ao lado do "#1"). `arte` = qual das
    *  candidatas do bloco nº 1 vai no fundo (0 = arte grande da Steam; 1..3 = screenshots; ver `opcoesArte`). */
-  miniatura: { a: string[]; destaqueA: number; b: string[]; arte?: number };
+  miniatura: { a: string[]; destaqueA: number; b: string[]; arte?: number; /** Item de onde sai a arte (sem ele, o prometido). */ arteItem?: number };
 }
 
 export const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;

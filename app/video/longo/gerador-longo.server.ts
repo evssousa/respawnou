@@ -20,7 +20,7 @@ import { VIDEO } from "../config";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
 import { jpgKenBurns, jpgMosaico, miniaturas, pngCartaoH, pngPalavraGigante, pngCartaoNumero, pngFundoGrade, pngHud, pngPainelDividido, pngPreviaTexto, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
 import { faladosPorGrupo, falasComId } from "./cortes";
-import { arteEscolhida, indiceNumeroUm, opcoesArte } from "./editor-longo";
+import { arteEscolhida, indiceDaArte, opcoesArte } from "./editor-longo";
 import { mostraRanking, textoDaPrevia, type RoteiroLongo } from "./roteiro-longo";
 import { faixaDaEdicao } from "./faixas-musica.server";
 import { textoYoutube } from "./youtube-texto";
@@ -46,6 +46,25 @@ export interface PacoteLongo {
 /** Chave de cache de uma fala: mesmo texto falado, mesma voz e mesmos ajustes = mesmo áudio. */
 export const chaveVozLonga = (falado: string, e: NonNullable<PacoteLongo["eleven"]>) =>
   createHash("sha1").update(JSON.stringify([falado, e.voz, e.modelo, e.velocidade, e.estabilidade ?? null, e.estilo ?? null])).digest("hex").slice(0, 20);
+
+/**
+ * Voz de uma fala com cache (mp3 + alinhamento ao lado): usada pela montagem e pela prévia do painel. `novos` = caracteres
+ * gastos agora (0 quando veio do cache).
+ */
+export async function vozEmCache(e: NonNullable<PacoteLongo["eleven"]>, falados: string[], i: number): Promise<{ mp3: Buffer; novos: number }> {
+  const falado = falados[i];
+  const chave = chaveVozLonga(falado, e);
+  const noCache = join(e.cacheDir, `${chave}.mp3`);
+  const pronto = await readFile(noCache).catch(() => null);
+  if (pronto) return { mp3: pronto, novos: 0 };
+  const sint = await sintetizar({ chave: e.chave, voz: e.voz, modelo: e.modelo, velocidade: e.velocidade, estabilidade: e.estabilidade, estilo: e.estilo, texto: falado, antes: falados[i - 1]?.slice(-300), depois: falados[i + 1]?.slice(0, 300) });
+  const mp3 = sint.mp3 as Buffer;
+  await mkdir(e.cacheDir, { recursive: true });
+  await writeFile(noCache, mp3);
+  // Alinhamento ao lado (mesmo formato do cache do vertical): o corte vertical do bloco (VH10) acha tudo aqui, 0 crédito.
+  await writeFile(join(e.cacheDir, `${chave}.json`), JSON.stringify(sint.alinhamento));
+  return { mp3, novos: falado.length };
+}
 
 export interface ResultadoLongo {
   mp4: string;
@@ -88,23 +107,12 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
   // ElevenLabs: o texto falado passa pela pronúncia (siglas, números por extenso); cada fala tem cache próprio.
   const e = p.voz === "eleven" ? p.eleven : undefined;
   if (p.voz === "eleven" && !e) throw new Error("voz da ElevenLabs sem configuração");
-  const falados = e ? faladosPorGrupo(falas, e.dic, e.pausa) : [];
+  const falados = e ? faladosPorGrupo(falas, e.dic, e.pausa).map((t, i) => t || falas[i].texto) : [];
   let caracteresEleven = 0;
   for (const [i, f] of falas.entries()) {
     if (e) {
-      const falado = falados[i] ?? f.texto;
-      const chave = chaveVozLonga(falado, e);
-      const noCache = join(e.cacheDir, `${chave}.mp3`);
-      let mp3: Buffer | null = await readFile(noCache).catch(() => null);
-      if (!mp3) {
-        const sint = await sintetizar({ chave: e.chave, voz: e.voz, modelo: e.modelo, velocidade: e.velocidade, estabilidade: e.estabilidade, estilo: e.estilo, texto: falado, antes: falados[i - 1]?.slice(-300), depois: falados[i + 1]?.slice(0, 300) });
-        mp3 = sint.mp3 as Buffer;
-        await mkdir(e.cacheDir, { recursive: true });
-        await writeFile(noCache, mp3);
-        // Alinhamento ao lado (mesmo formato do cache do vertical): o corte vertical do bloco (VH10) acha tudo aqui, 0 crédito.
-        await writeFile(join(e.cacheDir, `${chave}.json`), JSON.stringify(sint.alinhamento));
-        caracteresEleven += falado.length;
-      }
+      const { mp3, novos } = await vozEmCache(e, falados, i);
+      caracteresEleven += novos;
       await writeFile(join(dir, `voz-${f.id}.mp3`), mp3);
       // O mp3 da ElevenLabs é CBR de 128 kbps: a duração sai do tamanho.
       vozes.set(f.id, { arquivo: `voz-${f.id}.mp3`, dur: (mp3.length * 8) / 128_000 });
@@ -383,7 +391,7 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
  * screenshots); sem nenhuma no disco, o fundo de grade. Também usada para refazer só as miniaturas de um vídeo pronto.
  */
 export async function miniaturasDoLongo(r: RoteiroLongo, mat: (rel?: string) => string, fundo: string): Promise<{ a: Buffer; b: Buffer }> {
-  const um = r.blocos[indiceNumeroUm(r)];
+  const um = r.blocos[indiceDaArte(r)];
   const opcoes = opcoesArte(um?.materiais?.arte, um?.materiais?.imagens ?? []).filter((x) => existsSync(mat(x)));
   const escolhida = arteEscolhida(opcoes, r.miniatura.arte);
   const arte = escolhida ? await readFile(mat(escolhida)) : await readFile(fundo);

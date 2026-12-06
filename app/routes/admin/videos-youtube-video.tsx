@@ -11,6 +11,7 @@ import { requireAdmin } from "~/lib/admin/auth.server";
 import { linhasDaMiniatura } from "~/video/render/miniatura-linhas";
 import { hasDatabase } from "~/lib/db.server";
 import { MARCA } from "~/marca";
+import { lerPronuncia, salvarPronuncia } from "~/video/pronuncia.server";
 import { horaBR } from "~/social/core/agenda";
 import { diaDePublicacao } from "~/video/longo/calendario";
 import { lerConfig } from "~/video/config.server";
@@ -28,6 +29,10 @@ import {
   excluirLongo,
   desmarcarPublicado,
   gerarRoteiroDoLongo,
+  lerPreviaLongo,
+  pedirPreviaLongo,
+  type FalaPrevia,
+  type OpcaoArte,
   marcarPublicado,
   obterLongo,
   opcoesArteDoLongo,
@@ -51,7 +56,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const sit = situacaoDoLongo(l, agora, cal);
   const [cfg, mes, longosMes] = await Promise.all([lerConfig(), resumoMes(), creditosLongosMes()]);
   // Candidatas à arte da miniatura (rascunho e pronto); montando, a tela recarrega a cada 5 s e não precisa delas.
-  const artes = l.status === "aguardando" || l.status === "falhou" || l.status === "pronto" ? await opcoesArteDoLongo(l).catch(() => [] as string[]) : [];
+  const artes = l.status === "aguardando" || l.status === "falhou" || l.status === "pronto" ? await opcoesArteDoLongo(l).catch(() => [] as OpcaoArte[]) : [];
+  const previa = l.status === "aguardando" || l.status === "falhou" ? await lerPreviaLongo(l).catch(() => null) : null;
   const enviados = await enviosDoLongo(l.id);
   const cortes = l.status === "pronto" ? await cortesDoLongo(l.id).catch(() => [] as CorteResumo[]) : [];
   const agendar = l.status === "pronto" ? quandoCurto(diaDePublicacao(l.tipo, diaBR(l.rendered_at ?? l.created_at), cal), l.tipo === "resumo" ? cal.resumo.publicarHora : cal.lista.publicarHora) : null;
@@ -60,6 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     l,
     sit,
     artes,
+    previa,
     cortes,
     enviados,
     agendar,
@@ -114,7 +121,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return (await marcarPublicado(id, yid)) ? voltar("ok=publicado") : erro("Só dá para marcar como publicado um vídeo pronto.");
   }
   if (intent === "despublicado") return (await desmarcarPublicado(id)) ? voltar("ok=despublicado") : erro("Não deu para desfazer.");
-  if (intent === "salvar" || intent === "aprovar" || intent.startsWith("mover_")) {
+  if (intent === "salvar" || intent === "aprovar" || intent === "pronuncia" || intent.startsWith("mover_") || intent.startsWith("voz_")) {
     if (!l.script) return erro("Ainda não há roteiro.");
     let r: RoteiroLongo = aplicarFormulario(l.script, (k) => (f.has(k) ? String(f.get(k)) : null));
     const m = /^mover_(\d+)_(cima|baixo)$/.exec(intent);
@@ -127,6 +134,19 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (problemas.length) return { problemas, aviso: `Antes de montar, falta corrigir ${problemas.length} ${problemas.length === 1 ? "coisa" : "coisas"}. O rascunho foi salvo.` };
       const a = await aprovarLongo(id);
       return a === "ok" ? voltar("ok=aprovado") : erro(a);
+    }
+    if (intent === "pronuncia") {
+      const de = String(f.get("pron_de") ?? "").trim();
+      const para = String(f.get("pron_para") ?? "").trim();
+      if (!de || !para) return erro("Preencha a palavra e como ela deve ser falada. O rascunho foi salvo.");
+      const atuais = await lerPronuncia();
+      await salvarPronuncia([...atuais.filter((x) => x.de.toLowerCase() !== de.toLowerCase()), { de, para }]);
+      return voltar("ok=pronuncia");
+    }
+    const voz = /^voz_(tudo|gancho|fim|b\d+)$/.exec(intent);
+    if (voz) {
+      const g = await pedirPreviaLongo(id, voz[1]);
+      return g === "ok" ? voltar("ok=voz") : erro(g);
     }
     return voltar(m ? "ok=movido" : "ok=salvo");
   }
@@ -156,6 +176,8 @@ const MSG: Record<string, string> = {
   enviado: "Vídeo enviado. Ele vai no lugar do trailer desse item quando você montar.",
   removido: "Vídeo enviado removido.",
   cortes: "Vídeos curtos criados: saem um por dia e entram no TikTok sozinhos.",
+  voz: "Rascunho salvo. Gravando a voz; os players aparecem em instantes.",
+  pronuncia: "Pronúncia salva. Toque em ouvir de novo nos trechos que têm essa palavra.",
   miniaturas: "Miniaturas refeitas (o vídeo não mudou, 0 crédito).",
 };
 
@@ -170,7 +192,7 @@ export default function VideoYoutube({ loaderData: d }: Route.ComponentProps) {
   const [sp] = useSearchParams();
   const nav = useNavigation();
   const busy = nav.state !== "idle";
-  const ativo = !d.semBanco && (d.l.progress === "roteiro" || d.l.status === "aprovado" || d.l.status === "gerando" || d.cortes.some((c) => c.status === "aprovado" || c.status === "gerando"));
+  const ativo = !d.semBanco && (d.l.progress === "roteiro" || !!d.previa?.gravando || d.l.status === "aprovado" || d.l.status === "gerando" || d.cortes.some((c) => c.status === "aprovado" || c.status === "gerando"));
   useEffect(() => {
     if (!ativo) return;
     const t = setInterval(() => revalidador.revalidate(), 5000);
@@ -201,7 +223,7 @@ export default function VideoYoutube({ loaderData: d }: Route.ComponentProps) {
         <FalhaDoRoteiro busy={busy} />
       ) : editando && l.script ? (
         <>
-          <Editor key={`${l.id}-${l.script.blocos.map((b) => b.materia ?? b.titulo_curto).join("|")}`} l={l} r={l.script} artes={d.artes} problemas={d.problemas} credito={d.credito} busy={busy} />
+          <Editor key={`${l.id}-${l.script.blocos.map((b) => b.materia ?? b.titulo_curto).join("|")}`} l={l} r={l.script} artes={d.artes} previa={d.previa} problemas={d.problemas} credito={d.credito} busy={busy} />
           <EnviarVideos l={l} r={l.script} enviados={d.enviados} busy={busy} />
         </>
       ) : passo === 3 ? (
@@ -217,10 +239,59 @@ export default function VideoYoutube({ loaderData: d }: Route.ComponentProps) {
 
 /** Um vídeo seu por item (o trailer que você baixou): vale no lugar do trailer da Steam e do vídeo da matéria. */
 function EnviarVideos({ l, r, enviados, busy }: { l: Longo; r: RoteiroLongo; enviados: Record<number, string>; busy: boolean }) {
+  const secao = useRef<HTMLElement>(null);
+  const revalidador = useRevalidator();
+  const [andamento, setAndamento] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const campos = () => [...(secao.current?.querySelectorAll<HTMLInputElement>('input[name="video"]') ?? [])];
+  /** Vários arquivos escolhidos de uma vez: um por item que ainda não tem vídeo, na ordem do nome do arquivo. */
+  const distribuir = (lista: FileList | null) => {
+    const arquivos = [...(lista ?? [])].sort((x, y) => x.name.localeCompare(y.name, "pt-BR", { numeric: true }));
+    const livres = campos().filter((c) => c.dataset.tem !== "1");
+    const alvo = livres.length >= arquivos.length ? livres : campos();
+    alvo.forEach((c, k) => {
+      const dt = new DataTransfer();
+      if (arquivos[k]) dt.items.add(arquivos[k]);
+      c.files = dt.files;
+    });
+    setAndamento(`${Math.min(arquivos.length, alvo.length)} arquivo(s) distribuídos. Confira o nome em cada item e toque em "Enviar todos".`);
+  };
+  /** Um pedido por vídeo, em sequência (um pedido só com todos estouraria a memória do servidor). */
+  const enviarTodos = async () => {
+    const comArquivo = campos().filter((c) => c.files?.length);
+    if (!comArquivo.length) return setAndamento("Escolha os arquivos primeiro.");
+    setEnviando(true);
+    const falhas: string[] = [];
+    for (const [k, c] of comArquivo.entries()) {
+      setAndamento(`Enviando ${k + 1} de ${comArquivo.length}: ${c.files![0].name}`);
+      const fd = new FormData(c.form!);
+      fd.set("intent", "enviar_video");
+      try {
+        const res = await fetch(window.location.pathname, { method: "POST", body: fd });
+        const erro = new URL(res.url).searchParams.get("erro");
+        if (!res.ok || erro) falhas.push(`${c.files![0].name}: ${erro ?? `erro ${res.status}`}`);
+        else c.value = "";
+      } catch {
+        falhas.push(`${c.files![0].name}: a conexão caiu`);
+      }
+    }
+    setEnviando(false);
+    setAndamento(falhas.length ? `Não foram: ${falhas.join("; ")}` : `${comArquivo.length} vídeo(s) enviado(s).`);
+    revalidador.revalidate();
+  };
+  const travado = busy || enviando || l.status === "gerando";
   return (
-    <section aria-labelledby="enviar-videos" className="mt-6 flex max-w-[720px] flex-col gap-3 border border-line bg-ink-2 p-3 sm:p-4">
+    <section ref={secao} aria-labelledby="enviar-videos" className="mt-6 flex max-w-[720px] flex-col gap-3 border border-line bg-ink-2 p-3 sm:p-4">
       <h2 id="enviar-videos" className="font-mono text-xs font-bold uppercase text-acc">&gt; SEUS VÍDEOS (OPCIONAL)</h2>
       <p className="text-sm text-body">Baixou o trailer de algum item? Envie aqui (MP4, WebM ou MOV, até 300 MB; o vídeo usa os primeiros 90 segundos). Ele entra no lugar do trailer da Steam. Envie antes de montar.</p>
+      <div className="flex flex-col gap-2 border border-line p-3">
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Escolher vários de uma vez (opcional; ou escolha em cada item abaixo)
+          <input type="file" multiple accept="video/mp4,video/webm,video/quicktime" disabled={travado} onChange={(e) => distribuir(e.target.files)} className="max-w-full text-xs text-body" />
+        </label>
+        <button type="button" onClick={() => void enviarTodos()} disabled={travado} className={cx(botaoPrimario, "self-start disabled:opacity-40")}>{enviando ? "Enviando…" : "Enviar todos os vídeos"}</button>
+        {andamento && <p aria-live="polite" className="text-xs text-paper">{andamento}</p>}
+      </div>
       <ul className="flex flex-col divide-y divide-line">
         {r.blocos.map((b) => {
           const item = b.materia ?? b.posicao - 1;
@@ -233,9 +304,9 @@ function EnviarVideos({ l, r, enviados, busy }: { l: Longo; r: RoteiroLongo; env
               </span>
               <Form method="post" encType="multipart/form-data" className="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="item" value={item} />
-                <input type="file" name="video" accept="video/mp4,video/webm,video/quicktime" aria-label={`Vídeo do item ${b.posicao}`} className="max-w-full text-xs text-body" />
+                <input type="file" name="video" data-tem={tem ? "1" : "0"} accept="video/mp4,video/webm,video/quicktime" aria-label={`Vídeo do item ${b.posicao}`} className="max-w-full text-xs text-body" />
                 <input name="credito" placeholder="Crédito (ex.: Bandai Namco)" maxLength={60} defaultValue={enviados[item] ?? ""} className={cx(inputCls, "min-h-11 max-w-[240px]")} />
-                <Button name="intent" value="enviar_video" disabled={busy || l.status === "gerando"} className="min-h-11">{tem ? "Trocar o vídeo" : "Enviar"}</Button>
+                <Button name="intent" value="enviar_video" disabled={travado} className="min-h-11">{tem ? "Trocar o vídeo" : "Enviar"}</Button>
                 {tem && <Button name="intent" value="remover_video" disabled={busy} className="min-h-11">Remover</Button>}
               </Form>
             </li>
@@ -292,7 +363,7 @@ function ExcluirForm({ busy, pronto = false }: { busy: boolean; pronto?: boolean
 
 const palavrasDoBloco = (b: BlocoLongo) => contarPalavras(b.gancho) + b.cenas.reduce((a, c) => a + contarPalavras(c.fala), 0);
 
-function Editor({ l, r, artes, problemas: inicial, credito, busy }: { l: Longo; r: RoteiroLongo; artes: string[]; problemas: Problema[]; credito: { limite: number; usados: number }; busy: boolean }) {
+function Editor({ l, r, artes, previa, problemas: inicial, credito, busy }: { l: Longo; r: RoteiroLongo; artes: OpcaoArte[]; previa: Previa; problemas: Problema[]; credito: { limite: number; usados: number }; busy: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ad = useActionData<typeof action>();
@@ -324,7 +395,7 @@ function Editor({ l, r, artes, problemas: inicial, credito, busy }: { l: Longo; 
   return (
     <>
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Form method="post" id="roteiro" ref={formRef} onChange={recalcular} className="flex min-w-0 flex-col gap-6">
+        <Form method="post" id="roteiro" ref={formRef} preventScrollReset onChange={recalcular} className="flex min-w-0 flex-col gap-6">
           {ad && "aviso" in ad && <Notice tone="warn">{ad.aviso}</Notice>}
           <ListaProblemas problemas={problemas} />
 
@@ -362,10 +433,12 @@ function Editor({ l, r, artes, problemas: inicial, credito, busy }: { l: Longo; 
           </section>
 
           {r.blocos.map((b, i) => (
-            <ItemCard key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} tipo={r.tipo} posicao={pos(b, i)} videoMateria={videoMateria(b)} />
+            <ItemCard key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} tipo={r.tipo} posicao={pos(b, i)} videoMateria={videoMateria(b)} previa={previa} busy={busy} />
           ))}
 
-          <AberturaEFinal r={r} />
+          <AberturaEFinal r={r} previa={previa} busy={busy} />
+
+          <VozDoVideo previa={previa} busy={busy} />
 
           <Card title="Miniatura e título no YouTube">
             <div className="flex flex-col gap-4">
@@ -443,7 +516,73 @@ function ContadorLetras({ id, inicial, max }: { id: string; inicial: string; max
   return <span className={n > max ? "text-warn" : "text-muted"}>{n}/{max}</span>;
 }
 
-function ItemCard({ b, i, tipo, posicao, videoMateria }: { b: BlocoLongo; i: number; tipo: RoteiroLongo["tipo"]; posicao: string; videoMateria: boolean }) {
+type Previa = { falas: FalaPrevia[]; gravando: string | null; erro: string | null } | null;
+
+/** Botão de ouvir um trecho (salva o texto e grava o que faltar) e um player por fala já gravada. */
+function VozTrecho({ grupo, previa, busy }: { grupo: string; previa: Previa; busy: boolean }) {
+  const falas = previa?.falas.filter((f) => f.grupo === grupo) ?? [];
+  const gravando = previa?.gravando === grupo || previa?.gravando === "tudo";
+  const faltam = falas.filter((f) => !f.url).length;
+  return (
+    <div className="flex flex-col gap-2 border border-line p-3">
+      <button type="submit" name="intent" value={`voz_${grupo}`} disabled={busy || !!previa?.gravando} className={cx(botaoNormal, "self-start disabled:opacity-40")}>
+        {gravando && faltam ? "Gravando a voz…" : faltam === falas.length ? "▶ Ouvir a voz deste trecho" : faltam ? `Gravar o que mudou (${faltam})` : "Voz gravada: ouça abaixo"}
+      </button>
+      {falas.filter((f) => f.url).map((f) => (
+        <label key={f.id} className="flex flex-col gap-1 text-xs text-muted">
+          <span className="truncate">{f.texto}</span>
+          <audio controls preload="none" src={f.url!} className="h-10 w-full" />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Voz do vídeo inteiro (ouvir em sequência) e correção de pronúncia. */
+function VozDoVideo({ previa, busy }: { previa: Previa; busy: boolean }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [tocando, setTocando] = useState<number | null>(null);
+  const prontas = previa?.falas.filter((f) => f.url) ?? [];
+  const faltam = (previa?.falas.length ?? 0) - prontas.length;
+  useEffect(() => () => audio.current?.pause(), []);
+  const tocar = (k: number) => {
+    audio.current?.pause();
+    if (k >= prontas.length) return setTocando(null);
+    const a = new Audio(prontas[k].url!);
+    audio.current = a;
+    a.onended = () => tocar(k + 1);
+    setTocando(k);
+    void a.play().catch(() => setTocando(null));
+  };
+  return (
+    <Card title="Voz do vídeo: ouvir antes de montar">
+      <div className="flex flex-col gap-3">
+        {previa?.erro && <Notice tone="warn">{previa.erro}</Notice>}
+        <p className="text-sm text-body">Gravar aqui gasta os créditos agora, e a montagem reaproveita: não gasta duas vezes. Se mudar um texto, só o trecho mudado é gravado de novo.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" name="intent" value="voz_tudo" disabled={busy || !!previa?.gravando || !faltam} className={cx(botaoNormal, "disabled:opacity-40")}>
+            {previa?.gravando ? "Gravando…" : faltam ? `Gravar o vídeo todo (${faltam} falas)` : "Tudo gravado"}
+          </button>
+          {prontas.length > 0 && (
+            <button type="button" onClick={() => (tocando == null ? tocar(0) : (audio.current?.pause(), setTocando(null)))} className={botaoPrimario}>
+              {tocando == null ? "▶ Ouvir tudo em sequência" : "■ Parar"}
+            </button>
+          )}
+        </div>
+        {tocando != null && <p aria-live="polite" className="text-sm text-paper">{prontas[tocando]?.texto}</p>}
+        <fieldset className="grid gap-2 border-t border-line pt-3 sm:grid-cols-[1fr_1fr_auto]">
+          <legend className="font-mono text-xs font-bold uppercase text-body">Corrigir pronúncia</legend>
+          <input name="pron_de" placeholder="Como está escrito (ex.: Thelecia)" aria-label="Palavra como está escrita" className={cx(inputCls, "min-h-11")} />
+          <input name="pron_para" placeholder="Como falar (ex.: Telécia)" aria-label="Como a voz deve falar" className={cx(inputCls, "min-h-11")} />
+          <Button name="intent" value="pronuncia" disabled={busy} className="min-h-11">Salvar pronúncia</Button>
+        </fieldset>
+        <Link to="/admin/videos?aba=pronuncia" className="font-mono text-xs text-acc underline">Ver todas as pronúncias salvas →</Link>
+      </div>
+    </Card>
+  );
+}
+
+function ItemCard({ b, i, tipo, posicao, videoMateria, previa, busy }: { b: BlocoLongo; i: number; tipo: RoteiroLongo["tipo"]; posicao: string; videoMateria: boolean; previa: Previa; busy: boolean }) {
   const p = `b${i}_`;
   const [textos, setTextos] = useState<string[]>([b.gancho, ...b.cenas.map((c) => c.fala)]);
   const [titulo, setTitulo] = useState(b.titulo_curto);
@@ -520,6 +659,8 @@ function ItemCard({ b, i, tipo, posicao, videoMateria }: { b: BlocoLongo; i: num
           <p className="mt-1 text-xs text-muted">A primeira frase também abre o vídeo curto deste item.</p>
         </div>
 
+        <VozTrecho grupo={`b${i}`} previa={previa} busy={busy} />
+
         <details id={`${p}avancado`} className="border border-line">
           <summary className="flex min-h-11 cursor-pointer items-center px-3 font-mono text-xs text-muted hover:text-acc">Ajustes avançados deste item (música, o que aparece, palavras gigantes)</summary>
           <div className="flex flex-col gap-4 border-t border-line p-3">
@@ -564,7 +705,7 @@ function ItemCard({ b, i, tipo, posicao, videoMateria }: { b: BlocoLongo; i: num
   );
 }
 
-function AberturaEFinal({ r }: { r: RoteiroLongo }) {
+function AberturaEFinal({ r, previa, busy }: { r: RoteiroLongo; previa: Previa; busy: boolean }) {
   const [gancho, setGancho] = useState(r.gancho.fala);
   return (
     <Card title="Abertura e final">
@@ -577,9 +718,11 @@ function AberturaEFinal({ r }: { r: RoteiroLongo }) {
           <textarea id="gancho" name="gancho" defaultValue={r.gancho.fala} rows={2} style={altoAuto} onChange={(e) => setGancho(e.target.value)} className={inputCls} />
           <p className="mt-1 text-xs text-muted">Promete sem contar qual é o #1.</p>
         </div>
+        <VozTrecho grupo="gancho" previa={previa} busy={busy} />
         <Field label="Pergunta para os comentários">
           <input name="pergunta" defaultValue={r.pergunta} maxLength={90} className={cx(inputCls, "min-h-11")} />
         </Field>
+        <VozTrecho grupo="fim" previa={previa} busy={busy} />
         <details className="border border-line">
           <summary className="flex min-h-11 cursor-pointer items-center px-3 font-mono text-xs text-muted hover:text-acc">Ajustes avançados (chamadas "Ainda vem", item mais forte, despedida)</summary>
           <div className="flex flex-col gap-4 border-t border-line p-3">
@@ -609,43 +752,59 @@ function AberturaEFinal({ r }: { r: RoteiroLongo }) {
   );
 }
 
-/** Arte de fundo (entre as candidatas do item mais forte) e palavras das miniaturas A e B; o destaque é por toque na palavra. */
-function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: string[] }) {
-  const [arte, setArte] = useState(Math.min(r.miniatura.arte ?? 0, Math.max(0, artes.length - 1)));
+/** Arte de fundo (de qualquer item) e palavras das miniaturas A e B; o destaque é por toque na palavra. */
+function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: OpcaoArte[] }) {
+  const prometido = r.blocos[indiceDoAlvo(r)];
+  const salvo = `${r.miniatura.arteItem ?? prometido?.materia ?? (prometido?.posicao ?? 1) - 1}:${r.miniatura.arte ?? 0}`;
+  const [arte, setArte] = useState(salvo);
   const [a, setA] = useState(r.miniatura.a.join(" "));
+  const [b, setB] = useState(r.miniatura.b.join(" "));
   const [dA, setDA] = useState(r.miniatura.destaqueA);
-  const palavrasA = a.trim().split(/[\s,]+/).filter(Boolean).slice(0, 3).map((x) => x.toUpperCase());
+  const separar = (t: string, max: number) => t.trim().split(/[\s,]+/).filter(Boolean).slice(0, max).map((x) => x.toUpperCase());
+  const palavrasA = separar(a, 8);
   const destaque = Math.min(dA, Math.max(0, palavrasA.length - 1));
+  const escolhida = artes.find((x) => x.valor === arte) ?? artes[0];
+  const linhasA = linhasDaMiniatura(palavrasA);
+  const linhasB = linhasDaMiniatura(separar(b, 4));
   return (
     <div className="flex flex-col gap-4">
-      {artes.length > 0 && (
+      {escolhida && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-mono text-xs font-bold uppercase text-body">Imagem de fundo</legend>
-          <input type="hidden" name="mini_arte" value={arte} />
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {artes.map((src, k) => (
-              <button key={src} type="button" onClick={() => setArte(k)} aria-pressed={arte === k} aria-label={k === 0 ? "Arte grande" : `Imagem ${k}`} className={cx("relative aspect-video overflow-hidden border-2", arte === k ? "border-acc" : "border-transparent opacity-70 hover:opacity-100")}>
-                <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
-                {arte === k && <span className="absolute left-1 top-1 bg-acc px-1.5 font-mono text-[10px] font-bold text-ink">ESCOLHIDA</span>}
+          <legend className="mb-1 font-mono text-xs font-bold uppercase text-body">Imagem de fundo ({artes.length} opções)</legend>
+          <input type="hidden" name="mini_arte" value={escolhida.valor} />
+          <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4">
+            {artes.map((o) => (
+              <button key={o.valor} type="button" onClick={() => setArte(o.valor)} aria-pressed={escolhida.valor === o.valor} aria-label={`Imagem de ${o.rotulo}`} className={cx("relative aspect-video overflow-hidden border-2", escolhida.valor === o.valor ? "border-acc" : "border-transparent opacity-70 hover:opacity-100")}>
+                <img src={o.src} alt="" loading="lazy" className="h-full w-full object-cover" />
+                <span className="absolute inset-x-0 bottom-0 truncate bg-ink/80 px-1 font-mono text-[9px] text-paper">{o.rotulo}</span>
+                {escolhida.valor === o.valor && <span className="absolute left-1 top-1 bg-acc px-1.5 font-mono text-[10px] font-bold text-ink">ESCOLHIDA</span>}
               </button>
             ))}
           </div>
-          <div className="relative aspect-video w-full max-w-sm overflow-hidden border border-line bg-ink">
-            <img src={artes[arte]} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[rgba(6,8,7,0.92)] via-[rgba(6,8,7,0.5)] to-transparent" />
-            <div className="absolute left-2 top-2 flex items-center bg-ink/80 px-1.5 py-0.5 font-display text-[10px] uppercase leading-none text-paper">RESPAWNOU<span className="text-acc">.</span></div>
-            <div className="absolute inset-y-0 left-3 flex flex-col justify-center font-display text-3xl uppercase leading-[0.92]">
-              {linhasDaMiniatura(palavrasA).map((linha, k) => (
-                <span key={k} className="flex gap-1.5">
-                  {linha.map((w) => <span key={w.indice} className={w.indice === destaque ? "text-acc" : "text-paper"}>{w.texto}</span>)}
-                </span>
-              ))}
-            </div>
-            <span className="absolute inset-x-0 bottom-0 h-1 bg-acc" />
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[linhasA, linhasB].map((linhas, m) => (
+              <figure key={m} className="flex flex-col gap-1">
+                <div className="relative aspect-video w-full overflow-hidden border border-line bg-ink">
+                  <img src={escolhida.src} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[rgba(6,8,7,0.92)] via-[rgba(6,8,7,0.5)] to-transparent" />
+                  <div className="absolute left-2 top-2 flex items-center bg-ink/80 px-1.5 py-0.5 font-display text-[10px] uppercase leading-none text-paper">RESPAWNOU<span className="text-acc">.</span></div>
+                  <div className={cx("absolute inset-y-0 left-3 flex flex-col justify-center font-display uppercase leading-[0.95]", linhas.length > 2 ? "text-xl" : "text-2xl")}>
+                    {linhas.map((linha, k) => (
+                      <span key={k} className="flex gap-1.5">
+                        {linha.map((w) => <span key={w.indice} className={m === 0 && w.indice === destaque ? "text-acc" : "text-paper"}>{w.texto}</span>)}
+                      </span>
+                    ))}
+                  </div>
+                  {m === 1 && <span className="absolute right-2 top-1/4 font-display text-6xl leading-none text-acc">#1</span>}
+                  <span className="absolute inset-x-0 bottom-0 h-1 bg-acc" />
+                </div>
+                <figcaption className="font-mono text-[10px] text-muted">Miniatura {m === 0 ? "A" : "B"} (prévia aproximada)</figcaption>
+              </figure>
+            ))}
           </div>
         </fieldset>
       )}
-      <Field label="Palavras da miniatura (até 3)">
+      <Field label="Palavras da miniatura A (até 8)">
         <input id="mini_a" name="mini_a" value={a} onChange={(e) => setA(e.target.value)} className={cx(inputCls, "min-h-11")} />
       </Field>
       {palavrasA.length > 1 && (
@@ -659,8 +818,8 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: string[] }) {
         </div>
       )}
       <input type="hidden" name="mini_destaque" value={destaque} />
-      <Field label="Palavras da 2ª miniatura (2)">
-        <input id="mini_b" name="mini_b" defaultValue={r.miniatura.b.join(" ")} className={cx(inputCls, "min-h-11")} />
+      <Field label="Palavras da miniatura B (até 4)">
+        <input id="mini_b" name="mini_b" value={b} onChange={(e) => setB(e.target.value)} className={cx(inputCls, "min-h-11")} />
       </Field>
     </div>
   );
@@ -744,7 +903,7 @@ const quandoBR = (utc: string) => {
   return quandoCurto(d.toISOString().slice(0, 10), d.getUTCHours());
 };
 
-function Publicar({ l, cortes, artes, agendar, busy }: { l: Longo; cortes: CorteResumo[]; artes: string[]; agendar: string | null; busy: boolean }) {
+function Publicar({ l, cortes, artes, agendar, busy }: { l: Longo; cortes: CorteResumo[]; artes: OpcaoArte[]; agendar: string | null; busy: boolean }) {
   const publicado = l.youtube_status === "publicado";
   const chave = `yt-publicar-${l.id}`;
   const [feitos, setFeitos] = useState<number[]>([]);
