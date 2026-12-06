@@ -10,7 +10,7 @@ import { cx } from "~/components/ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { hasDatabase } from "~/lib/db.server";
 import { horaBR } from "~/social/core/agenda";
-import { criarLista, criarLongo, descartarLongo, obterLongo, resumoRecente } from "~/video/longo/fila-longo.server";
+import { criarLista, criarLongo, obterLongo, resumoRecente } from "~/video/longo/fila-longo.server";
 import { dataCurta, estimativaLongo, mmss, nomeDoLongo } from "~/video/longo/painel-longo";
 import { periodoDaSemana, type ArtigoParaLista } from "~/video/longo/selecao";
 import { artigosParaLista, listaMaisLida, noticiasDaSemana, previaDaLista } from "~/video/longo/site.server";
@@ -63,12 +63,11 @@ export async function action({ request }: Route.ActionArgs) {
   let r: { id: number } | { erro: string };
   if (intent === "criar_resumo") {
     const postIds = f.getAll("post").map((x) => Number(x)).filter(Boolean);
-    r = await criarLongo({ origem: "manual", postIds });
+    r = await criarLongo({ origem: "manual", postIds, substitui: substitui || undefined });
   } else if (intent === "criar_lista") {
-    r = await criarLista(Number(f.get("post")), "manual");
+    r = await criarLista(Number(f.get("post")), "manual", substitui || undefined);
   } else return { erro: "Ação desconhecida." };
   if ("erro" in r) return { erro: r.erro };
-  if (substitui) await descartarLongo(substitui).catch(() => false);
   return redirect(`/admin/videos/youtube/${r.id}?ok=criado`);
 }
 

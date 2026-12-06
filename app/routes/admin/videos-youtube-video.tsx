@@ -35,6 +35,7 @@ import {
   type FalaPrevia,
   type OpcaoArte,
   marcarPublicado,
+  mudarEdicao,
   obterLongo,
   opcoesArteDoLongo,
   refazerMiniaturas,
@@ -131,6 +132,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     let r: RoteiroLongo = aplicarFormulario(l.script, (k) => (f.has(k) ? String(f.get(k)) : null));
     const m = /^mover_(\d+)_(cima|baixo)$/.exec(intent);
     if (m) r = moverBloco(r, Number(m[1]), m[2] === "cima" ? -1 : 1);
+    if (f.has("edicao")) {
+      const n = await mudarEdicao(l, r, Number(f.get("edicao")));
+      if ("erro" in n) {
+        await salvarLongo(id, r, { exigirValido: false });
+        return erro(`${n.erro} O resto do rascunho foi salvo.`);
+      }
+      r = n.roteiro;
+    }
     // O rascunho sempre grava (o que o dono digitou nunca se perde); só o "Aprovar" exige tudo certo.
     const s = await salvarLongo(id, r, { exigirValido: false });
     if (s !== "ok") return erro(s);
@@ -448,10 +457,13 @@ function Editor({ l, r, artes, previa, problemas: inicial, credito, busy }: { l:
 
           <Card title="Miniatura e título no YouTube">
             <div className="flex flex-col gap-4">
+              <Field label="Número deste vídeo" hint="Aparece na vinheta, na miniatura e no título. Excluir um rascunho libera o número dele.">
+                <input key={l.edicao} name="edicao" type="number" min={1} inputMode="numeric" defaultValue={l.edicao} className={cx(inputCls, "min-h-11 max-w-[120px]")} />
+              </Field>
               <CamposMiniatura r={r} artes={artes} />
               {[0, 1].map((k) => (
                 <Field key={k} label={`Título ${k + 1} do vídeo`} hint={<ContadorLetras id={`yt_titulo_${k}`} inicial={r.youtube.titulos[k] ?? ""} max={LIMITES_LONGO.titulo} />}>
-                  <input id={`yt_titulo_${k}`} name={`yt_titulo_${k}`} defaultValue={r.youtube.titulos[k] ?? ""} maxLength={100} className={cx(inputCls, "min-h-11")} />
+                  <input key={`${l.edicao}-${k}`} id={`yt_titulo_${k}`} name={`yt_titulo_${k}`} defaultValue={r.youtube.titulos[k] ?? ""} maxLength={100} className={cx(inputCls, "min-h-11")} />
                 </Field>
               ))}
               <p className="-mt-2 text-xs text-muted">O painel guarda os dois; você escolhe qual usar na hora de publicar.</p>

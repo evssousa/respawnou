@@ -127,11 +127,36 @@ export async function listarLongos(limite = 10): Promise<Longo[]> {
   return rows.map(linha);
 }
 
+/** Vídeos excluídos ficam no banco (o calendário e o histórico precisam), com o número movido para fora da sequência. */
+const FORA_DA_SEQUENCIA = 1_000_000;
+const liberarNumeros = () =>
+  exec("UPDATE video_longos SET edicao = ? + id WHERE status = 'descartado' AND edicao < ? AND (youtube_status IS NULL OR youtube_status <> 'publicado')", [FORA_DA_SEQUENCIA, FORA_DA_SEQUENCIA]);
+
+/** Próximo número da série: conta só os vídeos que existem (e os excluídos que chegaram a ser publicados). */
+async function proximaEdicao(tipo: Longo["tipo"]): Promise<number> {
+  await liberarNumeros();
+  const [u] = await query<{ n: number | null }>("SELECT MAX(edicao) AS n FROM video_longos WHERE tipo = ? AND edicao < ?", [tipo, FORA_DA_SEQUENCIA]);
+  return Number(u?.n ?? 0) + 1;
+}
+
+/** O dono corrige o número de um rascunho: grava na coluna e devolve o roteiro com o número novo (inclusive nos títulos). */
+export async function mudarEdicao(l: Longo, r: RoteiroLongo, nova: number): Promise<{ roteiro: RoteiroLongo } | { erro: string }> {
+  if (!Number.isInteger(nova) || nova < 1 || nova >= FORA_DA_SEQUENCIA) return { erro: "Número do vídeo inválido." };
+  if (nova === l.edicao) return { roteiro: r };
+  await liberarNumeros();
+  const [ja] = await query<{ id: number }>("SELECT id FROM video_longos WHERE tipo = ? AND edicao = ? AND id <> ?", [l.tipo, nova, l.id]);
+  if (ja) return { erro: `Já existe outro vídeo com o número ${nova}.` };
+  const u = await exec("UPDATE video_longos SET edicao = ? WHERE id = ? AND status IN ('aguardando','falhou')", [nova, l.id]);
+  if (!u.affected) return { erro: "Só dá para mudar o número de um rascunho." };
+  const titulos = r.youtube.titulos.map((t) => t.replace(new RegExp(`#${l.edicao}(?![0-9])`, "g"), `#${nova}`));
+  return { roteiro: { ...r, edicao: nova, youtube: { ...r.youtube, titulos } } };
+}
+
 /**
  * Cria um Resumo da semana: escolhe as `n` notícias mais lidas dos últimos 7 dias e pede o roteiro ao Gemini em segundo plano
  * (a tela se atualiza sozinha). Uma edição nova por chamada (edição = a última + 1).
  */
-export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; periodo?: { ini: string; fim: string }; postIds?: number[] }): Promise<{ id: number } | { erro: string }> {
+export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; periodo?: { ini: string; fim: string }; postIds?: number[]; /** Rascunho que este substitui: é excluído antes, e o número é reaproveitado. */ substitui?: number }): Promise<{ id: number } | { erro: string }> {
   if (!hasDatabase()) return { erro: "sem banco" };
   const periodo = o.periodo ?? periodoDaSemana(horaBR(new Date()).dia);
   let escolhidas = await noticiasDaSemana(periodo.ini, periodo.fim, o.postIds ? 12 : Math.min(7, Math.max(3, o.n ?? 7)));
@@ -144,8 +169,8 @@ export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; per
   }
   if (escolhidas.length < 3) return { erro: `só ${escolhidas.length} notícias elegíveis entre ${periodo.ini} e ${periodo.fim} (precisa de 3)` };
   const itens: ItemLongo[] = escolhidas.map((c) => ({ postId: c.postId, titulo: c.titulo, appid: c.appid, views: c.views, ...(c.temVideo ? { temVideo: true } : {}) }));
-  const [u] = await query<{ n: number | null }>("SELECT MAX(edicao) AS n FROM video_longos WHERE tipo = 'resumo'");
-  const edicao = Number(u?.n ?? 0) + 1;
+  if (o.substitui) await excluirLongo(o.substitui);
+  const edicao = await proximaEdicao("resumo");
   const r = await exec("INSERT INTO video_longos (tipo, edicao, periodo_ini, periodo_fim, origin, itens, progress, locked_at) VALUES ('resumo', ?, ?, ?, ?, ?, 'roteiro', UTC_TIMESTAMP())", [
     edicao,
     periodo.ini,
@@ -161,7 +186,7 @@ export async function criarLongo(o: { origem: "auto" | "manual"; n?: number; per
  * Cria um Artigo-lista a partir de uma matéria com intertítulos (3 a 7 itens). O appid de cada item vem da busca da Steam
  * pelo nome exato do jogo (sem achar, o item sai só com as imagens da matéria).
  */
-export async function criarLista(postId: number, origem: "auto" | "manual" = "manual"): Promise<{ id: number } | { erro: string }> {
+export async function criarLista(postId: number, origem: "auto" | "manual" = "manual", substitui?: number): Promise<{ id: number } | { erro: string }> {
   if (!hasDatabase()) return { erro: "sem banco" };
   const { itensDaLista } = await import("./site.server");
   const todos = await itensDaLista(postId);
@@ -173,9 +198,10 @@ export async function criarLista(postId: number, origem: "auto" | "manual" = "ma
   const itens: ItemLongo[] = [];
   for (const it of lista) itens.push({ postId, titulo: it.titulo, jogo: it.jogo, views: 0, appid: (await steamGame(it.jogo).catch(() => null))?.appId ?? null });
   const hoje = horaBR(new Date()).dia;
-  const [u] = await query<{ n: number | null }>("SELECT MAX(edicao) AS n FROM video_longos WHERE tipo = 'lista'");
+  if (substitui) await excluirLongo(substitui);
+  const edicao = await proximaEdicao("lista");
   const r = await exec("INSERT INTO video_longos (tipo, edicao, periodo_ini, periodo_fim, origin, itens, progress, locked_at) VALUES ('lista', ?, ?, ?, ?, ?, 'roteiro', UTC_TIMESTAMP())", [
-    Number(u?.n ?? 0) + 1,
+    edicao,
     hoje,
     hoje,
     origem,
@@ -332,10 +358,6 @@ export async function excluirLongo(id: number): Promise<{ ok: boolean; aviso?: s
   if (noInstagram) partes.push(`${noInstagram} já saíram no Instagram: apague no app`);
   if (presos) partes.push(`${presos} vídeo(s) curto(s) estavam sendo montados: exclua em /admin/videos quando terminarem`);
   return { ok: true, ...(partes.length ? { aviso: `Excluído. Atenção: ${partes.join("; ")}.` } : {}) };
-}
-
-export async function descartarLongo(id: number): Promise<boolean> {
-  return (await excluirLongo(id)).ok;
 }
 
 /** `gerando` sem sinal de vida há 15 min (o app reiniciou no meio): volta para `aprovado` e retoma; depois de 3 tentativas, `falhou`. */
