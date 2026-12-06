@@ -199,7 +199,7 @@ export function MiniaturaA({ arte, palavras, destaque, chip, icone }: { arte: st
       <div style={{ position: "absolute", left: 0, top: MH - 280, width: MW, height: 280, backgroundImage: "linear-gradient(to top, rgba(6,8,7,0.7), rgba(6,8,7,0))" }} />
       <LogoSelo icone={icone} />
       <Chip texto={chip} />
-      <div style={{ position: "absolute", left: 64, top: 150, width: MW - 128, height: 500, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+      <div style={{ position: "absolute", left: 64, top: 140, width: MW - 128, height: 550, display: "flex", flexDirection: "column", justifyContent: "center" }}>
         {linhas.map((linha, k) => (
           <div key={k} style={{ display: "flex", flexDirection: "row", marginTop: k ? Math.round(tam * -0.04) : 0 }}>
             {linha.map((w, j) => (
@@ -215,8 +215,8 @@ export function MiniaturaA({ arte, palavras, destaque, chip, icone }: { arte: st
 
 /** B, "número": arte escurecida, "#1" gigante à direita e 2 palavras (uma por linha) à esquerda, com a logo do site. */
 export function MiniaturaB({ arte, palavras, chip, numero = "#1", icone }: { arte: string; palavras: string[]; chip: string; numero?: string; icone?: string }) {
-  const linhas = linhasDaMiniatura(palavras.slice(0, 4));
-  const tam = tamanhoDoTitulo(linhas, 640, 72, 150);
+  const linhas = linhasDaMiniatura(palavras.slice(0, 4), 3);
+  const tam = tamanhoDoTitulo(linhas, 780, 80, 200);
   return (
     <div style={{ display: "flex", position: "relative", width: MW, height: MH, backgroundColor: COR.fundo }}>
       <img src={arte} width={MW} height={MH} style={{ position: "absolute", left: 0, top: 0 }} />
@@ -225,7 +225,7 @@ export function MiniaturaB({ arte, palavras, chip, numero = "#1", icone }: { art
       <div style={{ position: "absolute", left: 0, top: MH - 280, width: MW, height: 280, backgroundImage: "linear-gradient(to top, rgba(6,8,7,0.7), rgba(6,8,7,0))" }} />
       <LogoSelo icone={icone} />
       <Chip texto={chip} />
-      <div style={{ position: "absolute", left: 64, top: 170, width: 700, height: 470, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+      <div style={{ position: "absolute", left: 64, top: 140, width: 830, height: 550, display: "flex", flexDirection: "column", justifyContent: "center" }}>
         {linhas.map((linha, i) => (
           <div key={i} style={{ display: "flex", fontFamily: ANTON, fontSize: tam, lineHeight: 0.98, color: COR.texto, textShadow: `0 7px 0 ${COR.fundo}` }}>{caixa(linha.map((w) => w.texto).join(" "))}</div>
         ))}

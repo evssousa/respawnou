@@ -14,8 +14,8 @@ assert.deepEqual(t(["A", "B", "C", "D", "E", "F"]), ["A B", "C D", "E F"], "5 a 
 assert.equal(t(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]).join(" ").split(" ").length, 8, "no máximo 8 palavras");
 // O destaque segue a posição original da palavra.
 assert.deepEqual(linhasDaMiniatura(["SILKSONG", "DLC", "GRÁTIS"]).map((l) => l.map((x) => x.indice)), [[0], [1, 2]]);
-// Tamanho: palavras curtas ficam grandes, longas diminuem, nunca fora de 80–196.
-assert.equal(tamanhoDoTitulo(linhasDaMiniatura(["SIM"])), 196);
-assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["HOLLOW", "KNIGHT", "SILKSONG", "GRÁTIS"])) < 196);
+// Tamanho: palavras curtas ficam grandes, longas diminuem, nunca fora de 80–240.
+assert.equal(tamanhoDoTitulo(linhasDaMiniatura(["SIM"])), 240);
+assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["HOLLOW", "KNIGHT", "SILKSONG", "GRÁTIS"])) < 240);
 assert.ok(tamanhoDoTitulo(linhasDaMiniatura(["ANTIDISESTABELECIMENTARISMO"])) >= 80);
 console.log("ok");

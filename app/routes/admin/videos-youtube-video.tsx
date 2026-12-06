@@ -771,7 +771,7 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: OpcaoArte[] }) 
   const destaque = Math.min(dA, Math.max(0, palavrasA.length - 1));
   const escolhida = artes.find((x) => x.valor === arte) ?? artes[0];
   const linhasA = linhasDaMiniatura(palavrasA);
-  const linhasB = linhasDaMiniatura(separar(b, 4));
+  const linhasB = linhasDaMiniatura(separar(b, 4), 3);
   return (
     <div className="flex flex-col gap-4">
       {escolhida && (
@@ -794,7 +794,7 @@ function CamposMiniatura({ r, artes }: { r: RoteiroLongo; artes: OpcaoArte[] }) 
                   <img src={escolhida.src} alt="" className="absolute inset-0 h-full w-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-r from-[rgba(6,8,7,0.92)] via-[rgba(6,8,7,0.5)] to-transparent" />
                   <div className="absolute left-2 top-2 flex items-center bg-ink/80 px-1.5 py-0.5 font-display text-[10px] uppercase leading-none text-paper">RESPAWNOU<span className="text-acc">.</span></div>
-                  <div className={cx("absolute inset-y-0 left-3 flex flex-col justify-center font-display uppercase leading-[0.95]", linhas.length > 2 ? "text-xl" : "text-2xl")}>
+                  <div className={cx("absolute inset-y-0 left-3 flex flex-col justify-center font-display uppercase leading-[0.95]", linhas.length > 2 ? "text-2xl" : "text-3xl")}>
                     {linhas.map((linha, k) => (
                       <span key={k} className="flex gap-1.5">
                         {linha.map((w) => <span key={w.indice} className={m === 0 && w.indice === destaque ? "text-acc" : "text-paper"}>{w.texto}</span>)}

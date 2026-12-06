@@ -11,7 +11,8 @@ export interface PalavraDaLinha {
  * Divide as palavras em linhas equilibradas: 1 palavra = 1 linha; 2 = 1 por linha; 3 ou 4 = 2 linhas; 5 a 8 = 3 linhas
  * (sempre o corte que deixa a linha mais longa a menor possível). Mais de 8 palavras: só as 8 primeiras.
  */
-export function linhasDaMiniatura(palavras: string[]): PalavraDaLinha[][] {
+/** `maximo` = força esse número de linhas (ou uma por palavra, se houver menos): a miniatura B, mais estreita, usa 3. */
+export function linhasDaMiniatura(palavras: string[], maximo?: number): PalavraDaLinha[][] {
   const w = palavras.map((texto, indice) => ({ texto: texto.trim(), indice })).filter((p) => p.texto).slice(0, 8);
   if (w.length <= 1) return w.length ? [w] : [];
   if (w.length === 2) return [[w[0]], [w[1]]];
@@ -30,12 +31,15 @@ export function linhasDaMiniatura(palavras: string[]): PalavraDaLinha[][] {
     }
     return melhor;
   };
-  return dividir(w, w.length <= 4 ? 2 : 3);
+  return dividir(w, maximo ? Math.min(maximo, w.length) : w.length <= 4 ? 2 : 3);
 }
 
+/** Largura aproximada de um texto em "letras comuns": M e W são bem mais largas; I, 1 e pontuação, estreitas. */
+const largura = (t: string) => [...t.toUpperCase()].reduce((a, c) => a + (c === "W" ? 1.5 : c === "M" ? 1.3 : /[I1.,:;!'|]/.test(c) ? 0.6 : 1), 0);
+
 /** Tamanho da letra (Anton) para a linha mais longa caber em `larguraMax` px e as linhas na altura: entre `min` e `max`. */
-export function tamanhoDoTitulo(linhas: PalavraDaLinha[][], larguraMax = 1080, min = 80, max = 196): number {
-  const maior = Math.max(1, ...linhas.map((l) => l.reduce((a, p) => a + p.texto.length, 0) + Math.max(0, l.length - 1) * 0.5));
-  const naAltura = Math.floor(470 / Math.max(1, linhas.length));
+export function tamanhoDoTitulo(linhas: PalavraDaLinha[][], larguraMax = 1150, min = 80, max = 240): number {
+  const maior = Math.max(1, ...linhas.map((l) => l.reduce((a, p) => a + largura(p.texto), 0) + Math.max(0, l.length - 1) * 0.5));
+  const naAltura = Math.floor(540 / Math.max(1, linhas.length));
   return Math.max(min, Math.min(max, naAltura, Math.floor(larguraMax / (maior * 0.5))));
 }
