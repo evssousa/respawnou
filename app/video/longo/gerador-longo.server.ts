@@ -75,6 +75,8 @@ export interface ResultadoLongo {
   duracao: number;
   caracteres: number;
   capitulos: { t: number; rotulo: string }[];
+  /** Estilo TV: arquivo .srt com a fala (opcional no YouTube). */
+  legendas?: string;
   tempos: Record<string, number>;
 }
 

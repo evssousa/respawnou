@@ -277,5 +277,5 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
   await sharp(mini.a).resize(320, 180).jpeg().toFile(join(dir, "miniatura-a-320.jpg"));
   fase("legendas, miniaturas e quadros");
 
-  return { mp4: join(dir, "resumo.mp4"), miniaturas: [join(dir, "miniatura-a.jpg"), join(dir, "miniatura-b.jpg")], youtube: join(dir, "youtube.txt"), duracao: plano.total, caracteres, capitulos: caps, tempos };
+  return { mp4: join(dir, "resumo.mp4"), miniaturas: [join(dir, "miniatura-a.jpg"), join(dir, "miniatura-b.jpg")], youtube: join(dir, "youtube.txt"), duracao: plano.total, caracteres, capitulos: caps, legendas: join(dir, "legendas.srt"), tempos };
 }

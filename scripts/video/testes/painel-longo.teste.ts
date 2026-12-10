@@ -166,4 +166,12 @@ assert.equal(faltam(-1), "passou");
 for (const t of ["https://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s", "https://youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/live/dQw4w9WgXcQ?feature=share", "https://studio.youtube.com/video/dQw4w9WgXcQ/edit", "dQw4w9WgXcQ"]) assert.equal(idDoYoutube(t), "dQw4w9WgXcQ", t);
 assert.equal(idDoYoutube("https://exemplo.com/abc"), null);
 assert.equal(idDoYoutube(""), null);
+// Estilo TV: os problemas vêm da validação do TV (desfile ausente aponta para o campo "desfile").
+const tvR: RoteiroLongo = {
+  tipo: "resumo", estilo: "tv", edicao: 1, periodo: { ini: "2026-12-01", fim: "2026-12-07" }, gancho: { fala: "Uma pergunta para começar?" }, desfile: { fala: "" }, fechamentoFala: "Fim.",
+  blocos: [{ posicao: 1, titulo_curto: "Jogo", rotulo: "Número um.", gancho: "Frase de abertura do bloco.", cenas: [{ fala: "Uma fala curta." }], jogo: "Jogo Exemplo" }],
+  previas: [], pergunta: "Qual?", fechamento: "Comenta.", youtube: { titulos: ["t"], resumo: "r" }, miniatura: { a: ["a"], destaqueA: 0, b: ["b"] },
+};
+assert.ok(problemasDoRoteiro(tvR).some((p) => p.campo === "desfile"), "TV: desfile vazio aponta o campo");
+assert.equal(problemasDoRoteiro(tvR).length, validarRoteiroLongo(tvR).length, "TV: um problema por erro");
 console.log("ok");

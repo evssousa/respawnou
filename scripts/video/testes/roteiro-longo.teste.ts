@@ -2,7 +2,7 @@
 // Teste puro do roteiro longo (VH5): montagem a partir da resposta do Gemini e validação. Sem rede.
 //   npx tsx --tsconfig tsconfig.json scripts/video/testes/roteiro-longo.teste.ts
 import assert from "node:assert";
-import { montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga } from "../../../app/video/longo/roteiro-longo";
+import { avisosTV, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga } from "../../../app/video/longo/roteiro-longo";
 
 const materias: MateriaLonga[] = [
   { titulo: "Silksong ganha evento", excerpt: "", secao: "noticias", texto: "A Team Cherry marcou o Cherry Time com novidades de Sea of Sorrow, DLC gratuito.", url: "https://x/silksong", jogo: "Hollow Knight: Silksong", appid: 1030300, fatos: { jogo: "Hollow Knight: Silksong" } },
@@ -86,3 +86,61 @@ const lista = montarRoteiroLongo(resposta({ titulos: ["t"] }), { ...pedido, tipo
 assert.ok(lista.ok);
 assert.deepEqual(lista.roteiro.blocos.map((b) => b.posicao), [1, 2, 3]);
 console.log("ok");
+
+// ─── Estilo TV (TV8) ───────────────────────────────────────────────────────────────────────────────────────────────
+const fraseTV = (n: number, base = "palavra") => Array.from({ length: n }, (_, i) => `${base}${i}`).join(" ") + ".";
+const blocoTV = (materia: number, extra: Partial<NonNullable<RespostaLonga["blocos"]>[number]> = {}) => ({
+  materia,
+  titulo_curto: `Bloco ${materia}`,
+  clima: "energia",
+  gancho: "A novidade da semana chega com calma e muita expectativa.",
+  cenas: [{ fala: fraseTV(14), pausa: "curta" }, { fala: fraseTV(14), pausa: "longa" }, { fala: fraseTV(14), pausa: "nenhuma" }, { fala: `${fraseTV(8)}` , pausa: "curta" }],
+  ...extra,
+});
+const respostaTV = (o: Partial<RespostaLonga> = {}): RespostaLonga => ({
+  gancho: "Hollow Knight: Silksong voltou a dar o que falar. Mas será que alguém teve coragem de lançar na mesma semana?",
+  desfile: "Lords of the Fallen II, Red Dead Redemption 2 e Silksong. Vamos aos detalhes.",
+  blocos: [blocoTV(0), blocoTV(1), blocoTV(2)],
+  fechamento_fala: "Foi uma semana de adiamento, recorde e presente.",
+  pergunta: "Qual você mais comemorou?",
+  titulos: ["SILKSONG mostra DLC GRÁTIS | Resumo #3"],
+  resumo: "As três mais lidas.",
+  miniatura: { a: ["dlc", "grátis"], destaqueA: 1, b: ["silksong", "grátis"] },
+  ...o,
+});
+const pedidoTV: PedidoLongo = { ...pedido, estilo: "tv" };
+const mt = montarRoteiroLongo(respostaTV(), pedidoTV);
+assert.ok(mt.ok, "TV monta");
+const rt = mt.roteiro;
+assert.equal(rt.estilo, "tv");
+assert.match(rt.desfile?.fala ?? "", /Silksong/);
+assert.equal(rt.fechamentoFala, "Foi uma semana de adiamento, recorde e presente.");
+assert.deepEqual(rt.previas, [], "TV não tem prévias");
+// pausa: "nenhuma" some; a última cena nunca tem pausa; destaques/cartões/visual ignorados.
+assert.deepEqual(rt.blocos[0].cenas.map((c) => c.pausa), ["curta", "longa", undefined, undefined]);
+assert.equal(rt.blocos[0].destaques, undefined);
+assert.deepEqual(validarRoteiroLongo(rt), [], "TV: resposta boa passa");
+// O clássico não ganha campos de TV.
+assert.equal(m.roteiro.estilo, undefined);
+assert.equal(m.roteiro.desfile, undefined);
+// No TV o gancho pode dizer o nome do nº 1.
+assert.ok(!validarRoteiroLongo(rt).some((e) => /número 1/.test(e)));
+// Desfile fora de ordem (a ordem de exibição é Lords, RDR2, Silksong) reprova; faltando um nome também.
+const fora = montarRoteiroLongo(respostaTV({ desfile: "Silksong, Red Dead Redemption 2 e Lords of the Fallen II." }), pedidoTV);
+assert.ok(fora.ok && validarRoteiroLongo(fora.roteiro).some((e) => /fora da ordem/.test(e)), "desfile fora de ordem reprova");
+const semNome = montarRoteiroLongo(respostaTV({ desfile: "Lords of the Fallen II e Silksong." }), pedidoTV);
+assert.ok(semNome.ok && validarRoteiroLongo(semNome.roteiro).some((e) => /não cita/.test(e)), "desfile sem um jogo reprova");
+const semDesfile = montarRoteiroLongo(respostaTV({ desfile: "" }), pedidoTV);
+assert.ok(semDesfile.ok && validarRoteiroLongo(semDesfile.roteiro).some((e) => /desfile/.test(e)));
+// Duas pausas longas no mesmo bloco reprovam; frase com mais de 24 palavras reprova.
+const duasLongas = montarRoteiroLongo(respostaTV({ blocos: [blocoTV(0, { cenas: [{ fala: fraseTV(14), pausa: "longa" }, { fala: fraseTV(14), pausa: "longa" }, { fala: fraseTV(14) }, { fala: fraseTV(8) }] }), blocoTV(1), blocoTV(2)] }), pedidoTV);
+assert.ok(duasLongas.ok && validarRoteiroLongo(duasLongas.roteiro).some((e) => /pausa longa/.test(e)));
+const longa = montarRoteiroLongo(respostaTV({ blocos: [blocoTV(0, { cenas: [{ fala: fraseTV(30) }, { fala: fraseTV(14) }, { fala: fraseTV(10) }] }), blocoTV(1), blocoTV(2)] }), pedidoTV);
+assert.ok(longa.ok && validarRoteiroLongo(longa.roteiro).some((e) => /frase com 30 palavras/.test(e)));
+// Aviso (não bloqueante): jogo com lançamento e última cena sem data.
+const comData: PedidoLongo = { ...pedidoTV, materias: materias.map((x, i) => (i === 1 ? { ...x, fatos: { ...x.fatos, lancamento: { data: "05/11", ano: 2019 } } as MateriaLonga["fatos"] } : x)) };
+const semDigito = { fala: "A empresa ainda não falou mais nada sobre o assunto por enquanto." };
+const md = montarRoteiroLongo(respostaTV({ blocos: [blocoTV(0), blocoTV(1, { cenas: [{ fala: fraseTV(14) }, { fala: fraseTV(14) }, semDigito] }), blocoTV(2)] }), comData);
+assert.ok(md.ok && avisosTV(md.roteiro).length === 1 && /Bloco 1/.test(avisosTV(md.roteiro)[0]), "aviso de data ausente no bloco do RDR2");
+assert.deepEqual(avisosTV(m.roteiro), [], "clássico não tem avisos TV");
+console.log("ok TV");

@@ -88,6 +88,8 @@ export interface TextoYoutube {
   descricao: string;
   tags?: string[];
   capitulos?: Capitulo[];
+  /** Estilo TV: caminho (/media/...) do .srt gerado junto com o vídeo. */
+  srt?: string;
 }
 
 export function textoYoutube(

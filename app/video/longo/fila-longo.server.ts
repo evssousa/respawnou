@@ -277,7 +277,8 @@ export async function gerarRoteiroDoLongo(id: number): Promise<string> {
   await exec("UPDATE video_longos SET progress = 'roteiro', locked_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
   try {
     const materias = await materiasDoLongo(l);
-    const g = await gerarRoteiroLongo({ tipo: l.tipo, edicao: l.edicao, periodo: { ini: l.periodo_ini, fim: l.periodo_fim }, materias, lista: await formatoDoLongo(l) });
+    const estilo = (await lerConfig()).estiloYoutube;
+    const g = await gerarRoteiroLongo({ tipo: l.tipo, edicao: l.edicao, periodo: { ini: l.periodo_ini, fim: l.periodo_fim }, materias, lista: await formatoDoLongo(l), estilo });
     // Matéria de origem de cada bloco: não muda quando o dono reordena (os materiais seguem o bloco).
     const roteiro = { ...g.roteiro, blocos: g.roteiro.blocos.map((b) => ({ ...b, postId: l.itens[b.materia ?? b.posicao - 1]?.postId })) };
     await exec("UPDATE video_longos SET script = ?, status = 'aguardando', progress = NULL, error = NULL, locked_at = NULL WHERE id = ?", [JSON.stringify(roteiro), id]);
@@ -529,7 +530,7 @@ export interface FalaPrevia {
 }
 
 const previas = new Map<number, { grupo: string; ativo: boolean; erro?: string }>();
-const grupoDaFala = (id: string) => /^(b\d+)-/.exec(id)?.[1] ?? (id === "gancho" ? "gancho" : "fim");
+const grupoDaFala = (id: string) => /^(b\d+)-/.exec(id)?.[1] ?? (id === "gancho" || id === "desfile" ? "gancho" : "fim");
 const contaPrevia = (id: number) => join(dirLongos(), "previa", `l${id}.txt`);
 const lerContaPrevia = async (id: number) => Number(await readFile(contaPrevia(id), "utf8").catch(() => "0")) || 0;
 
@@ -545,7 +546,7 @@ async function vozDoLongo(): Promise<{ eleven: NonNullable<PacoteLongo["eleven"]
 }
 
 function falasFaladas(r: RoteiroLongo, e: NonNullable<PacoteLongo["eleven"]>) {
-  const falas = falasComId(r);
+  const falas = falasComId(r, MARCA.video.longo.tv.despedida); // a despedida só entra no estilo TV; o texto precisa ser o mesmo da montagem (cache de voz)
   const falados = faladosPorGrupo(falas, e.dic, e.pausa).map((t, i) => t || falas[i].texto);
   return { falas, falados };
 }
@@ -693,7 +694,10 @@ async function montarLongo(l: Longo): Promise<void> {
     const v = await vozDoLongo();
     const roteiro = await materiaisDosBlocos(l, l.script);
     // Roteiro mudou desde a última tentativa: as partes montadas não servem mais.
-    const hash = createHash("sha1").update("montagem-3").update(JSON.stringify(roteiro)).update(JSON.stringify({ ...v.eleven, chave: "", cacheDir: "" })).digest("hex");
+    const cfg = await lerConfig();
+    const tv = roteiro.estilo === "tv";
+    // No estilo TV o nível do trailer sob a voz também invalida as partes (muda o áudio e o plano de cortes); o clássico mantém o hash de sempre.
+    const hash = createHash("sha1").update("montagem-3").update(JSON.stringify(roteiro)).update(JSON.stringify({ ...v.eleven, chave: "", cacheDir: "" })).update(tv ? `tv-${cfg.trailerSobVoz}` : "").digest("hex");
     if ((await readFile(join(dir, "roteiro.hash"), "utf8").catch(() => "")) !== hash) await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, "roteiro.hash"), hash);
@@ -720,7 +724,8 @@ async function montarLongo(l: Longo): Promise<void> {
         baseMateriais: "",
         voz: "eleven",
         eleven: v.eleven,
-        respiro: false, // decisão 7: sem o áudio original do trailer em produção
+        respiro: false, // decisão 7: sem o áudio original do trailer em produção (no estilo TV o som do trailer é o do próprio gerador)
+        trailerSobVoz: cfg.trailerSobVoz,
         leve: true,
         threads: 1,
         retomar: true,
@@ -760,7 +765,12 @@ async function concluirLongo(l: Longo, roteiro: RoteiroLongo, dir: string, out: 
     await copyFile(m, join(mediaDir(), rel, nome));
     covers.push(`/media/${rel}/${nome}`);
   }
-  const yt = textoYoutube(roteiro, out.capitulos, { total: out.duracao, avisoVoz: MARCA.video.avisoVoz, hashtags: MARCA.video.longo.hashtags, tags: MARCA.video.longo.tags });
+  const yt: TextoYoutube = textoYoutube(roteiro, out.capitulos, { total: out.duracao, avisoVoz: MARCA.video.avisoVoz, hashtags: MARCA.video.longo.hashtags, tags: MARCA.video.longo.tags });
+  // Estilo TV: sem legenda queimada, o .srt vai junto para o dono subir no YouTube (opcional).
+  if (out.legendas) {
+    await copyFile(out.legendas, join(mediaDir(), rel, `${base}.srt`));
+    yt.srt = `/media/${rel}/${base}.srt`;
+  }
   await exec(
     "UPDATE video_longos SET status = 'pronto', progress = NULL, video = ?, covers = ?, captions = ?, chars = ?, duration_s = ?, error = NULL, locked_at = NULL, rendered_at = UTC_TIMESTAMP() WHERE id = ?",
     [`/media/${rel}/${base}.mp4`, JSON.stringify(covers), JSON.stringify(yt), Math.round(out.caracteres + (await lerContaPrevia(l.id))), Math.round(out.duracao * 10) / 10, l.id],

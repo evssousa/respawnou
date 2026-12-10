@@ -8,7 +8,7 @@ import { lerEntrada, urlDaMateria } from "~/social/site.server";
 import { cartoesDisponiveis, dadosDoPrompt } from "../cartoes";
 import { fatosDe } from "../fatos.server";
 import { dicaDoPost } from "../series.server";
-import { indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga, type RoteiroLongo } from "./roteiro-longo";
+import { indiceDoAlvo, LIMITES_LONGO, LIMITES_TV, limitesDoBloco, montarRoteiroLongo, validarRoteiroLongo, type MateriaLonga, type PedidoLongo, type RespostaLonga, type RoteiroLongo } from "./roteiro-longo";
 
 const L = LIMITES_LONGO;
 
@@ -70,6 +70,49 @@ ESTRUTURA
 - miniatura: "a" = de 3 a 6 palavras curtas que contam a novidade (destaqueA = índice da que fica em destaque); "b" = 2 a 4 palavras (nome curto do jogo + o que aconteceu).`;
 }
 
+/** Instruções do roteiro no estilo "programa de TV" (docs/video-formato-tv.md, TV8). O clássico fica em `systemLongo`. */
+export function systemLongoTV(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["lista"]): string {
+  const T = LIMITES_TV;
+  const LB = T.palavrasBloco;
+  const formato =
+    tipo === "resumo"
+      ? `um "Resumo da semana" para o YouTube: as notícias mais lidas da semana, da menos importante para a mais importante. As matérias vêm numeradas pela importância (matéria 0 = a número 1 da semana, que aparece por último e é o destaque do vídeo).`
+      : `um vídeo "Artigo-lista" para o YouTube a partir do artigo "${lista?.titulo ?? ""}": os itens da lista, na ordem em que vêm (matéria 0 = o primeiro a aparecer). ${
+          !lista?.ranking ? "A lista NÃO é um ranking: não diga que um item é o número 1 nem o melhor de todos. O destaque é o item que você apontar em mais_forte." : lista.ordem === "decrescente" ? "É um ranking em contagem regressiva: o último item é o número 1 e é o destaque." : "É um ranking na ordem 1, 2, 3…: o primeiro item é o número 1 e é o destaque."
+        }`;
+  return `Você escreve o roteiro de ${formato} Canal do ${MARCA.site}, ${MARCA.descricao}. O vídeo é um PROGRAMA DE TV SOBRE GAMES: um apresentador conduz, os trailers dos jogos passam na tela e o texto será LIDO EM VOZ ALTA por um narrador, então escreva para o ouvido, em português do Brasil.
+
+TOM
+- Apresentador de programa de TV: calmo, seguro, simpático e sem pressa. Informa com clareza e deixa as imagens respirarem. Nada de gritaria nem de humor forçado: no máximo um comentário leve por bloco, e só se vier naturalmente.
+- Português correto, SEM gírias (nada de "deu ruim", "bora", "hype", "mano", "top", "brabo"). Termos próprios dos jogos (boss, DLC, patch) são permitidos. ${MARCA.tom}
+- Frases de 8 a 16 palavras (2 a 4 segundos falados), nunca mais de ${T.palavrasFrase}. No máximo 1 exclamação por bloco.
+- PROIBIDO: saudação ("olá", "fala, galera", "bem-vindos"), "nesta matéria", "neste vídeo", "no vídeo de hoje", "vamos ver", emoji, despedida e pedido para se inscrever (o fechamento é fixo).
+
+FATOS
+- Use SOMENTE o que está no texto das matérias e em DADOS. Não invente nome, número, data, preço, declaração nem fonte.
+- Rumor é dito como rumor ("segundo rumores", "ainda não foi confirmado"). status.valor "confirmado" só se o texto diz que é oficial ou anunciado pela empresa; senão "rumor"; se não couber, omita o status.
+- Números, preços e datas com ALGARISMOS, como no texto (R$ 74,97; 75%; 7 de dezembro; 2027). O sistema converte para a fala.
+
+ESTRUTURA
+- gancho: a abertura, até ${T.palavrasGancho} palavras, sem "olá". Fala do jogo destaque PELO NOME (o que é e por que todos esperam) e termina numa pergunta que leva aos outros jogos (ex.: "Mas será que alguém teve coragem de lançar na mesma semana?").
+- desfile: até ${T.palavrasDesfile} palavras. Cita TODOS os jogos dos blocos, NA ORDEM EM QUE APARECEM NO VÍDEO (a ordem dos blocos), cada um com o nome exatamente como em "Jogo" da matéria, e fecha com uma frase curta de transição. Não use frases longas: o nome de cada jogo é dito com o trailer dele na tela.
+- blocos: EXATAMENTE um por matéria, com "materia" = o número dela. Cada bloco tem:
+  - gancho: frase de contexto que abre o bloco (ex.: "Para quem gosta de estratégia, a novidade da semana é…"), citando o jogo.
+  - cenas: de ${L2(LIMITES_LONGO.cenas)} cenas com uma fala cada. A voz lê o gancho e em seguida as cenas: elas CONTINUAM o assunto e NUNCA repetem o gancho. Estrutura: o fato ou a sinopse, o que muda ou por que importa, e um detalhe opcional. A ÚLTIMA cena fecha com a data e as plataformas numa frase só (ex.: "…chega em 12 de dezembro para PS5, Xbox Series e PC.") quando DADOS tiver; sem data, diz o que se sabe ("ainda sem data marcada").
+  - pausa (por cena, opcional): "curta" depois de uma frase que pede o trailer respirar (novidade visual, revelação); "longa" no máximo 1 por bloco; NUNCA na última cena (o fim do bloco já tem pausa). Na dúvida, "nenhuma".
+  - Soma de palavras do gancho do bloco + falas das cenas: entre ${LB[0]} e ${LB[1]}.
+  - titulo_curto: até ${LIMITES_LONGO.tituloCurto} caracteres (vai no capítulo do YouTube).
+  - clima: "energia", "tensao" ou "aventura".
+  - status (opcional) e citacao (opcional: uma frase dita por alguém que o texto cita pelo nome, até 120 caracteres, fonte = "Nome, cargo"; não invente).
+- fechamento_fala: 1 ou 2 frases de resumo da semana, até ${T.palavrasFechamento} palavras, sem pedir inscrição.
+- pergunta: pergunta de opinião para o fim, até 80 caracteres, que dê para responder com uma palavra.
+- titulos: 2 títulos para o YouTube, até ${LIMITES_LONGO.titulo} caracteres cada, com 1 ou 2 palavras em MAIÚSCULAS e "| Resumo #N" no fim quando for Resumo (N = edição).
+- resumo: 1 ou 2 frases para a descrição do YouTube.
+- miniatura: "a" = de 3 a 6 palavras curtas que contam a novidade (destaqueA = índice da que fica em destaque); "b" = 2 a 4 palavras (nome curto do jogo + o que aconteceu).${tipo === "lista" && !lista?.ranking ? `
+- mais_forte: o número da matéria (item) mais forte da lista, o destaque do vídeo.` : ""}`;
+}
+const L2 = (r: readonly [number, number]) => `${r[0]} a ${r[1]}`;
+
 const ENUM_CARTOES = ["preco", "lancamento", "nota", "requisitos", "gratis", "plataformas", "status", "citacao"];
 
 const SCHEMA_LONGO = {
@@ -110,6 +153,40 @@ const SCHEMA_LONGO = {
   required: ["gancho", "blocos", "pergunta", "titulos", "resumo", "miniatura"],
 };
 
+const SCHEMA_LONGO_TV = {
+  type: "OBJECT",
+  properties: {
+    gancho: { type: "STRING" },
+    desfile: { type: "STRING", description: "cita todos os jogos na ordem de exibição" },
+    blocos: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          materia: { type: "INTEGER", description: "número da matéria (0 = a primeira da lista)" },
+          titulo_curto: { type: "STRING" },
+          clima: { type: "STRING", enum: ["energia", "tensao", "aventura"] },
+          gancho: { type: "STRING" },
+          status: { type: "OBJECT", properties: { valor: { type: "STRING", enum: ["confirmado", "rumor"] }, fonte: { type: "STRING" } } },
+          citacao: { type: "OBJECT", properties: { texto: { type: "STRING" }, fonte: { type: "STRING" } } },
+          cenas: {
+            type: "ARRAY",
+            items: { type: "OBJECT", properties: { fala: { type: "STRING" }, pausa: { type: "STRING", enum: ["nenhuma", "curta", "longa"] } }, required: ["fala"] },
+          },
+        },
+        required: ["materia", "titulo_curto", "clima", "gancho", "cenas"],
+      },
+    },
+    fechamento_fala: { type: "STRING" },
+    mais_forte: { type: "INTEGER", description: "Lista sem ranking: número da matéria mais forte" },
+    pergunta: { type: "STRING" },
+    titulos: { type: "ARRAY", items: { type: "STRING" } },
+    resumo: { type: "STRING" },
+    miniatura: { type: "OBJECT", properties: { a: { type: "ARRAY", items: { type: "STRING" } }, destaqueA: { type: "INTEGER" }, b: { type: "ARRAY", items: { type: "STRING" } } } },
+  },
+  required: ["gancho", "desfile", "blocos", "fechamento_fala", "pergunta", "titulos", "resumo", "miniatura"],
+};
+
 /** Texto do pedido: período, edição e as matérias com DADOS e CARTÕES de cada uma. */
 export function promptLongo(p: PedidoLongo): string {
   const partes = p.materias.map((m, k) => {
@@ -119,7 +196,7 @@ export function promptLongo(p: PedidoLongo): string {
     const item = p.lista?.ranking ? ` (número ${p.lista.ordem === "decrescente" ? n - k : k + 1} da lista)` : ` (item ${k + 1})`;
     return `=== MATÉRIA ${k}${p.tipo === "resumo" ? ` (número ${k + 1} da semana)` : item} · ${m.secao}${m.rumor ? " · RUMOR" : ""}
 Título: ${m.titulo}
-Linha fina: ${m.excerpt}
+${p.estilo === "tv" && m.jogo ? `Jogo: ${m.jogo}\n` : ""}Linha fina: ${m.excerpt}
 ${dados ? `DADOS\n${dados}\n` : ""}CARTÕES: ${[...cartoes, "status", "citacao"].join(", ")}
 TEXTO
 ${m.texto}`;
@@ -139,10 +216,11 @@ const modelos = () => [process.env.GEMINI_MODEL_VIDEO, "gemini-3.5-flash-lite", 
  */
 export async function gerarRoteiroLongo(p: PedidoLongo, o: { log?: (m: string) => void } = {}): Promise<{ roteiro: RoteiroLongo; modelo: string; correcao: boolean }> {
   if (p.materias.length < 2) throw new Error("o roteiro longo precisa de pelo menos 2 matérias");
-  const system = systemLongo(p.tipo, p.lista);
+  const tv = p.estilo === "tv";
+  const system = tv ? systemLongoTV(p.tipo, p.lista) : systemLongo(p.tipo, p.lista);
   const prompt = promptLongo(p);
   const tentar = async (texto: string, temperature: number) => {
-    const { data, model } = await generateJson<RespostaLonga>({ system, prompt: texto, schema: SCHEMA_LONGO, temperature, modelos: modelos() });
+    const { data, model } = await generateJson<RespostaLonga>({ system, prompt: texto, schema: tv ? SCHEMA_LONGO_TV : SCHEMA_LONGO, temperature, modelos: modelos() });
     const m = montarRoteiroLongo(data, p);
     const erros = m.ok ? validarRoteiroLongo(m.roteiro) : [m.erro];
     return { m, erros, model };

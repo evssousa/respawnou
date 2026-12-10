@@ -46,7 +46,7 @@ import {
   type Longo,
 } from "~/video/longo/fila-longo.server";
 import { diaBR, estimativaLongo, etapasDaMontagem, idDoYoutube, mmss, nomeDoLongo, problemasDoRoteiro, quandoCurto, segundosDaFala, situacaoDoLongo, type Problema } from "~/video/longo/painel-longo";
-import { contarPalavras, indiceDoAlvo, LIMITES_LONGO, mostraRanking, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
+import { avisosTV, contarPalavras, ehTV, indiceDoAlvo, LIMITES_LONGO, mostraRanking, type BlocoLongo, type RoteiroLongo } from "~/video/longo/roteiro-longo";
 
 export const meta = () => adminMeta("Vídeo do YouTube");
 
@@ -473,7 +473,7 @@ function Editor({ l, r, artes, previa, problemas: inicial, credito, busy }: { l:
           </section>
 
           {r.blocos.map((b, i) => (
-            <ItemCard key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} tipo={r.tipo} posicao={pos(b, i)} videoMateria={videoMateria(b)} previa={previa} busy={busy} />
+            <ItemCard key={`${b.postId ?? ""}-${b.materia ?? b.titulo_curto}`} b={b} i={i} tipo={r.tipo} posicao={pos(b, i)} videoMateria={videoMateria(b)} previa={previa} busy={busy} tv={ehTV(r)} />
           ))}
 
           <AberturaEFinal r={r} previa={previa} busy={busy} />
@@ -507,6 +507,8 @@ function Editor({ l, r, artes, previa, problemas: inicial, credito, busy }: { l:
                 ~{custo.toLocaleString("pt-BR")} créditos de voz (sobram {Math.max(0, sobra).toLocaleString("pt-BR")} no mês). Só gasta ao montar; falas já gravadas não gastam de novo.
               </p>
               <MedidorTrailer comTrailer={comTrailer} total={r.blocos.length} semAviso />
+              {ehTV(r) && <p className="text-xs text-muted">Estilo: Programa de TV (som do trailer sob a voz, sem música).</p>}
+              {avisosTV(r).map((a) => <p key={a} className="text-xs text-warn">{a}</p>)}
               {r.lista && (
                 <p className="text-xs text-muted">
                   Artigo: <span className="text-paper">{r.lista.titulo}</span>
@@ -626,7 +628,7 @@ function VozDoVideo({ previa, busy }: { previa: Previa; busy: boolean }) {
   );
 }
 
-function ItemCard({ b, i, tipo, posicao, videoMateria, previa, busy }: { b: BlocoLongo; i: number; tipo: RoteiroLongo["tipo"]; posicao: string; videoMateria: boolean; previa: Previa; busy: boolean }) {
+function ItemCard({ b, i, tipo, posicao, videoMateria, previa, busy, tv = false }: { b: BlocoLongo; i: number; tipo: RoteiroLongo["tipo"]; posicao: string; videoMateria: boolean; previa: Previa; busy: boolean; tv?: boolean }) {
   const p = `b${i}_`;
   const [textos, setTextos] = useState<string[]>([b.gancho, ...b.cenas.map((c) => c.fala)]);
   const [titulo, setTitulo] = useState(b.titulo_curto);
@@ -706,7 +708,31 @@ function ItemCard({ b, i, tipo, posicao, videoMateria, previa, busy }: { b: Bloc
         <VozTrecho grupo={`b${i}`} previa={previa} busy={busy} />
 
         <details id={`${p}avancado`} className="border border-line">
-          <summary className="flex min-h-11 cursor-pointer items-center px-3 font-mono text-xs text-muted hover:text-acc">Ajustes avançados deste item (música, o que aparece, palavras gigantes)</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 font-mono text-xs text-muted hover:text-acc">{tv ? "Ajustes avançados deste item (pausas do locutor, som do trailer)" : "Ajustes avançados deste item (música, o que aparece, palavras gigantes)"}</summary>
+          {tv ? (
+            <div className="flex flex-col gap-4 border-t border-line p-3">
+              <div className="flex flex-col gap-3">
+                <span className="font-mono text-xs font-bold uppercase text-body">Pausa do locutor depois de cada trecho (só o trailer, com o som dele)</span>
+                {b.cenas.map((c, k) => (
+                  <label key={k} className="flex flex-col gap-1 text-xs text-muted">
+                    Depois do trecho {k + 1}{k === b.cenas.length - 1 ? " (o fim do item já tem pausa)" : ""}
+                    <select name={`${p}c${k}_pausa`} defaultValue={c.pausa ?? ""} disabled={k === b.cenas.length - 1} className={cx(inputCls, "min-h-11")}>
+                      <option value="">Sem pausa</option>
+                      <option value="curta">Pausa curta (≈ 2 s)</option>
+                      <option value="longa">Pausa longa (≈ 4,5 s; no máximo 1 por item)</option>
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <Field label="Som do trailer neste item" hint="“Mais baixo” serve para trailer com diálogo que briga com o locutor.">
+                <select name={`${p}som`} defaultValue={b.somTrailer ?? "normal"} className={cx(inputCls, "min-h-11")}>
+                  <option value="normal">Normal</option>
+                  <option value="baixo">Mais baixo</option>
+                  <option value="mudo">Sem o som do trailer</option>
+                </select>
+              </Field>
+            </div>
+          ) : (
           <div className="flex flex-col gap-4 border-t border-line p-3">
             <Field label="Música de fundo">
               <select name={`${p}clima`} defaultValue={b.clima ?? ""} className={cx(inputCls, "min-h-11")}>
@@ -743,6 +769,7 @@ function ItemCard({ b, i, tipo, posicao, videoMateria, previa, busy }: { b: Bloc
               <input name={`${p}destaques`} defaultValue={(b.destaques ?? []).join(", ")} className={cx(inputCls, "min-h-11")} />
             </Field>
           </div>
+          )}
         </details>
       </div>
     </section>
@@ -760,9 +787,19 @@ function AberturaEFinal({ r, previa, busy }: { r: RoteiroLongo; previa: Previa; 
             <MedidorFala palavras={contarPalavras(gancho)} tipo={r.tipo} gancho />
           </div>
           <textarea id="gancho" name="gancho" defaultValue={r.gancho.fala} rows={2} style={altoAuto} onChange={(e) => setGancho(e.target.value)} className={inputCls} />
-          <p className="mt-1 text-xs text-muted">Promete sem contar qual é o #1.</p>
+          <p className="mt-1 text-xs text-muted">{ehTV(r) ? "Fala do jogo destaque pelo nome e termina numa pergunta que leva aos outros jogos." : "Promete sem contar qual é o #1."}</p>
         </div>
+        {ehTV(r) && (
+          <Field label="Fala do desfile" hint="Cita todos os jogos, na ordem em que aparecem; cada nome aparece com o trailer dele na tela.">
+            <textarea id="desfile" name="desfile" defaultValue={r.desfile?.fala ?? ""} rows={2} style={altoAuto} className={inputCls} />
+          </Field>
+        )}
         <VozTrecho grupo="gancho" previa={previa} busy={busy} />
+        {ehTV(r) && (
+          <Field label="Resumo antes da pergunta" hint="1 ou 2 frases, até 30 palavras.">
+            <textarea id="fechamento_fala" name="fechamento_fala" defaultValue={r.fechamentoFala ?? ""} rows={2} style={altoAuto} className={inputCls} />
+          </Field>
+        )}
         <Field label="Pergunta para os comentários">
           <input name="pergunta" defaultValue={r.pergunta} maxLength={90} className={cx(inputCls, "min-h-11")} />
         </Field>
@@ -778,7 +815,7 @@ function AberturaEFinal({ r, previa, busy }: { r: RoteiroLongo; previa: Previa; 
               </Field>
             )}
             {r.previas.length === 0 ? (
-              <p className="text-xs text-muted">Sem chamadas "Ainda vem" neste vídeo.</p>
+              <p className="text-xs text-muted">{ehTV(r) ? "O estilo Programa de TV não usa chamadas “Ainda vem”." : "Sem chamadas “Ainda vem” neste vídeo."}</p>
             ) : (
               r.previas.map((pv, k) => (
                 <Field key={k} label={`Chamada "Ainda vem" nº ${k + 1}`} hint="Aparece entre os itens para segurar quem está assistindo; máx. 16 palavras.">
@@ -1106,6 +1143,12 @@ function Publicar({ l, cortes, artes, agendar, busy }: { l: Longo; cortes: Corte
           <ItemChecklist n={5} titulo="Copiar as tags" dica="Cole no campo Tags, em 'Mostrar mais'." feito={tem(5)} onFeito={(v) => marcar(5, v)}>
             <Copiar texto={(c?.tags ?? []).join(", ")} rotulo="Copiar" aoCopiar={() => marcar(5)} />
           </ItemChecklist>
+          {c?.srt && (
+            <li className="flex flex-col gap-1 border-t border-line-soft py-3 text-xs text-muted">
+              <span>Opcional: legenda do vídeo (o estilo TV não queima legenda). No YouTube Studio: Legendas → Adicionar → Enviar arquivo.</span>
+              <a href={c.srt} download className={cx(botaoNormal, "self-start")}>Baixar legendas (.srt)</a>
+            </li>
+          )}
           <ItemChecklist n={6} titulo="Subir no YouTube Studio" dica={agendar ? `Agende para ${agendar}.` : undefined} feito={tem(6)} onFeito={(v) => marcar(6, v)}>
             <a href="https://studio.youtube.com" target="_blank" rel="noreferrer" onClick={() => marcar(6)} className={botaoNormal}>Abrir o YouTube Studio ↗</a>
           </ItemChecklist>

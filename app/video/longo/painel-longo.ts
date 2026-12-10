@@ -4,7 +4,7 @@
 // YouTube. Sem `node:*` e sem `*.server` (o tipo `Longo` entra só como tipo).
 import type { Longo } from "./fila-longo.server";
 import { AVISO_PRAZO, diaDePublicacao, instanteBR, proximoDia, type CalendarioLongo } from "./calendario";
-import { contarPalavras, contem, indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, mostraRanking, PROIBIDAS_LONGO, type RoteiroLongo } from "./roteiro-longo";
+import { contarPalavras, contem, ehTV, indiceDoAlvo, LIMITES_LONGO, limitesDoBloco, mostraRanking, PROIBIDAS_LONGO, validarRoteiroLongo, type RoteiroLongo } from "./roteiro-longo";
 
 export type Tom = "acc" | "warn" | "neutro";
 
@@ -120,6 +120,14 @@ export interface Problema {
  * teste confere que as duas listas andam juntas.
  */
 export function problemasDoRoteiro(r: RoteiroLongo): Problema[] {
+  // Estilo TV: as mensagens da validação já estão em português; só falta dizer em que campo corrigir.
+  if (ehTV(r)) {
+    return validarRoteiroLongo(r).map((texto) => {
+      const bl = /^bloco (\d+)/.exec(texto);
+      const campo = /desfile/.test(texto) ? "desfile" : /fechamento_fala/.test(texto) ? "fechamento_fala" : bl ? `b${Number(bl[1]) - 1}_gancho` : /^gancho/.test(texto) ? "gancho" : "outras-acoes";
+      return { texto: texto.charAt(0).toUpperCase() + texto.slice(1) + ".", campo };
+    });
+  }
   const out: Problema[] = [];
   const L = LIMITES_LONGO;
   if (!r.blocos.length) out.push({ texto: "O roteiro veio sem itens. Peça outro roteiro em Outras ações.", campo: "outras-acoes" });

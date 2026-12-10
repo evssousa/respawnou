@@ -113,9 +113,23 @@ export const LIMITES_LONGO = {
   palavrasBlocoListaAceito: [38, 100] as const,
 };
 
+/** Limites do estilo TV (docs/video-formato-tv.md, TV8): frases de até 16 palavras no prompt (24 aceitas), gancho de até 50. */
+export const LIMITES_TV = {
+  palavrasBloco: [60, 100] as const,
+  palavrasBlocoAceito: [40, 120] as const,
+  palavrasGancho: 50,
+  palavrasGanchoAceito: 60,
+  palavrasDesfile: 45,
+  palavrasDesfileAceito: 60,
+  palavrasFechamento: 30,
+  palavrasFrase: 24,
+};
+
 /** Faixa de palavras do bloco (alvo e aceita) pelo tipo do vídeo. */
-export const limitesDoBloco = (tipo: "resumo" | "lista") =>
-  tipo === "lista"
+export const limitesDoBloco = (tipo: "resumo" | "lista", estilo?: "classico" | "tv") =>
+  estilo === "tv"
+    ? { alvo: LIMITES_TV.palavrasBloco, aceito: LIMITES_TV.palavrasBlocoAceito }
+    : tipo === "lista"
     ? { alvo: LIMITES_LONGO.palavrasBlocoLista, aceito: LIMITES_LONGO.palavrasBlocoListaAceito }
     : { alvo: LIMITES_LONGO.palavrasBloco, aceito: LIMITES_LONGO.palavrasBlocoAceito };
 
@@ -186,6 +200,8 @@ export interface PedidoLongo {
   materias: MateriaLonga[];
   /** Só na Lista: título do artigo e formato (sem `maisForte`, que vem do Gemini). */
   lista?: Omit<FormatoLista, "maisForte">;
+  /** Ausente = "classico". "tv" = programa de TV (docs/video-formato-tv.md): outro prompt e outro esquema. */
+  estilo?: "classico" | "tv";
 }
 
 /** O que o Gemini devolve (esquema em roteiro-longo.server.ts). */
@@ -198,9 +214,13 @@ export interface RespostaLonga {
     gancho?: string;
     status?: { valor?: string; fonte?: string } | null;
     citacao?: { texto?: string; fonte?: string } | null;
-    cenas?: { fala?: string; visual?: string; cartao?: string }[];
+    cenas?: { fala?: string; visual?: string; cartao?: string; pausa?: string }[];
     destaques?: string[];
   }[];
+  /** Estilo TV: fala que cita todos os jogos na ordem de exibição. */
+  desfile?: string;
+  /** Estilo TV: 1–2 frases de resumo antes da pergunta. */
+  fechamento_fala?: string;
   previas?: { depoisDoBloco?: number; fala?: string }[];
   /** Lista sem ranking: número da matéria (item) mais forte. */
   mais_forte?: number;
@@ -267,6 +287,7 @@ const VISUAIS: VisualCena[] = ["trailer", "imagem", "dividido"];
  */
 export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { ok: true; roteiro: RoteiroLongo } | { ok: false; erro: string } {
   const n = pedido.materias.length;
+  const tv = pedido.estilo === "tv";
   const gancho = txt(resp?.gancho, 300);
   if (!gancho) return { ok: false, erro: "faltou o gancho de abertura" };
   type BlocoResp = NonNullable<RespostaLonga["blocos"]>[number];
@@ -285,7 +306,7 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
   for (const k of ordem) {
     const m = pedido.materias[k];
     const b = porMateria.get(k)!;
-    const cenasBrutas = (b.cenas ?? []).map((c) => ({ fala: txt(c?.fala, 400), visual: c?.visual, cartao: c?.cartao })).filter((c) => c.fala);
+    const cenasBrutas = (b.cenas ?? []).map((c) => ({ fala: txt(c?.fala, 400), visual: c?.visual, cartao: c?.cartao, pausa: c?.pausa })).filter((c) => c.fala);
     if (!cenasBrutas.length) return { ok: false, erro: `o bloco da matéria ${k} veio sem cenas` };
     const ganchoBloco = txt(b.gancho, 300);
     if (!ganchoBloco) return { ok: false, erro: `o bloco da matéria ${k} veio sem gancho` };
@@ -301,8 +322,13 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
     if (citTexto && quem.length >= 3 && semAcento(m.texto).includes(semAcento(quem))) fatos.citacao = { texto: citTexto, fonte: citFonte };
     const permitidos = new Set<string>([...cartoesDisponiveis(m.fatos), ...(fatos.status ? ["status"] : []), ...(fatos.citacao ? ["citacao"] : [])]);
     const usados = new Set<string>();
-    const cenas: CenaLonga[] = cenasSemRepeticao(ganchoBloco, cenasBrutas).map((c) => {
+    const cenas: CenaLonga[] = cenasSemRepeticao(ganchoBloco, cenasBrutas).map((c, ci, todas) => {
       const out: CenaLonga = { fala: c.fala };
+      // Estilo TV: só a fala e a pausa do locutor ("nenhuma" = ausente; nunca na última cena, o fim do bloco já tem a sua).
+      if (tv) {
+        if ((c.pausa === "curta" || c.pausa === "longa") && ci < todas.length - 1) out.pausa = c.pausa;
+        return out;
+      }
       if (VISUAIS.includes(c.visual as VisualCena)) out.visual = c.visual as VisualCena;
       if (c.cartao && permitidos.has(c.cartao) && !usados.has(c.cartao) && usados.size < LIMITES_LONGO.cartoesPorBloco) {
         usados.add(c.cartao);
@@ -313,7 +339,7 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
       return out;
     });
     const falaToda = [ganchoBloco, ...cenas.map((c) => c.fala)].join(" ");
-    const destaques = (b.destaques ?? [])
+    const destaques = (tv ? [] : b.destaques ?? [])
       .map((d) => txt(d, 24).toUpperCase())
       .filter((d) => d && contem(falaToda, d))
       .slice(0, 2);
@@ -342,7 +368,7 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
     lista = base.ranking ? { ...base } : { ...base, maisForte: Number.isInteger(mf) && mf >= 0 && mf < n ? mf : n - 1 };
   }
   const alvo = { tipo: pedido.tipo, lista, blocos };
-  const previas = (resp.previas ?? [])
+  const previas = (tv ? [] : resp.previas ?? [])
     .map((p) => ({ depoisDoBloco: Number(p?.depoisDoBloco), fala: txt(p?.fala, 200) }))
     .filter((p) => p.fala && previaValida(alvo, p.depoisDoBloco))
     .slice(0, Math.floor(n / 2));
@@ -355,6 +381,7 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
     ok: true,
     roteiro: {
       tipo: pedido.tipo,
+      ...(tv ? { estilo: "tv" as const, desfile: { fala: txt(resp.desfile, 500) }, fechamentoFala: txt(resp.fechamento_fala, 300) } : {}),
       edicao: pedido.edicao,
       ...(lista ? { lista } : {}),
       periodo: pedido.periodo,
@@ -371,6 +398,7 @@ export function montarRoteiroLongo(resp: RespostaLonga, pedido: PedidoLongo): { 
 
 /** Problemas do roteiro (lista vazia = ok). Limites de docs/video-horizontal.md. */
 export function validarRoteiroLongo(r: RoteiroLongo): string[] {
+  if (ehTV(r)) return validarRoteiroTV(r);
   const erros: string[] = [];
   const L = LIMITES_LONGO;
   if (!r.blocos.length) erros.push("sem blocos");
@@ -400,4 +428,74 @@ export function validarRoteiroLongo(r: RoteiroLongo): string[] {
   });
   if (!r.miniatura.a.length || !r.miniatura.b.length) erros.push("faltaram as palavras das miniaturas");
   return erros;
+}
+
+/** Nomes pelos quais o desfile pode citar o jogo do bloco: o nome inteiro, os pedaços antes/depois de ":" e o título curto (≥ 4 letras). */
+function nomesDoJogo(b: BlocoLongo): string[] {
+  const jogo = b.jogo ?? b.fatos?.jogo ?? "";
+  return [jogo, ...jogo.split(":"), b.titulo_curto].map((x) => semAcento(x).trim()).filter((x) => x.length >= 4);
+}
+
+/** Índices (no texto sem acento) em que o desfile cita cada bloco, na ordem de exibição; erros se faltar um ou estiver fora de ordem. */
+export function conferirDesfile(r: Pick<RoteiroLongo, "blocos">, fala: string): string[] {
+  const t = semAcento(fala);
+  const erros: string[] = [];
+  let cursor = 0;
+  for (const b of r.blocos) {
+    const nomes = nomesDoJogo(b);
+    const achados = nomes.map((nome) => t.indexOf(nome, cursor)).filter((i) => i >= 0);
+    if (achados.length) {
+      cursor = Math.min(...achados) + 1;
+      continue;
+    }
+    const emQualquerLugar = nomes.some((nome) => t.includes(nome));
+    erros.push(emQualquerLugar ? `o desfile cita "${b.jogo ?? b.titulo_curto}" fora da ordem de exibição` : `o desfile não cita "${b.jogo ?? b.titulo_curto}" (cite todos os jogos, na ordem em que aparecem)`);
+  }
+  return erros;
+}
+
+/** Validação do estilo TV (TV8): sem a regra de esconder o nº 1; desfile com todos os jogos na ordem; pausas e frases limitadas. */
+function validarRoteiroTV(r: RoteiroLongo): string[] {
+  const erros: string[] = [];
+  const L = LIMITES_TV;
+  if (!r.blocos.length) erros.push("sem blocos");
+  const g = contarPalavras(r.gancho.fala);
+  if (g > L.palavrasGanchoAceito) erros.push(`gancho com ${g} palavras (máx. ${L.palavrasGancho})`);
+  const d = r.desfile?.fala ?? "";
+  if (!d.trim()) erros.push("faltou o desfile (a fala que cita todos os jogos)");
+  else {
+    if (contarPalavras(d) > L.palavrasDesfileAceito) erros.push(`desfile com ${contarPalavras(d)} palavras (máx. ${L.palavrasDesfile})`);
+    erros.push(...conferirDesfile(r, d));
+  }
+  if (contarPalavras(r.fechamentoFala ?? "") > L.palavrasFechamento + 10) erros.push(`fechamento_fala com mais de ${L.palavrasFechamento} palavras`);
+  const LB = limitesDoBloco(r.tipo, "tv");
+  r.blocos.forEach((b, i) => {
+    const n = contarPalavras(b.gancho) + b.cenas.reduce((a, c) => a + contarPalavras(c.fala), 0);
+    if (n < LB.aceito[0] || n > LB.aceito[1]) erros.push(`bloco ${i + 1} (${b.titulo_curto}) com ${n} palavras (precisa de ${LB.alvo[0]} a ${LB.alvo[1]})`);
+    if (b.titulo_curto.length > LIMITES_LONGO.tituloCurto) erros.push(`bloco ${i + 1}: título curto com mais de ${LIMITES_LONGO.tituloCurto} caracteres`);
+    if (b.cenas.length < 1 || b.cenas.length > 5) erros.push(`bloco ${i + 1}: ${b.cenas.length} cenas`);
+    if (b.cenas.filter((c) => c.pausa === "longa").length > 1) erros.push(`bloco ${i + 1}: no máximo 1 pausa longa por bloco`);
+    for (const f of [b.gancho, ...b.cenas.map((c) => c.fala)])
+      for (const frase of f.split(/(?<=[.!?…])\s+/)) if (contarPalavras(frase) > L.palavrasFrase) erros.push(`bloco ${i + 1}: frase com ${contarPalavras(frase)} palavras (máx. ${L.palavrasFrase}): "${frase.slice(0, 40)}…"`);
+  });
+  const falas = [r.gancho.fala, d, r.fechamentoFala ?? "", ...r.blocos.flatMap((b) => [b.gancho, ...b.cenas.map((c) => c.fala)])];
+  for (const f of PROIBIDAS_LONGO) if (falas.some((x) => contem(x, f))) erros.push(`não use "${f}"`);
+  if (r.youtube.titulos.length < 1) erros.push("faltaram os títulos do YouTube");
+  r.youtube.titulos.forEach((t, i) => {
+    if (t.length > LIMITES_LONGO.titulo) erros.push(`título ${i + 1} do YouTube com ${t.length} caracteres (máx. ${LIMITES_LONGO.titulo})`);
+  });
+  if (!r.miniatura.a.length || !r.miniatura.b.length) erros.push("faltaram as palavras das miniaturas");
+  return erros;
+}
+
+/** Avisos do estilo TV que não bloqueiam: a última cena do bloco deveria dizer a data quando o jogo tem lançamento. */
+export function avisosTV(r: RoteiroLongo): string[] {
+  if (!ehTV(r)) return [];
+  const avisos: string[] = [];
+  r.blocos.forEach((b, i) => {
+    const ultima = b.cenas[b.cenas.length - 1]?.fala ?? "";
+    if (b.fatos?.lancamento && !/\d/.test(ultima) && !/janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro/i.test(ultima))
+      avisos.push(`bloco ${i + 1} (${b.titulo_curto}): a última cena não diz a data de lançamento`);
+  });
+  return avisos;
 }

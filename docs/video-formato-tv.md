@@ -532,3 +532,16 @@ exercitar os selos), `teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]
 - **Zonas da tela final (2026-12-10):** as guias do "próximo vídeo" e do "inscreva-se" estavam em lugares onde o editor de tela final do YouTube não as
   aceitava direito. Seguem agora o print do dono: vídeo 616×346 em (1086, 251), círculo de 290 px em (906, 627), rótulo ao lado, sem sobreposição
   (`TelaFinal` em `quadros-h.tsx`). Vale para o clássico também (mesmo componente).
+
+## TV8 e TV9 feitos (2026-12-10)
+
+- **TV8:** `systemLongoTV` + `SCHEMA_LONGO_TV` em `roteiro-longo.server.ts` (tom de apresentador, desfile, `fechamento_fala`, `pausa` por cena, sem prévias,
+  destaques e cartões); `PedidoLongo.estilo`; `montarRoteiroLongo` grava `estilo`/`desfile`/`fechamentoFala`/`pausa` (nunca na última cena);
+  `validarRoteiroLongo` no TV (`LIMITES_TV`): desfile com todos os jogos na ordem (`conferirDesfile`), no máximo 1 pausa longa por bloco, frase de até
+  24 palavras, sem a regra de esconder o nº 1; `avisosTV` (não bloqueante: última cena sem a data). Testes TV em `roteiro-longo.teste.ts`.
+  **Nenhuma rodada real com o Gemini ainda** (precisa da chave do dono; é o TV10).
+- **TV9:** Configuração tem "Estilo do vídeo do YouTube" e "Som do trailer sob a voz"; `gerarRoteiroDoLongo` usa o estilo da config (rascunho já escrito
+  mantém o dele); `montarLongo` passa `trailerSobVoz` (entra no hash só no TV); previsão de voz usa a mesma despedida da montagem (mesmo cache) e o grupo
+  "desfile" é gravado junto com o gancho; editor mostra desfile, resumo antes da pergunta, pausas por trecho e som do trailer por item (sem
+  "Ainda vem", música e palavras gigantes); `problemasDoRoteiro` no TV usa as mensagens da validação; passo Publicar mostra "Baixar legendas (.srt)"
+  (`captions.srt`, copiado em `concluirLongo`).
