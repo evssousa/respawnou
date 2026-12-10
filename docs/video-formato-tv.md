@@ -561,3 +561,11 @@ exercitar os selos), `teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]
   para ela ser a matéria 0 e o roteiro foi escrito de novo). Novos ajustes: blocos aceitos de 30 a 125 palavras, e o **gancho precisa citar o destaque
   (nº 1) pelo nome** (o Gemini tinha aberto com o Witcher 4).
 - **Troca do penúltimo item (2026-12-10):** o Day of the Devs saiu e entrou a atualização do GTA 6 (nº 2); o rascunho virou o **#16**. O prompt TV passou a pedir que o `titulo_curto` comece pelo nome do jogo/assunto como o desfile o cita (a validação do desfile falhava quando o título era só o tema).
+
+## Regra das imagens (2026-12-10)
+
+Achado ao ver o vídeo #13 (Lista, estilo clássico): o item "God of War Laufey" (sem Steam e sem imagens próprias) mostrava fotos da Lara Croft e do Silver Palace, e o
+Silver Palace mostrava a Lara. Causa: na Lista, `materiaisDoBloco` completava as imagens do item com as da matéria, que é o **artigo inteiro** (mistura os jogos).
+Regra agora (`fila-longo.server.ts`, `materiaisDoBloco`): imagem na tela só se for do próprio jogo: página da Steam (appid) ou matéria que fala só dele (Resumo).
+Na Lista, as fotos do artigo não viram imagem de vídeo (continuam só como arte candidata da miniatura). Sem trailer e sem imagem do jogo, o item cai no fundo
+de grade. Vale para o clássico e para o TV (mesma função). O estilo TV já usava só o trailer do próprio bloco.

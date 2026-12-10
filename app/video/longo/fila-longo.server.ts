@@ -439,10 +439,13 @@ async function materiaisDoBloco(l: Longo, b: BlocoLongo): Promise<BlocoLongo> {
     const { videoDaMateria } = await import("../fontes/video-materia.server");
     daMateriaVideo = await videoDaMateria(item.postId);
   }
+  // Regra das imagens (2026-12-10): só aparecem na tela as imagens que são DESTE jogo: as da página dele na Steam ou as da matéria que fala só dele
+  // (Resumo). Na Lista, a matéria é o artigo inteiro e as fotos misturam os jogos de todos os itens (apareciam fotos da Lara Croft no item do
+  // God of War); então ela não vira imagem de vídeo. Ela só segue como arte candidata da miniatura. Sem imagem do jogo, o item usa o trailer ou o fundo.
   if (imagens.length < 2 && item) {
     const e = await lerEntrada(item.postId).catch(() => null);
     const daMateria = e ? imagensDisponiveis(e).map((x) => absMedia(x.src)).filter((x) => x && existsSync(x)) : [];
-    imagens = [...imagens, ...daMateria].slice(0, 6);
+    if (l.tipo === "resumo") imagens = [...imagens, ...daMateria].slice(0, 6);
     arte ??= daMateria[0];
   }
   // Diagnóstico: de onde veio (ou por que faltou) o trailer deste item. Aparece no log do servidor.
