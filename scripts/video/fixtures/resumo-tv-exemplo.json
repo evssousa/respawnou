@@ -1,0 +1,182 @@
+{
+  "tipo": "resumo",
+  "edicao": 0,
+  "periodo": {
+    "ini": "2026-11-23",
+    "fim": "2026-11-29"
+  },
+  "gancho": {
+    "fala": "A Team Cherry marcou uma transmissão com novidades de Hollow Knight: Silksong, e a expansão Sea of Sorrow é a estrela. Mas será que ela foi a única notícia da semana?"
+  },
+  "blocos": [
+    {
+      "posicao": 3,
+      "titulo_curto": "Lords of the Fallen 2 adiado",
+      "status": "confirmado",
+      "clima": "tensao",
+      "rotulo": "",
+      "gancho": "Para quem esperava Lords of the Fallen 2 ainda neste ano, a semana trouxe um adiamento: o jogo agora fica para abril de 2027.",
+      "cenas": [
+        {
+          "fala": "O próprio CEO da CI Games, Marek Tyminski, confirmou e prometeu a data exata já no mês que vem.",
+          "pausa": "curta"
+        },
+        {
+          "fala": "O motivo é fugir da concorrência pesada do fim de ano, e a empresa pegou um empréstimo de 28,6 milhões de euros para terminar o jogo."
+        },
+        {
+          "fala": "A parte boa é que acabou a exclusividade da Epic, então o jogo chega na Steam no primeiro dia, em abril de 2027."
+        }
+      ],
+      "fatos": {
+        "jogo": "Lords of the Fallen II",
+        "status": {
+          "valor": "confirmado",
+          "fonte": "CI Games"
+        },
+        "citacao": {
+          "texto": "A data exata do lançamento será divulgada no próximo mês.",
+          "fonte": "Marek Tyminski, CEO da CI Games"
+        },
+        "plataformas": [
+          "PC"
+        ]
+      },
+      "jogo": "Lords of the Fallen II",
+      "appid": 4767480,
+      "url": "https://respawnou.com.br/noticias/lords-of-the-fallen-2-e-adiado-para-abril-de-2027-pela-ci-games",
+      "materiais": {
+        "trailer": "steam/4767480/trailer.mp4",
+        "imagens": [
+          "steam/4767480/img0.jpg",
+          "steam/4767480/img1.jpg",
+          "steam/4767480/img2.jpg",
+          "steam/4767480/img3.jpg"
+        ],
+        "arte": "steam/4767480/arte.jpg",
+        "credito": "Trailer: CI Games"
+      }
+    },
+    {
+      "posicao": 2,
+      "titulo_curto": "RDR2 bate recorde no PC",
+      "status": "confirmado",
+      "clima": "aventura",
+      "rotulo": "",
+      "gancho": "Red Dead Redemption 2 voltou aos holofotes: bateu 105 mil jogadores ao mesmo tempo na Steam.",
+      "cenas": [
+        {
+          "fala": "Sete anos depois de chegar aos computadores, o jogo está seis mil jogadores acima do pico de fevereiro de 2025.",
+          "pausa": "curta"
+        },
+        {
+          "fala": "O empurrão veio de GTA 6: sem versão para PC, muita gente voltou ao faroeste da Rockstar enquanto espera."
+        },
+        {
+          "fala": "A Black Friday, com 75% de desconto até 7 de dezembro, também ajudou, e o jogo está disponível para PC."
+        }
+      ],
+      "fatos": {
+        "jogo": "Red Dead Redemption 2",
+        "preco": "R$ 74,97",
+        "citacao": {
+          "texto": "105 mil jogadores simultâneos, o maior pico da história do jogo no PC.",
+          "fonte": "SteamDB"
+        },
+        "plataformas": [
+          "PC"
+        ],
+        "lancamento": {
+          "data": "05/11",
+          "ano": 2019
+        }
+      },
+      "jogo": "Red Dead Redemption 2",
+      "appid": 1174180,
+      "url": "https://respawnou.com.br/noticias/red-dead-redemption-2-bate-recorde-historico-de-jogadores-no-pc",
+      "materiais": {
+        "trailer": "steam/1174180/trailer.mp4",
+        "imagens": [
+          "steam/1174180/img0.jpg",
+          "steam/1174180/img1.jpg",
+          "steam/1174180/img2.jpg",
+          "steam/1174180/img3.jpg"
+        ],
+        "arte": "steam/1174180/arte.jpg",
+        "credito": "Trailer: Rockstar Games"
+      }
+    },
+    {
+      "posicao": 1,
+      "titulo_curto": "Silksong mostra o DLC grátis",
+      "status": "confirmado",
+      "clima": "energia",
+      "rotulo": "",
+      "gancho": "Para fechar a semana, a Team Cherry marcou o Cherry Time, uma transmissão com novidades de Hollow Knight: Silksong.",
+      "cenas": [
+        {
+          "fala": "A estrela é Sea of Sorrow, a expansão anunciada há quase um ano, que leva Hornet para mares cobertos de sal.",
+          "pausa": "longa"
+        },
+        {
+          "fala": "Ela será de graça para quem já tem o jogo, e a comunidade já pede data e gameplay debaixo d'água."
+        },
+        {
+          "fala": "O jogo está disponível para PC, e a data da expansão ainda não foi divulgada."
+        }
+      ],
+      "fatos": {
+        "jogo": "Hollow Knight: Silksong",
+        "preco": "Grátis",
+        "status": {
+          "valor": "confirmado",
+          "fonte": "Team Cherry"
+        },
+        "plataformas": [
+          "PC"
+        ]
+      },
+      "jogo": "Hollow Knight: Silksong",
+      "appid": 1030300,
+      "url": "https://respawnou.com.br/noticias/hollow-knight-silksong-ganha-evento-com-novidades-do-dlc-sea-of",
+      "materiais": {
+        "trailer": "steam/1030300/trailer.mp4",
+        "imagens": [
+          "steam/1030300/img0.jpg",
+          "steam/1030300/img1.jpg",
+          "steam/1030300/img2.jpg",
+          "steam/1030300/img3.jpg"
+        ],
+        "arte": "steam/1030300/arte.jpg",
+        "credito": "Trailer: Team Cherry"
+      }
+    }
+  ],
+  "previas": [],
+  "pergunta": "Qual dessas notícias você mais comemorou?",
+  "fechamento": "Comenta aqui embaixo.",
+  "youtube": {
+    "titulos": [
+      "SILKSONG mostra DLC GRÁTIS e mais 2 notícias | Resumo #0",
+      "Lords of the Fallen 2 ADIADO e recorde de RDR2 | Resumo #0"
+    ],
+    "resumo": "As três notícias mais lidas da semana no Respawnou: o novo adiamento de Lords of the Fallen 2, o recorde histórico de Red Dead Redemption 2 no PC e o evento de Hollow Knight: Silksong com o DLC gratuito."
+  },
+  "miniatura": {
+    "a": [
+      "DLC",
+      "DE",
+      "GRAÇA"
+    ],
+    "destaqueA": 2,
+    "b": [
+      "SILKSONG",
+      "GRÁTIS"
+    ]
+  },
+  "estilo": "tv",
+  "desfile": {
+    "fala": "Teve também o novo adiamento de Lords of the Fallen 2, um recorde histórico de Red Dead Redemption 2 no PC e o evento de Hollow Knight: Silksong. Vamos conferir."
+  },
+  "fechamentoFala": "Foi uma semana de adiamento, de recorde e de expansão de graça."
+}

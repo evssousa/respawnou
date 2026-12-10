@@ -8,6 +8,7 @@ import { mediaDir } from "../../../server-paths.mjs";
 import { MARCA } from "~/marca";
 import { steamGame } from "~/lib/robot/enrich.server";
 import { comandoTarjas, lerTarjas } from "../../../scripts/video/horizontal";
+import { comandoMedirLufs, comandoPretos, lerLufs, lerPretos } from "../../../scripts/video/horizontal-tv";
 import { candidatos, comandoCortes, lerCortes, lerDuracao } from "../../../scripts/video/videoclip";
 import { query } from "../db";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
@@ -35,6 +36,11 @@ export interface AnaliseTrailer {
   tarjas: string | null;
   /** Tamanho do arquivo analisado (se o trailer mudar, a análise é refeita). */
   bytes: number;
+  /** Estilo TV: o trailer tem faixa de áudio e quanto ela mede (LUFS integrado; null = não medido ou sem áudio). */
+  temAudio?: boolean;
+  lufs?: number | null;
+  /** Trechos de tela preta ([início, fim] em s), para o estilo TV não cortar neles. */
+  pretos?: [number, number][];
 }
 
 export const dirFontes = () => join(mediaDir(), "video", "fontes");
@@ -203,17 +209,32 @@ export async function trailerSteam(appid: number, n: number, destino: string): P
 export async function analisarTrailer(arquivo: string, dir: string): Promise<AnaliseTrailer> {
   const cache = `${arquivo}.analise.json`;
   const bytes = (await stat(arquivo)).size;
+  const ff = await caminhoFfmpeg();
+  /** Áudio do trailer (estilo TV): tem faixa? quantos LUFS? Medido uma vez e guardado junto. */
+  const medirAudio = async (): Promise<Pick<AnaliseTrailer, "temAudio" | "lufs">> => {
+    const saida = await rodar(ff, comandoMedirLufs(arquivo), dir).catch(() => "");
+    const m = lerLufs(saida);
+    return { temAudio: m !== null, lufs: m?.lufs ?? null };
+  };
+  const medirPretos = async (dur: number) => lerPretos(await rodar(ff, comandoPretos(arquivo), dir).catch(() => ""), dur);
   try {
     const a = JSON.parse(await readFile(cache, "utf8")) as AnaliseTrailer;
-    if (a.bytes === bytes && a.dur > 0) return a;
+    if (a.bytes === bytes && a.dur > 0) {
+      // Análise de antes do estilo TV: só falta medir o áudio e as telas pretas.
+      if (a.temAudio === undefined || a.pretos === undefined) {
+        if (a.temAudio === undefined) Object.assign(a, await medirAudio());
+        a.pretos = await medirPretos(a.dur);
+        await writeFile(cache, JSON.stringify(a)).catch(() => undefined);
+      }
+      return a;
+    }
   } catch {
     /* sem análise guardada */
   }
-  const ff = await caminhoFfmpeg();
   const info = await rodar(ff, comandoCortes(arquivo), dir).catch(() => "");
   const dur = lerDuracao(info);
   const tarjas = lerTarjas(await rodar(ff, comandoTarjas(arquivo, Math.max(0, dur * 0.4)), dir).catch(() => ""));
-  const a: AnaliseTrailer = { dur, pts: candidatos(dur, lerCortes(info), 30), tarjas, bytes };
+  const a: AnaliseTrailer = { dur, pts: candidatos(dur, lerCortes(info), 30), tarjas, bytes, ...(await medirAudio()), pretos: await medirPretos(dur) };
   if (dur > 0) await writeFile(cache, JSON.stringify(a)).catch(() => undefined);
   return a;
 }

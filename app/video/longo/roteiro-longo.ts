@@ -13,7 +13,12 @@ export interface CenaLonga {
   /** Visual pedido para a cena; "dividido" = trailer à esquerda e o cartão num painel à direita. */
   visual?: VisualCena;
   cartao?: TipoCartaoLongo;
+  /** Estilo TV: silêncio do locutor DEPOIS desta fala, só o trailer com som cheio ("curta" ≈ 2 s, "longa" ≈ 4,5 s). */
+  pausa?: "curta" | "longa";
 }
+
+/** Estilo TV: nível do som do trailer no bloco ("baixo" = trailer com diálogo que briga com o locutor; "mudo" = sem o som dele). */
+export type SomTrailer = "normal" | "baixo" | "mudo";
 
 export interface FatosLongo extends Partial<FatosVideo> {
   status?: { valor: "confirmado" | "rumor"; fonte: string };
@@ -40,6 +45,8 @@ export interface BlocoLongo {
   jogo?: string;
   appid?: number;
   url?: string;
+  /** Estilo TV: som do trailer deste bloco (padrão "normal"). */
+  somTrailer?: SomTrailer;
   /** Matéria de origem (gravada pelo servidor; não muda ao reordenar os blocos). */
   postId?: number;
   /** Índice da matéria/item no pedido (na Lista, o item do artigo; não muda ao reordenar). */
@@ -62,6 +69,12 @@ export interface FormatoLista {
 
 export interface RoteiroLongo {
   tipo: "resumo" | "lista";
+  /** Ausente = "classico". "tv" = programa de TV (docs/video-formato-tv.md): trailer com som sob a voz, sem música de fundo. */
+  estilo?: "classico" | "tv";
+  /** Estilo TV: fala que cita todos os jogos, na ordem em que aparecem (um trecho de cada jogo na tela). */
+  desfile?: { fala: string };
+  /** Estilo TV: 1–2 frases de resumo antes da pergunta final. */
+  fechamentoFala?: string;
   edicao: number;
   /** Só na Lista. */
   lista?: FormatoLista;
@@ -79,6 +92,9 @@ export interface RoteiroLongo {
    *  candidatas do bloco nº 1 vai no fundo (0 = arte grande da Steam; 1..3 = screenshots; ver `opcoesArte`). */
   miniatura: { a: string[]; destaqueA: number; b: string[]; arte?: number; /** Item de onde sai a arte (sem ele, o prometido). */ arteItem?: number; /** Ajuste do tamanho da letra (1 = automático). */ escalaA?: number; escalaB?: number };
 }
+
+/** Estilo "programa de TV" (docs/video-formato-tv.md). */
+export const ehTV = (r: Pick<RoteiroLongo, "estilo">) => r.estilo === "tv";
 
 export const contarPalavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 

@@ -100,3 +100,7 @@ social (Instagram) funcionando.
   vídeo de cada site.
 
 **Agenda (`app/video/agenda/`, 2026-12-03):** módulo copiável; adaptar `textos.ts` (ver `agenda-videos.md`).
+
+**Estilo TV do vídeo horizontal (2026-12-10, `video-formato-tv.md`):** núcleo novo `scripts/video/horizontal-tv.ts`, `app/video/longo/gerador-tv.server.ts`,
+`legenda-srt.ts` e os quadros `Sting`/`FaixaNome`/`SelosLancamento` de `quadros-h.tsx`; do site só `MARCA.video.longo.tv`. Protótipo local:
+`VIDEO_TESTE=1 npx tsx --tsconfig tsconfig.json scripts/video/teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]`. Testes: `horizontal-tv.teste.ts`.

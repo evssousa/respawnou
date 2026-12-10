@@ -22,6 +22,8 @@ export async function lerConfig(): Promise<VideoConfig> {
     speed: num(v.speed, 0.85, 1.1, p.speed),
     efeitos: v.efeitos !== false,
     musica: v.musica === "baixa" || v.musica === "alta" ? v.musica : p.musica,
+    estiloYoutube: v.estiloYoutube === "tv" ? "tv" : "classico",
+    trailerSobVoz: v.trailerSobVoz === -22 || v.trailerSobVoz === -14 ? v.trailerSobVoz : p.trailerSobVoz,
     series: Object.fromEntries(
       Object.entries(p.series).map(([k, pad]) => {
         const x = (v.series ?? {})[k] ?? pad;

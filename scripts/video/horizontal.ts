@@ -39,7 +39,7 @@ export const LONGO = {
   folgaFimS: 0.6,
 };
 
-export type TipoParte = "gancho" | "vinheta" | "bloco" | "previa" | "fechamento" | "telaFinal";
+export type TipoParte = "gancho" | "vinheta" | "bloco" | "previa" | "fechamento" | "telaFinal" | "sting" | "desfile";
 export type TipoVisual = "trailer" | "imagem" | "dividido" | "mosaico" | "fundo";
 
 export interface VisualPlano {
@@ -53,6 +53,8 @@ export interface VisualPlano {
   ordem: number;
   /** Dividido: o cartão que vai no painel. */
   cartao?: number;
+  /** Estilo TV: ponto de partida (s) no trailer do bloco; imagem e áudio usam o mesmo. Ausente = escolhido pelo gerador (clássico). */
+  ss?: number;
 }
 export interface VozPlano {
   /** Chave da parte de voz (ex.: "b0-gancho"). */
@@ -80,6 +82,8 @@ export interface Parte {
   cartoes: CartaoPlano[];
   /** Trecho do áudio original do trailer depois do "Número X." (relativo à parte). */
   respiro?: { ini: number; dur: number };
+  /** Estilo TV: janelas (relativas à parte) da faixa do nome e dos selos de data/plataforma. */
+  janelas?: { faixa?: [number, number]; selos?: [number, number] };
 }
 export interface PlanoLongo {
   partes: Parte[];
@@ -273,8 +277,8 @@ export function segmentosTrilho(caps: { t: number }[], total: number, largura = 
 
 // ─── Comandos do ffmpeg ────────────────────────────────────────────────────────────────────────────────────────────
 
-const s3 = (n: number) => n.toFixed(3);
-const quadros = (dur: number) => Math.max(1, Math.round(dur * FPS_H));
+export const s3 = (n: number) => n.toFixed(3);
+export const quadros = (dur: number) => Math.max(1, Math.round(dur * FPS_H));
 /** Parâmetros de codificação iguais em todos os pedaços (para juntar sem recodificar). */
 /** Threads do x264: 1 na VPS (1 vCPU; ver `definirThreads`), 0 = automático (todos os núcleos) no teste local. */
 let threadsH = 1;

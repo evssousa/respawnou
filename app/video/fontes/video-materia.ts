@@ -10,7 +10,7 @@ export function youtubeIdDoCorpo(corpo: Block[]): string | null {
 }
 
 /** Limites do trecho baixado (iguais aos do trailer da Steam: até 90 s e 120 MB). */
-export const VIDEO_MATERIA = { segundos: 90, maxMB: 120, altura: 720, cacheDias: 7 };
+export const VIDEO_MATERIA = { segundos: 150, maxMB: 120, altura: 720, cacheDias: 7 };
 
 /**
  * Argumentos do yt-dlp: só os primeiros 90 s, até 720p, preferindo H.264 (o ffmpeg do vídeo lê sem conversão), um arquivo mp4.

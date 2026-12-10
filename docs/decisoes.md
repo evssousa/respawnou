@@ -2,6 +2,22 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-12-10: vídeo do YouTube no estilo "programa de TV" (`video-formato-tv.md`, protótipo TV0–TV6 feito)
+
+- **Dono aceitou todas as recomendações do plano (2026-12-10)** e mandou fazer o protótipo (TV0–TV6, local, 0 crédito). Feito; falta ele assistir.
+
+- **O quê:** 2º estilo do vídeo horizontal ("tv"), ao lado do atual ("classico", que continua selecionável): trailer em tela
+  cheia com o som original, baixo sob a voz (−18 dB, ajuste no painel) e cheio nas pausas, **sem música de fundo**; abertura
+  com o destaque → todos os jogos de uma vez → cartão-título → jogos um por um com faixa do nome (4 s) e selos de data e
+  plataforma; sem legenda queimada (vira `.srt`), contador, trilho, "#N", cartões, palavras gigantes e efeitos de câmera.
+- **Por quê:** pedido do dono a partir do vídeo de referência analisado em `referencies-video-format/ANALISE.md` (sensação de
+  programa de TV, o jogo "falando por si").
+- **Como:** ganho do trailer por **envelope calculado** a partir dos tempos de voz que o plano já conhece (não sidechain);
+  rampas de ~0,5 s; sem `loudnorm` na mistura, limitador no fim; plano B com trilha sintetizada para trailer sem som. O volume de
+  música do painel continua só para os verticais. Cortes verticais seguem com 0 crédito (mesmas falas dos blocos). Protótipo
+  local (TV6) antes de qualquer mudança no painel. Teto de trailer por proporção de voz é decisão do dono (pergunta 1 do plano).
+- **Fase 2:** tipo novo "Lançamentos do mês" a partir do calendário do IGDB (`games`), depois do estilo TV aprovado no Resumo.
+
 ## 2026-12-03: agenda de vídeos no painel (`agenda-videos.md`)
 
 - **O quê:** cartão "Hoje nos vídeos" no Painel e aba "Agenda" (`/admin/videos/agenda`) que dizem o que fazer hoje, como

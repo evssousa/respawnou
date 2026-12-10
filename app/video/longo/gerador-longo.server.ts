@@ -34,6 +34,8 @@ export interface PacoteLongo {
   /** Voz da ElevenLabs (no servidor). Cada fala tem cache próprio em `cacheDir` (os cortes do VH10 reaproveitam). */
   eleven?: { chave: string; voz: string; modelo: string; velocidade: number; estabilidade?: number; estilo?: number; dic: ItemPronuncia[]; pausa: number; cacheDir: string };
   respiro: boolean;
+  /** Estilo TV: som do trailer sob a voz, em dB (−22, −18 ou −14). */
+  trailerSobVoz?: number;
   leve: boolean;
   /** Threads do x264: 1 na VPS (padrão), 0 = todos os núcleos (teste local). */
   threads?: number;
@@ -83,28 +85,13 @@ const periodoExtenso = (ini: string, fim: string) => {
   return mi === mf ? `${di} A ${df} DE ${NOMES_MES[mf - 1]}` : `${di} DE ${NOMES_MES[mi - 1]} A ${df} DE ${NOMES_MES[mf - 1]}`;
 };
 
-export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: string) => void; progresso?: (pct: number, rotulo: string, feitas?: number[], total?: number) => void } = {}): Promise<ResultadoLongo> {
-  const r = p.roteiro;
-  const log = o.log ?? (() => undefined);
-  const tempos: Record<string, number> = {};
-  let marco = Date.now();
-  const fase = (nome: string) => {
-    tempos[nome] = (Date.now() - marco) / 1000;
-    marco = Date.now();
-  };
-  const ff = await caminhoFfmpeg();
-  definirThreads(p.threads ?? 1);
-  await mkdir(join(dir, "fonts"), { recursive: true });
-  await copyFile(join(process.cwd(), MARCA.fontes.legenda.ttf), join(dir, "fonts", basename(MARCA.fontes.legenda.ttf)));
-  const mat = (rel?: string) => (rel ? join(p.baseMateriais, rel) : "");
-  const ff1 = (args: string[], total?: number) => rodar(ff, args, dir, total ? { total } : {});
-
-  // 1) Voz: uma parte por fala.
-  log("voz");
-  const falas = falasComId(r);
+/**
+ * Voz de todas as falas (uma parte por fala, arquivo `voz-<id>` na pasta). ElevenLabs: o texto falado passa pela pronúncia e cada
+ * fala tem cache próprio; Windows/falsa: voz do computador ou um tom (teste). `caracteres` = o que a ElevenLabs cobrou agora
+ * (0 do cache) ou, nas outras vozes, o texto todo (estimativa).
+ */
+export async function vozesDoLongo(p: PacoteLongo, falas: { id: string; texto: string }[], dir: string, ff1: (args: string[]) => Promise<string>): Promise<{ vozes: Map<string, { arquivo: string; dur: number }>; caracteres: number }> {
   const vozes = new Map<string, { arquivo: string; dur: number }>();
-  o.progresso?.(2, "Gerando a narração");
-  // ElevenLabs: o texto falado passa pela pronúncia (siglas, números por extenso); cada fala tem cache próprio.
   const e = p.voz === "eleven" ? p.eleven : undefined;
   if (p.voz === "eleven" && !e) throw new Error("voz da ElevenLabs sem configuração");
   const falados = e ? faladosPorGrupo(falas, e.dic, e.pausa).map((t, i) => t || falas[i].texto) : [];
@@ -126,8 +113,32 @@ export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: str
       vozes.set(f.id, { arquivo: `voz-${f.id}.wav`, dur });
     }
   }
-  // Caracteres: na ElevenLabs, só o que foi gerado agora (o cache não gasta crédito); nos outros, o texto todo.
-  const caracteres = e ? caracteresEleven : falas.reduce((a, f) => a + f.texto.length, 0);
+  return { vozes, caracteres: e ? caracteresEleven : falas.reduce((a, f) => a + f.texto.length, 0) };
+}
+
+export async function gerarLongo(p: PacoteLongo, dir: string, o: { log?: (m: string) => void; progresso?: (pct: number, rotulo: string, feitas?: number[], total?: number) => void } = {}): Promise<ResultadoLongo> {
+  // Estilo programa de TV (docs/video-formato-tv.md): outro gerador (import tardio: ele usa funções deste arquivo).
+  if (p.roteiro.estilo === "tv") return (await import("./gerador-tv.server")).gerarLongoTV(p, dir, o);
+  const r = p.roteiro;
+  const log = o.log ?? (() => undefined);
+  const tempos: Record<string, number> = {};
+  let marco = Date.now();
+  const fase = (nome: string) => {
+    tempos[nome] = (Date.now() - marco) / 1000;
+    marco = Date.now();
+  };
+  const ff = await caminhoFfmpeg();
+  definirThreads(p.threads ?? 1);
+  await mkdir(join(dir, "fonts"), { recursive: true });
+  await copyFile(join(process.cwd(), MARCA.fontes.legenda.ttf), join(dir, "fonts", basename(MARCA.fontes.legenda.ttf)));
+  const mat = (rel?: string) => (rel ? join(p.baseMateriais, rel) : "");
+  const ff1 = (args: string[], total?: number) => rodar(ff, args, dir, total ? { total } : {});
+
+  // 1) Voz: uma parte por fala.
+  log("voz");
+  const falas = falasComId(r);
+  o.progresso?.(2, "Gerando a narração");
+  const { vozes, caracteres } = await vozesDoLongo(p, falas, dir, ff1);
   const dv = (id: string) => vozes.get(id)?.dur ?? 0;
   const d: DuracoesVoz = {
     gancho: dv("gancho"),

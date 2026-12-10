@@ -59,6 +59,10 @@ export const VIDEO = {
     efeitos: true,
     /** Volume da música de fundo: baixa, media ou alta (ver `VIDEO.musica`). */
     musica: "media" as "baixa" | "media" | "alta",
+    /** Estilo do vídeo horizontal do YouTube: "classico" (padrão até o dono aprovar o protótipo) ou "tv" (docs/video-formato-tv.md). */
+    estiloYoutube: "classico" as "classico" | "tv",
+    /** Estilo TV: nível do som do trailer sob a voz, em dB (−22 mais baixo, −18 normal, −14 mais alto). */
+    trailerSobVoz: -18 as -22 | -18 | -14,
     /** Séries de calendário: o site cria o vídeo sozinho no dia (dia 0=dom … 6=sáb; hora de Brasília). */
     series: {
       "gratis-semana": { ligado: false, dia: 4, hora: 14 },

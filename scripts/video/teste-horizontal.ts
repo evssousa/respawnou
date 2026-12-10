@@ -5,6 +5,7 @@
 //   $env:VIDEO_TESTE=1; npx tsx --tsconfig tsconfig.json scripts/video/teste-horizontal.ts
 // Roteiro pelo Gemini (VH5): --gemini [--materias <json>] [--so-roteiro] (precisa de GEMINI_API_KEY no terminal ou no .env).
 // Retomar (VH7): --retomar não apaga a pasta e pula as partes já montadas.
+// Estilo programa de TV (docs/video-formato-tv.md, TV6): --estilo tv [--trailer-db -22|-18|-14] (usa resumo-tv-exemplo.json)
 // Opções: --exemplo <json> · --voz windows|falsa (padrão windows) · --sem-respiro · --saida <pasta> · --qualidade (preset medium, ~4× mais lento; padrão veryfast)
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -17,7 +18,8 @@ const arg = (n: string) => {
   const i = process.argv.indexOf(`--${n}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
-const exemplo = resolve(arg("exemplo") ?? "scripts/video/fixtures/resumo-exemplo.json");
+const estiloTV = arg("estilo") === "tv";
+const exemplo = resolve(arg("exemplo") ?? (estiloTV ? "scripts/video/fixtures/resumo-tv-exemplo.json" : "scripts/video/fixtures/resumo-exemplo.json"));
 const saida = resolve(arg("saida") ?? (process.argv.includes("--gemini") ? "scripts/video/saida/resumo-gemini" : "scripts/video/saida/resumo-teste"));
 let roteiro: RoteiroLongo;
 if (process.argv.includes("--gemini")) {
@@ -50,14 +52,15 @@ if (process.argv.includes("--gemini")) {
   console.log(`\nGancho: ${roteiro.gancho.fala}\nTítulos: ${roteiro.youtube.titulos.join(" / ")}`);
   if (process.argv.includes("--so-roteiro")) process.exit(0);
 } else roteiro = JSON.parse(await readFile(exemplo, "utf8")) as RoteiroLongo;
-const erros = validarRoteiroLongo(roteiro);
+if (estiloTV) roteiro = { ...roteiro, estilo: "tv" };
+const erros = estiloTV ? [] : validarRoteiroLongo(roteiro);
 if (erros.length) console.warn(`Avisos do roteiro: ${erros.join("; ")}`);
 
 if (!process.argv.includes("--retomar")) await rm(saida, { recursive: true, force: true });
 await mkdir(saida, { recursive: true });
 const ini = Date.now();
 const r = await gerarLongo(
-  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), leve: !process.argv.includes("--qualidade"), threads: Number(arg("threads") ?? 0), retomar: process.argv.includes("--retomar") },
+  { roteiro, baseMateriais: dirname(exemplo), voz: arg("voz") === "falsa" ? "falsa" : "windows", respiro: !process.argv.includes("--sem-respiro"), trailerSobVoz: Number(arg("trailer-db") ?? -18), leve: !process.argv.includes("--qualidade"), threads: Number(arg("threads") ?? 0), retomar: process.argv.includes("--retomar") },
   saida,
   { log: (m) => console.log(`  · ${m}`) },
 );

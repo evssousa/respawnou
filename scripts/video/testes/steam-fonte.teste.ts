@@ -46,7 +46,7 @@ if (!process.argv.includes("--sem-rede")) {
       const b = await analisarTrailer(m.trailer, process.env.MEDIA_DIR);
       assert.deepEqual(b, a, "análise guardada igual");
       assert.ok(Date.now() - t2 < 500, "2ª análise vem do arquivo");
-      assert.ok(a.dur > 5 && a.dur <= 91, `duração ${a.dur} (até 90 s)`);
+      assert.ok(a.dur > 5 && a.dur <= 151, `duração ${a.dur} (até 150 s)`);
       analise = ` · análise ${s2.toFixed(0)} s (${a.pts.length} pontos${a.tarjas ? `, tarjas ${a.tarjas}` : ""}), 2ª instantânea`;
     }
     console.log(`${appid} ${m.nome}: trailer ${m.trailer ? "ok" : "sem"} · ${m.imagens.length} imagens · arte ${m.arte ? "ok" : "sem"} · ${s1.toFixed(0)} s${analise} · ${m.credito}`);

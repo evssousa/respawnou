@@ -178,6 +178,14 @@ export const MARCA = {
         lista: { criarDia: 3, criarHora: 3, publicarDia: 4, publicarHora: 11 },
         cortes: { resumoA: [1, 2, 3], resumoB: [1, 2, 3, 5], lista: [0, 1, 2], hora: 12 },
       },
+      /** Estilo "programa de TV" (docs/video-formato-tv.md): nomes do programa por tipo, despedida falada e tetos de trailer. */
+      tv: {
+        nomes: { resumo: "Resumo da semana", lista: "Lista", mes: "Lançamentos do mês" },
+        despedida: "Obrigado por assistir e até o próximo programa.",
+        /** Parte mínima de cada bloco com o locutor falando (o resto é trailer com som) e pausa máxima só de trailer (s). */
+        fracaoVozMin: 0.6,
+        pausaMaxS: 10,
+      },
       /** Fechamento falado e na tela do corte vertical (gerado 1 vez; depois vem do cache). */
       fechamentoCorte: "Essa saiu no resumo da semana. Vídeo completo no canal.",
     },

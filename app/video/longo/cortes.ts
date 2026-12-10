@@ -87,14 +87,25 @@ export function faladosPorGrupo(falas: { id: string; texto: string }[], dic: Ite
   return out;
 }
 
-/** Todas as falas do longo com o id da parte de voz (gancho, rótulo/gancho/cenas de cada bloco, prévias, fechamento). */
-export function falasComId(r: Pick<RoteiroLongo, "gancho" | "blocos" | "previas" | "pergunta" | "fechamento">): { id: string; texto: string }[] {
+/**
+ * Todas as falas do longo com o id da parte de voz (gancho, rótulo/gancho/cenas de cada bloco, prévias, fechamento). No estilo TV
+ * não há rótulo falado ("Número três.") nem prévias; entram o `desfile` (depois do gancho) e o `fechamentoFala`. Os ids de
+ * `b{i}-gancho` e `b{i}-c{k}` são os mesmos nos dois estilos (os cortes verticais reaproveitam a voz do cache).
+ */
+export function falasComId(
+  r: Pick<RoteiroLongo, "gancho" | "blocos" | "previas" | "pergunta" | "fechamento"> & Partial<Pick<RoteiroLongo, "estilo" | "desfile" | "fechamentoFala">>,
+  despedida = "",
+): { id: string; texto: string }[] {
+  const tv = r.estilo === "tv";
   const falas: { id: string; texto: string }[] = [{ id: "gancho", texto: r.gancho.fala }];
+  if (tv && r.desfile?.fala) falas.push({ id: "desfile", texto: r.desfile.fala });
   r.blocos.forEach((b, i) => {
-    falas.push({ id: `b${i}-rotulo`, texto: b.rotulo }, { id: `b${i}-gancho`, texto: b.gancho });
+    if (!tv) falas.push({ id: `b${i}-rotulo`, texto: b.rotulo });
+    falas.push({ id: `b${i}-gancho`, texto: b.gancho });
     b.cenas.forEach((c, k) => falas.push({ id: `b${i}-c${k}`, texto: c.fala }));
   });
-  r.previas.forEach((pv, k) => falas.push({ id: `previa${k}`, texto: pv.fala }));
-  falas.push({ id: "fechamento", texto: `${r.pergunta} ${r.fechamento}` });
+  if (!tv) r.previas.forEach((pv, k) => falas.push({ id: `previa${k}`, texto: pv.fala }));
+  const resumo = tv ? r.fechamentoFala ?? "" : "";
+  falas.push({ id: "fechamento", texto: [resumo, r.pergunta, r.fechamento, tv ? despedida : ""].filter(Boolean).join(" ") });
   return falas;
 }

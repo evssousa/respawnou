@@ -7,7 +7,7 @@ import { renderizarPng } from "~/social/render/render.server";
 import type { FatosVideo, TipoCartao } from "../cartoes";
 import type { FatosLongo, TipoCartaoLongo } from "../longo/roteiro-longo";
 import { gerarCartao } from "./cartao.server";
-import { ALTURA_CITACAO, ALTURA_STATUS, CartaoCitacao, CartaoNumero, CartaoStatus, FundoGrade, Hud, MiniaturaA, MiniaturaB, PainelDividido, PalavraGigante, PreviaTexto, TelaFinal, VinhetaTexto } from "./quadros-h";
+import { ALTURA_CITACAO, ALTURA_STATUS, CartaoCitacao, CartaoNumero, CartaoStatus, FaixaNome, FundoGrade, Hud, MiniaturaA, MiniaturaB, PainelDividido, PalavraGigante, PreviaTexto, SelosLancamento, Sting, TelaFinal, VinhetaTexto } from "./quadros-h";
 
 const TAM = { largura: 1920, altura: 1080 };
 const grade = () => gradeDataUri(1920, 1080);
@@ -18,7 +18,13 @@ export const pngCartaoNumero = (posicao: number, titulo: string, status?: "confi
 export const pngHud = async (posicao: number, total: number, mostrarContador = true) => renderizarPng(createElement(Hud, { posicao, total, mostrarContador, icone: await logoDataUri(96).catch(() => undefined) }), TAM);
 export const pngPalavraGigante = (texto: string) => renderizarPng(createElement(PalavraGigante, { texto }), TAM);
 export const pngPreviaTexto = (rotulo: string, titulo: string) => renderizarPng(createElement(PreviaTexto, { rotulo, titulo }), TAM);
-export const pngTelaFinal = async (pergunta: string, dominio: string) => renderizarPng(createElement(TelaFinal, { grade: await grade(), pergunta, dominio }), TAM);
+export const pngTelaFinal = async (pergunta: string, dominio: string, o: { transparente?: boolean } = {}) => renderizarPng(createElement(TelaFinal, { grade: await grade(), pergunta, dominio, transparente: o.transparente }), TAM);
+
+// Estilo TV (docs/video-formato-tv.md).
+export const pngSting = async () => renderizarPng(createElement(Sting, { grade: await grade() }), TAM);
+export const pngFaixaNome = async (nome: string, credito?: string) => renderizarPng(createElement(FaixaNome, { nome, credito, icone: await logoDataUri(96).catch(() => undefined) }), TAM);
+/** Selos de data e plataformas; null quando não há dado nenhum. */
+export const pngSelos = async (data: string | null | undefined, plataformas: string[]) => (data || plataformas.length ? renderizarPng(createElement(SelosLancamento, { data, plataformas }), TAM) : null);
 
 /** Vinheta escura: centro transparente, cantos e faixa de baixo escurecidos (dá leitura à legenda). */
 export async function pngVinhetaEscura(): Promise<Buffer> {

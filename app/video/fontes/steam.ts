@@ -15,7 +15,7 @@ export const STEAM_FONTE = {
   /** Dias que os materiais baixados valem antes de baixar de novo (e de a limpeza apagar). */
   cacheDias: 7,
   /** Teto do trailer: segundos (o ffmpeg corta) e bytes. */
-  maxSegundos: 90,
+  maxSegundos: 150,
   maxBytes: 120 * 1024 * 1024,
   maxScreenshots: 6,
 } as const;

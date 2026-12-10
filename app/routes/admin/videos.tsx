@@ -142,6 +142,8 @@ export async function action({ request }: Route.ActionArgs) {
         speed: num("speed", 0.85, 1.1, atual.speed),
         efeitos: f.get("efeitos") === "on",
         musica: f.get("musica") === "baixa" || f.get("musica") === "alta" ? (String(f.get("musica")) as "baixa" | "alta") : "media",
+        estiloYoutube: atual.estiloYoutube,
+        trailerSobVoz: atual.trailerSobVoz,
         series: Object.fromEntries(
           Object.keys(atual.series).map((k) => [k, { ligado: f.get(`serie_${k}_on`) === "on", dia: Math.round(num(`serie_${k}_dia`, 0, 6, atual.series[k].dia)), hora: Math.round(num(`serie_${k}_hora`, 0, 23, atual.series[k].hora)) }]),
         ),

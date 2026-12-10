@@ -110,10 +110,10 @@ export function PainelDividido({ cartao, largura, altura }: { cartao: string | n
 }
 
 /** Tela final (12 s): pergunta à esquerda, zonas do vídeo sugerido e do "inscrever-se" à direita. */
-export function TelaFinal({ grade, pergunta, dominio }: { grade: string; pergunta: string; dominio: string }) {
+export function TelaFinal({ grade, pergunta, dominio, transparente }: { grade: string; pergunta: string; dominio: string; /** Estilo TV: fundo translúcido sobre o trailer, em vez do fundo opaco. */ transparente?: boolean }) {
   const tam = pergunta.length > 60 ? 68 : 84;
   return (
-    <div style={{ display: "flex", position: "relative", width: W, height: H, backgroundColor: COR.fundo }}>
+    <div style={{ display: "flex", position: "relative", width: W, height: H, backgroundColor: transparente ? "rgba(6,8,7,0.84)" : COR.fundo }}>
       <img src={grade} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
       <div style={{ position: "absolute", left: 120, top: 220, width: 820, display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 32, letterSpacing: 4, color: COR.destaque }}>E VOCÊ?</div>
@@ -124,6 +124,62 @@ export function TelaFinal({ grade, pergunta, dominio }: { grade: string; pergunt
       <div style={{ position: "absolute", left: 1000, top: 240, width: 800, height: 450, border: `2px solid ${COR.linhaSuave}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>PRÓXIMO VÍDEO</div>
       <div style={{ position: "absolute", left: 1000, top: 760, width: 200, height: 200, borderRadius: 100, border: `2px solid ${COR.linhaSuave}`, display: "flex" }} />
       <div style={{ position: "absolute", left: 1230, top: 838, display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>INSCREVA-SE</div>
+    </div>
+  );
+}
+
+
+// ─── Estilo TV (docs/video-formato-tv.md): sting, faixa do nome e selos de data e plataforma ───────────────────────────
+
+/** Sting de abertura (1 s): a marca grande no fundo de grade (a faixa verde cresce na passada da parte). */
+export function Sting({ grade }: { grade: string }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H, backgroundColor: COR.fundo, alignItems: "center", justifyContent: "center" }}>
+      <img src={grade} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
+      <Marca tam={200} />
+    </div>
+  );
+}
+
+/**
+ * Faixa do nome do jogo (nos primeiros 4 s de cada bloco): ícone da marca num quadrado com borda verde, barra verde com o nome
+ * em Anton caixa alta e, embaixo, o crédito do trailer. Cantos retos; nada abaixo de y 1000.
+ */
+export function FaixaNome({ nome, credito, icone }: { nome: string; credito?: string; icone?: string }) {
+  const n = caixa(cortar(nome, 40));
+  const tam = n.length > 28 ? 46 : 56;
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H }}>
+      <div style={{ position: "absolute", left: 64, top: 872, width: 112, height: 112, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: COR.fundo, border: `4px solid ${COR.destaque}` }}>
+        {icone ? <img src={icone} width={72} height={72} /> : <Marca tam={40} />}
+      </div>
+      <div style={{ position: "absolute", left: 176, top: 884, height: 88, maxWidth: 1100, display: "flex", alignItems: "center", padding: "0 32px 0 28px", backgroundColor: COR.destaque, color: COR.sobreDestaque }}>
+        <div style={{ display: "flex", fontFamily: ANTON, fontSize: tam, lineHeight: 1, color: COR.sobreDestaque }}>{n}</div>
+      </div>
+      {credito && <div style={{ position: "absolute", left: 176, top: 974, display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 20, color: COR.texto, textShadow: `0 2px 0 ${COR.fundo}` }}>{caixa(cortar(credito, 60))}</div>}
+    </div>
+  );
+}
+
+/** Selos do lançamento (à direita): caixa com a data ("12 DEZ") e chips das plataformas, até 5 (o resto vira "+N"). */
+export function SelosLancamento({ data, plataformas }: { data?: string | null; plataformas: string[] }) {
+  const max = 5;
+  const chips = plataformas.length > max ? [...plataformas.slice(0, max - 1), `+${plataformas.length - (max - 1)}`] : plataformas;
+  return (
+    <div style={{ display: "flex", position: "relative", width: W, height: H }}>
+      {data && (
+        <div style={{ position: "absolute", right: 64, top: 846, height: 88, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 24px", backgroundColor: "rgba(6,8,7,0.88)", borderLeft: `8px solid ${COR.destaque}` }}>
+          <div style={{ display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 18, letterSpacing: 3, color: COR.destaque }}>LANÇAMENTO</div>
+          <div style={{ display: "flex", fontFamily: ANTON, fontSize: 52, lineHeight: 1, color: COR.texto }}>{caixa(data)}</div>
+        </div>
+      )}
+      {chips.length > 0 && (
+        <div style={{ position: "absolute", right: 64, top: 944, height: 56, display: "flex", flexDirection: "row" }}>
+          {chips.map((c, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", marginLeft: i ? 8 : 0, padding: "0 18px", backgroundColor: COR.destaque, color: COR.sobreDestaque, fontFamily: MONO, fontWeight: 700, fontSize: 26 }}>{caixa(c)}</div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

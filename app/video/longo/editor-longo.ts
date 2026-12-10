@@ -78,6 +78,11 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
         const visual = get(`${q}visual`);
         const cartao = get(`${q}cartao`);
         const out = { ...c, fala: tem(`${q}fala`) ? limpa(get(`${q}fala`), 400) : c.fala };
+        const pausa = get(`${q}pausa`);
+        if (pausa !== null) {
+          if (pausa === "curta" || pausa === "longa") out.pausa = pausa;
+          else delete out.pausa;
+        }
         if (visual !== null) {
           if (VISUAIS.includes(visual as VisualCena)) out.visual = visual as VisualCena;
           else delete out.visual;
@@ -98,6 +103,7 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
       titulo_curto: tem(`${p}titulo`) ? limpa(get(`${p}titulo`), LIMITES_LONGO.tituloCurto) : b.titulo_curto,
       status: novoStatus,
       clima: clima && CLIMAS.includes(clima as ClimaBloco) ? (clima as ClimaBloco) : b.clima,
+      ...(["normal", "baixo", "mudo"].includes(get(`${p}som`) ?? "") ? { somTrailer: get(`${p}som`) as BlocoLongo["somTrailer"] } : b.somTrailer ? { somTrailer: b.somTrailer } : {}),
       gancho: tem(`${p}gancho`) ? limpa(get(`${p}gancho`), 300) : b.gancho,
       cenas: cenas.length ? cenas : b.cenas.slice(0, 1),
       destaques: tem(`${p}destaques`) ? porVirgula(get(`${p}destaques`)).slice(0, 2) : b.destaques,
@@ -119,6 +125,8 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
     ...r,
     ...(lista ? { lista } : {}),
     gancho: { fala: tem("gancho") ? limpa(get("gancho"), 300) : r.gancho.fala },
+    ...(r.desfile ? { desfile: { fala: tem("desfile") ? limpa(get("desfile"), 400) || r.desfile.fala : r.desfile.fala } } : {}),
+    ...(r.fechamentoFala !== undefined ? { fechamentoFala: tem("fechamento_fala") ? limpa(get("fechamento_fala"), 300) : r.fechamentoFala } : {}),
     blocos,
     previas,
     pergunta: tem("pergunta") ? limpa(get("pergunta"), 90) : r.pergunta,
@@ -138,5 +146,8 @@ export function aplicarFormulario(r: RoteiroLongo, get: (k: string) => string | 
 }
 
 /** Todas as falas do roteiro (para estimar os créditos da voz: 1 crédito por caractere). */
-export const falasDoLongo = (r: RoteiroLongo) => [r.gancho.fala, ...r.previas.map((p) => p.fala), `${r.pergunta} ${r.fechamento}`, ...r.blocos.flatMap((b) => [b.rotulo, b.gancho, ...b.cenas.map((c) => c.fala)])];
+export const falasDoLongo = (r: RoteiroLongo) =>
+  r.estilo === "tv"
+    ? [r.gancho.fala, r.desfile?.fala ?? "", `${r.fechamentoFala ?? ""} ${r.pergunta} ${r.fechamento}`, ...r.blocos.flatMap((b) => [b.gancho, ...b.cenas.map((c) => c.fala)])].filter(Boolean)
+    : [r.gancho.fala, ...r.previas.map((p) => p.fala), `${r.pergunta} ${r.fechamento}`, ...r.blocos.flatMap((b) => [b.rotulo, b.gancho, ...b.cenas.map((c) => c.fala)])];
 export const caracteresDoLongo = (r: RoteiroLongo) => falasDoLongo(r).join(" ").length;
