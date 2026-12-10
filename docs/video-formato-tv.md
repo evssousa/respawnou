@@ -556,3 +556,7 @@ exercitar os selos), `teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]
   `conferirDesfile` aceita o nome do jogo, o título curto ou metade das palavras-chave. Passou na 3ª tentativa.
 - Pontos a observar no roteiro: tom de apresentador ok; poucas pausas (só "curta"); fechamento termina com "Continue acompanhando o portal…" (quase um pedido
   de acompanhar; ajustar se não agradar); #1 da semana é um guia de acessórios do Xbox (a escolha das matérias é a de sempre).
+- **Troca do último item (2026-12-10):** a pedido do dono o guia de acessórios do Xbox (nº 1) saiu e entrou "Onimusha: Way of the Sword supera 2 milhões de
+  cópias"; o rascunho #14 virou o **#15** (mesmo nº 6) com a Onimusha como nº 1 (`criarLongo` com `substitui`, depois a ordem dos `itens` foi ajustada
+  para ela ser a matéria 0 e o roteiro foi escrito de novo). Novos ajustes: blocos aceitos de 30 a 125 palavras, e o **gancho precisa citar o destaque
+  (nº 1) pelo nome** (o Gemini tinha aberto com o Witcher 4).

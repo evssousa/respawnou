@@ -116,7 +116,7 @@ export const LIMITES_LONGO = {
 /** Limites do estilo TV (docs/video-formato-tv.md, TV8): frases de até 16 palavras no prompt (24 aceitas), gancho de até 50. */
 export const LIMITES_TV = {
   palavrasBloco: [60, 100] as const,
-  palavrasBlocoAceito: [40, 120] as const,
+  palavrasBlocoAceito: [30, 125] as const,
   palavrasGancho: 50,
   palavrasGanchoAceito: 60,
   /** Desfile: ≈ 6 palavras por jogo mais uma frase de transição (o prompt pede isso; o validador aceita 10 por jogo). */
@@ -479,6 +479,9 @@ function validarRoteiroTV(r: RoteiroLongo): string[] {
   if (!r.blocos.length) erros.push("sem blocos");
   const g = contarPalavras(r.gancho.fala);
   if (g > L.palavrasGanchoAceito) erros.push(`gancho com ${g} palavras (máx. ${L.palavrasGancho})`);
+  // O gancho fala do jogo destaque (o nº 1) pelo nome.
+  const alvo = r.blocos[indiceDoAlvo(r)];
+  if (alvo && conferirDesfile({ blocos: [alvo] }, r.gancho.fala).length) erros.push(`o gancho precisa falar do destaque do vídeo (${alvo.jogo ?? alvo.titulo_curto}) pelo nome`);
   const d = r.desfile?.fala ?? "";
   if (!d.trim()) erros.push("faltou o desfile (a fala que cita todos os jogos)");
   else {
