@@ -95,7 +95,7 @@ FATOS
 
 ESTRUTURA
 - gancho: a abertura, até ${T.palavrasGancho} palavras, sem "olá". Fala do jogo destaque PELO NOME (o que é e por que todos esperam) e termina numa pergunta que leva aos outros jogos (ex.: "Mas será que alguém teve coragem de lançar na mesma semana?").
-- desfile: até ${T.palavrasDesfile} palavras. Cita TODOS os jogos dos blocos, NA ORDEM EM QUE APARECEM NO VÍDEO (a ordem dos blocos), cada um com o nome exatamente como em "Jogo" da matéria, e fecha com uma frase curta de transição. Não use frases longas: o nome de cada jogo é dito com o trailer dele na tela.
+- desfile: até ${T.palavrasDesfile} palavras. Cita TODOS os jogos dos blocos, NA ORDEM EM QUE APARECEM NO VÍDEO (a ordem dos blocos), cada um com o nome exatamente como em "Jogo" da matéria, e fecha com uma frase curta de transição. Não use frases longas: o nome de cada jogo é dito com o trailer dele na tela. Para uma matéria que não é sobre um jogo específico, cite o assunto pelas palavras principais do titulo_curto dela.
 - blocos: EXATAMENTE um por matéria, com "materia" = o número dela. Cada bloco tem:
   - gancho: frase de contexto que abre o bloco (ex.: "Para quem gosta de estratégia, a novidade da semana é…"), citando o jogo.
   - cenas: de ${L2(LIMITES_LONGO.cenas)} cenas com uma fala cada. A voz lê o gancho e em seguida as cenas: elas CONTINUAM o assunto e NUNCA repetem o gancho. Estrutura: o fato ou a sinopse, o que muda ou por que importa, e um detalhe opcional. A ÚLTIMA cena fecha com a data e as plataformas numa frase só (ex.: "…chega em 12 de dezembro para PS5, Xbox Series e PC.") quando DADOS tiver; sem data, diz o que se sabe ("ainda sem data marcada").

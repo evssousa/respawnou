@@ -436,19 +436,35 @@ function nomesDoJogo(b: BlocoLongo): string[] {
   return [jogo, ...jogo.split(":"), b.titulo_curto].map((x) => semAcento(x).trim()).filter((x) => x.length >= 4);
 }
 
-/** Índices (no texto sem acento) em que o desfile cita cada bloco, na ordem de exibição; erros se faltar um ou estiver fora de ordem. */
+/** Palavras de 4+ letras do nome (sem acento), para achar o bloco no desfile mesmo quando o Gemini abrevia ("The Witcher 4 no TGA" → "Witcher 4"). */
+const palavrasChave = (t: string) => semAcento(t).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !["para", "sobre", "como", "mais", "novo", "nova", "sem"].includes(w));
+
+/**
+ * Confere o desfile: cada bloco, na ordem de exibição, precisa ser citado depois do anterior. O bloco conta como citado se o desfile traz o
+ * nome do jogo ou o título curto inteiro, ou pelo menos metade das palavras-chave de um deles (notícia sem jogo, como um guia, só tem o título).
+ */
 export function conferirDesfile(r: Pick<RoteiroLongo, "blocos">, fala: string): string[] {
   const t = semAcento(fala);
   const erros: string[] = [];
   let cursor = 0;
   for (const b of r.blocos) {
-    const nomes = nomesDoJogo(b);
-    const achados = nomes.map((nome) => t.indexOf(nome, cursor)).filter((i) => i >= 0);
+    const inteiros = nomesDoJogo(b);
+    const posicoes = (de: number) => {
+      const achados = inteiros.map((nome) => t.indexOf(nome, de)).filter((i) => i >= 0);
+      if (achados.length) return achados;
+      for (const fonte of [b.jogo ?? b.fatos?.jogo ?? "", b.titulo_curto]) {
+        const ws = palavrasChave(fonte);
+        const idx = ws.map((w) => t.indexOf(w, de)).filter((i) => i >= 0);
+        if (ws.length && idx.length >= Math.ceil(ws.length / 2)) return idx;
+      }
+      return [];
+    };
+    const achados = posicoes(cursor);
     if (achados.length) {
       cursor = Math.min(...achados) + 1;
       continue;
     }
-    const emQualquerLugar = nomes.some((nome) => t.includes(nome));
+    const emQualquerLugar = posicoes(0).length > 0;
     erros.push(emQualquerLugar ? `o desfile cita "${b.jogo ?? b.titulo_curto}" fora da ordem de exibição` : `o desfile não cita "${b.jogo ?? b.titulo_curto}" (cite todos os jogos, na ordem em que aparecem)`);
   }
   return erros;
