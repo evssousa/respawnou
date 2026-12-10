@@ -560,3 +560,4 @@ exercitar os selos), `teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]
   cópias"; o rascunho #14 virou o **#15** (mesmo nº 6) com a Onimusha como nº 1 (`criarLongo` com `substitui`, depois a ordem dos `itens` foi ajustada
   para ela ser a matéria 0 e o roteiro foi escrito de novo). Novos ajustes: blocos aceitos de 30 a 125 palavras, e o **gancho precisa citar o destaque
   (nº 1) pelo nome** (o Gemini tinha aberto com o Witcher 4).
+- **Troca do penúltimo item (2026-12-10):** o Day of the Devs saiu e entrou a atualização do GTA 6 (nº 2); o rascunho virou o **#16**. O prompt TV passou a pedir que o `titulo_curto` comece pelo nome do jogo/assunto como o desfile o cita (a validação do desfile falhava quando o título era só o tema).

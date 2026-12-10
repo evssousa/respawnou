@@ -236,7 +236,7 @@ Em ordem (atualizado em 2026-11-22):
 ## Pendências suas
 
 - **TV10, primeiro Resumo no estilo TV (2026-12-10, `video-formato-tv.md`):** passos 1 e 2 feitos por mim em produção: estilo "Programa de TV" ligado
-  na Configuração (−18 dB) e o **rascunho #15 (Resumo #6, 3 a 9/12, 7 itens, todos com vídeo da matéria; o #14 foi substituído: o guia do Xbox saiu e a Onimusha, 2 milhões de cópias, virou o nº 1)** com roteiro escrito pelo Gemini, esperando
+  na Configuração (−18 dB) e o **rascunho #16 (Resumo #6, 3 a 9/12, 7 itens, todos com vídeo da matéria; trocas a pedido: o guia do Xbox saiu e a Onimusha, 2 milhões de cópias, virou o nº 1; o Day of the Devs saiu e a atualização do GTA 6 virou o nº 2)** com roteiro escrito pelo Gemini, esperando
   você. Falta: (3) abrir o rascunho em Vídeos → YouTube, ler/ajustar o roteiro e ouvir a voz por trecho (a montagem gasta ≈ 1.800+ créditos da
   ElevenLabs; este tem 7 itens, então mais); (4) aprovar e assistir ao MP4; (5) subir como **não listado**, esperar "Verificações" (direitos) e só então
   público. Anotar tempo de montagem e reivindicações (qual trailer, imagem ou música): se for música, "Som do trailer" = mais baixo/sem som naquele

@@ -101,7 +101,7 @@ ESTRUTURA
   - cenas: de ${L2(LIMITES_LONGO.cenas)} cenas com uma fala cada. A voz lê o gancho e em seguida as cenas: elas CONTINUAM o assunto e NUNCA repetem o gancho. Estrutura: o fato ou a sinopse, o que muda ou por que importa, e um detalhe opcional. A ÚLTIMA cena fecha com a data e as plataformas numa frase só (ex.: "…chega em 12 de dezembro para PS5, Xbox Series e PC.") quando DADOS tiver; sem data, diz o que se sabe ("ainda sem data marcada").
   - pausa (por cena, opcional): "curta" depois de uma frase que pede o trailer respirar (novidade visual, revelação); "longa" no máximo 1 por bloco; NUNCA na última cena (o fim do bloco já tem pausa). Na dúvida, "nenhuma".
   - Soma de palavras do gancho do bloco + falas das cenas: entre ${LB[0]} e ${LB[1]}.
-  - titulo_curto: até ${LIMITES_LONGO.tituloCurto} caracteres (vai no capítulo do YouTube).
+  - titulo_curto: até ${LIMITES_LONGO.tituloCurto} caracteres (vai no capítulo do YouTube); COMEÇA pelo nome do jogo ou do assunto, do mesmo jeito que o desfile o cita.
   - clima: "energia", "tensao" ou "aventura".
   - status (opcional) e citacao (opcional: uma frase dita por alguém que o texto cita pelo nome, até 120 caracteres, fonte = "Nome, cargo"; não invente).
 - fechamento_fala: 1 ou 2 frases de resumo da semana, até ${T.palavrasFechamento} palavras, sem pedir inscrição.
