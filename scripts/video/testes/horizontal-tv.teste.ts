@@ -6,7 +6,7 @@ import { falasComId } from "../../../app/video/longo/cortes";
 import type { RoteiroLongo } from "../../../app/video/longo/roteiro-longo";
 import { srtDasPalavras, tempoSrt } from "../../../app/video/longo/legenda-srt";
 import { FPS_H } from "../horizontal";
-import { capitulosTV, comandoAudioTV, comandoTrailerGlobal, cortesContinuos, dataCurta, envelopeTrailer, expressaoGanho, ganhoDoTrailer, ganhoEm, intervalosDeVoz, lerLufs, lerPretos, evitarPreto, fimUtil, planoTV, TV, trailerMudo, type DuracoesVozTV, type TrailerInfo } from "../horizontal-tv";
+import { cartaoAutomatico, capitulosTV, comandoAudioTV, comandoTrailerGlobal, cortesContinuos, dataCurta, envelopeTrailer, expressaoGanho, ganhoDoTrailer, ganhoEm, intervalosDeVoz, lerLufs, lerPretos, evitarPreto, fimUtil, planoTV, TV, trailerMudo, type DuracoesVozTV, type TrailerInfo } from "../horizontal-tv";
 
 const r = JSON.parse(readFileSync("scripts/video/fixtures/resumo-tv-exemplo.json", "utf8")) as RoteiroLongo;
 const trailers: TrailerInfo[] = [
@@ -72,6 +72,49 @@ const cc = cortesContinuos({ dur: 20, pts: [5, 9], temAudio: true, lufs: -20 }, 
 assert.ok(cc.length >= 2 && Math.abs(cc.reduce((a, c) => a + c.dur, 0) - 50) < 1e-6);
 for (const c of cc) assert.ok(c.ss + c.dur <= 20 + 1e-6);
 
+// fechamento: o trailer não sobe antes do fim da parte (nenhuma troca de visual com o som alto)
+const fech = p.partes.find((x) => x.tipo === "fechamento")!;
+const ivs = intervalosDeVoz(p);
+assert.ok(ivs.some(([, b]) => Math.abs(b - (fech.ini + fech.dur)) < 1e-6), "voz do fechamento vai até o fim da parte");
+const envF = envelopeTrailer(ivs, p.total, -18);
+for (let t = fech.ini + 0.5; t < fech.ini + fech.dur - 0.01; t += 0.5) assert.ok(ganhoEm(envF, t) < 0.2, `fechamento com som alto em t=${t}`);
+assert.ok(fech.dur - Math.max(...fech.vozes.map((v) => v.ini + v.dur)) <= 0.31, "fechamento termina logo depois da fala");
+// sem repetir cena no fim: os trechos do fechamento e da tela final não se sobrepõem entre si nem aos do mesmo trailer já usados antes
+{
+  const usadosAntes: Record<number, [number, number][]> = {};
+  for (const x of p.partes) {
+    if (x.tipo === "fechamento" || x.tipo === "telaFinal") {
+      for (const v of x.visuais) {
+        if (v.tipo !== "trailer") continue;
+        const a = v.ss!;
+        const b = v.ss! + v.dur;
+        const sobrepoe = (usadosAntes[v.bloco] ?? []).some(([c, e]) => Math.min(b, e) - Math.max(a, c) > 0.2);
+        assert.ok(!sobrepoe, `${x.tipo}: repete cena do trailer ${v.bloco} (${a.toFixed(1)}–${b.toFixed(1)})`);
+      }
+      // fechamento: cada jogo no máximo uma vez
+      if (x.tipo === "fechamento") assert.equal(new Set(x.visuais.map((v) => v.bloco)).size, x.visuais.length, "fechamento repete jogo");
+    }
+    for (const v of x.visuais) if ((v.tipo === "trailer" || v.tipo === "dividido") && v.ss !== undefined) (usadosAntes[v.bloco] ??= []).push([v.ss, v.ss + v.dur]);
+  }
+}
+// tela dividida: uma por bloco, dentro de uma fala que não é a última, com o cartão certo; o trailer continua do mesmo ponto
+for (const b of blocos) {
+  const dv = b.visuais.filter((v) => v.tipo === "dividido");
+  assert.equal(dv.length, 1, `bloco ${b.bloco}: uma tela dividida`);
+  assert.equal(b.cartoes.length, 1);
+  assert.ok(dv[0].dur >= TV.divididoMinS - 1e-6 && dv[0].dur <= TV.divididoMaxS + 1e-6);
+  const ultima = b.vozes[b.vozes.length - 1];
+  assert.ok(dv[0].ini + dv[0].dur <= ultima.ini + 1e-6, "dividido antes da última fala (nela entram os selos)");
+  const f = b.vozes.find((v) => v.ini <= dv[0].ini + 1e-6 && v.ini + v.dur >= dv[0].ini + dv[0].dur - 1e-6);
+  assert.ok(f, "dividido dentro de uma fala");
+  // continuidade do trailer: o visual seguinte retoma de onde o dividido parou
+  const k = b.visuais.indexOf(dv[0]);
+  const seg = b.visuais[k + 1];
+  if (seg && seg.tipo === "trailer" && seg.bloco === dv[0].bloco && Math.abs(seg.ss! - (dv[0].ss! + dv[0].dur)) > 1e-6) assert.ok(seg.ss! < dv[0].ss!, "retoma de onde parou");
+}
+assert.ok(planoTV(r, d, trailers, { ...opc, dividido: false }).partes.every((x) => x.visuais.every((v) => v.tipo !== "dividido")), "dividido desligável");
+assert.equal(cartaoAutomatico({ fatos: { status: { valor: "confirmado", fonte: "x" } } }), "status");
+assert.equal(cartaoAutomatico({ fatos: { jogo: "x" } }), null);
 // (TV3 a) intervalos a menos de juntarS viram um só
 const v = intervalosDeVoz({ total: 30, partes: [{ tipo: "bloco", ini: 0, dur: 30, vozes: [{ id: "a", texto: "", ini: 2, dur: 3 }, { id: "b", texto: "", ini: 5.8, dur: 2 }, { id: "c", texto: "", ini: 12, dur: 3 }], visuais: [], cartoes: [] }] });
 assert.deepEqual(v, [[2, 7.8], [12, 15]]);

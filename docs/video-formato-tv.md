@@ -508,3 +508,20 @@ exercitar os selos), `teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]
 - O 3º trailer mede −8,7 LUFS (muito alto) e recebe −9,3 dB de ganho; o 1º, −12,1 LUFS.
 - Voz do Windows: o tom do locutor, a pronúncia e o ritmo reais só aparecem com a ElevenLabs (TV7 prevê 1 rodada com o OK do dono).
 - Não conferido: sincronia fina imagem × som do corte (mesmo `-ss` antes do `-i`, como planejado, mas só dá para confirmar de ouvido).
+
+## Retorno do dono sobre o protótipo (2026-12-10)
+
+- **Nível do trailer:** o `resumo-tv` (−18 dB sob a voz, o padrão) ficou bom; o `resumo-tv-alto` (−14 dB) ficou alto demais. Padrão continua −18.
+- **Corte de áudio no fim:** no fechamento os trailers trocavam a cada 3 s enquanto o som já subia (1 s de sobra depois da fala), o que gerava cortes de
+  áudio audíveis. Como na referência, **o locutor vai até o fim do fechamento**: `intervalosDeVoz` estende a fala do fechamento até o fim da parte (o
+  trailer só sobe depois da troca para a tela final) e `TV.fechamentoSobraS` caiu de 1,0 para 0,3 s. Teste novo em `horizontal-tv.teste.ts`.
+- **Legenda:** o dono prefere a legenda **queimada no vídeo** (resposta à pergunta 6; muda a decisão 6 e a direção visual acima: não é mais "sem legenda
+  queimada"). Fica palavra por palavra (o gerador `gerarAss`), menor que a do clássico (60 px, `TV.legenda`) e com a base em y 840, acima da faixa do
+  nome e dos selos. O `.srt` continua sendo gerado (opcional).
+- **Tela dividida de volta:** como nos vídeos clássicos, **um momento por bloco** (cena que não seja a última) mostra o trailer à esquerda (1200×1080) e um
+  cartão de informação à direita (`pngCartaoH`, escala 0,68) enquanto o locutor fala; o resto segue com o trailer em tela cheia. O cartão sai de
+  `cartaoAutomatico` (ordem: nota, preço, lançamento, status, citação, requisitos) via `divididoDoBloco`/`aplicarDivididos`. Liga/desliga em
+  `MARCA.video.longo.tv.dividido`. Ajuda a descaracterizar o trailer (direitos), mas o ponto da pergunta 1 continua valendo.
+- **Sem trecho repetido:** cada bloco tem um registro de trechos usados (`trechosLivres`/`ssLivre`); o fechamento usa no máximo um clipe por jogo e a
+  tela final não reaproveita trechos já usados.
+- **Render para conferir:** `scripts/video/saida/resumo-tv3/resumo.mp4` (207,1 s; trailer 95% da tela; voz 73%; −17,0 LUFS, pico −4,0 dBFS).

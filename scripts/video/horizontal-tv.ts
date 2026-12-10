@@ -2,7 +2,8 @@
 // Estilo "programa de TV" do vídeo horizontal (docs/video-formato-tv.md): linha do tempo (sting, gancho, desfile de todos os
 // jogos, cartão-título, blocos com trailer em tela cheia, fechamento, tela final) e áudio (o som do trailer fica baixo sob a voz e
 // sobe quando o locutor se cala, sem música de fundo). Funções puras: não rodam nada, não leem disco.
-import { indiceDoAlvo, type RoteiroLongo } from "../../app/video/longo/roteiro-longo";
+import { cartoesDisponiveis, type FatosVideo, type TipoCartao } from "../../app/video/cartoes";
+import { indiceDoAlvo, type BlocoLongo, type RoteiroLongo, type TipoCartaoLongo } from "../../app/video/longo/roteiro-longo";
 import { FPS_H, s3, type Parte, type PlanoLongo, type VisualPlano, type VozPlano } from "./horizontal";
 
 export const TV = {
@@ -15,6 +16,9 @@ export const TV = {
   /** A troca de jogo acontece um pouco antes de a voz dizer o nome. */
   desfileAntecipaS: 0.2,
   tituloS: 3.5,
+  /** Tela dividida (trailer à esquerda, cartão de informação à direita) enquanto o locutor fala: janela de 2,5 a 5,5 s, 1 por bloco. */
+  divididoMinS: 2.5,
+  divididoMaxS: 5.5,
   abreS: 2,
   abreDestaqueS: 3,
   fechaS: 5,
@@ -27,6 +31,8 @@ export const TV = {
   faixaIni: 0.3,
   faixaS: 4,
   fechamentoClipeS: 3,
+  /** O locutor fala quase até o fim do fechamento (trailer baixo até a tela final). */
+  fechamentoSobraS: 0.3,
   telaFinalS: 12,
   /** Pausas do locutor mais próximas que isso não deixam o trailer subir (não "bombeia" entre frases). */
   juntarS: 1.3,
@@ -42,6 +48,8 @@ export const TV = {
   planoBLufs: -24,
   /** "baixo": trailer com diálogo que briga com o locutor, 6 dB abaixo do normal. */
   somBaixoDb: -6,
+  /** Legenda queimada: letra menor que a do clássico (72) e base em y 840, acima da faixa do nome (872) e dos selos (846). */
+  legenda: { tamanho: 60, margemV: 240 },
   geo: {
     faixa: { x: 64, y: 872, icone: 112, barraX: 176, barraY: 884, barraAltura: 88, nome: 56, nomeLongo: 46, nomeMax: 40, larguraMax: 1100, creditoY: 982 },
     selos: { direita: 1856, dataY: 846, dataAltura: 88, chipsY: 944, chipAltura: 56, maxChips: 5 },
@@ -73,6 +81,52 @@ export interface TrailerInfo {
 export interface OpcoesTV {
   fracaoVozMin: number;
   pausaMaxS: number;
+  /** Liga a tela dividida com cartão (padrão: ligada). */
+  dividido?: boolean;
+}
+
+/** Cartões que o automático escolhe, em ordem de preferência (o de plataformas não: os selos já mostram). */
+const ORDEM_CARTAO: TipoCartaoLongo[] = ["nota", "preco", "lancamento", "status", "citacao", "requisitos"];
+
+/** Cartão que o bloco consegue mostrar (tem os dados). */
+export function cartaoAutomatico(b: Pick<BlocoLongo, "fatos">): TipoCartaoLongo | null {
+  const f = b.fatos ?? {};
+  const disp = new Set<string>(cartoesDisponiveis(f as FatosVideo));
+  if (f.status) disp.add("status");
+  if (f.citacao) disp.add("citacao");
+  return ORDEM_CARTAO.find((t) => disp.has(t)) ?? null;
+}
+
+/** Cena (índice) e cartão da tela dividida do bloco: a pedida pelo roteiro (`visual: "dividido"` + `cartao`) ou, sem pedido, a 2ª cena com o cartão automático. Nunca a última (nela entram os selos). */
+export function divididoDoBloco(b: BlocoLongo): { cena: number; cartao: TipoCartaoLongo } | null {
+  const ate = b.cenas.length - 1;
+  const k = b.cenas.findIndex((c, i) => i < ate && c.visual === "dividido" && c.cartao);
+  if (k >= 0) return { cena: k, cartao: b.cenas[k].cartao! };
+  const auto = cartaoAutomatico(b);
+  if (!auto || ate < 1) return null;
+  return { cena: Math.min(1, ate - 1), cartao: auto };
+}
+
+/** Troca, dentro das janelas, os pedaços de trailer por "dividido" (mesmo trailer e mesmo `ss`, só mudam a tela e o painel). */
+export function aplicarDivididos(visuais: VisualPlano[], janelas: { a: number; b: number; cartao: number }[]): VisualPlano[] {
+  let atual = visuais;
+  for (const j of janelas) {
+    const out: VisualPlano[] = [];
+    for (const v of atual) {
+      const fim = v.ini + v.dur;
+      if (v.tipo !== "trailer" || fim <= j.a + 1e-6 || v.ini >= j.b - 1e-6) {
+        out.push(v);
+        continue;
+      }
+      const a = Math.max(v.ini, j.a);
+      const b = Math.min(fim, j.b);
+      if (a - v.ini > 1e-6) out.push({ ...v, dur: a - v.ini });
+      out.push({ ...v, tipo: "dividido", ini: a, dur: b - a, ss: (v.ss ?? 0) + (a - v.ini), cartao: j.cartao });
+      if (fim - b > 1e-6) out.push({ ...v, ini: b, dur: fim - b, ss: (v.ss ?? 0) + (b - v.ini) });
+    }
+    atual = out;
+  }
+  return atual;
 }
 
 const quadro = (s: number) => Math.round(s * FPS_H) / FPS_H;
@@ -137,6 +191,28 @@ export function cortesContinuos(t: TrailerInfo, dur: number, ss0: number): { ss:
   return out;
 }
 
+/** Trechos do trailer já usados no vídeo ([início, fim] em s do arquivo), para não repetir cena. */
+type Usados = [number, number][];
+
+/** Partes do trailer ainda não usadas, dentro do trecho aproveitável (depois do começo, antes do cartão final), do maior para o menor. */
+export function trechosLivres(t: TrailerInfo, usados: Usados): [number, number][] {
+  if (t.dur <= 0) return [];
+  let livres: [number, number][] = [[Math.min(TV.pularInicioS, t.dur * 0.3), fimUtil(t)]];
+  for (const [a, b] of usados) {
+    livres = livres.flatMap(([x, y]) => (b <= x || a >= y ? [[x, y] as [number, number]] : [[x, Math.max(x, a)] as [number, number], [Math.min(y, b), y] as [number, number]])).filter(([x, y]) => y - x > 0.05);
+  }
+  return livres.sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
+}
+
+/** Ponto de partida de um trecho de `len` s que ainda não foi usado, o mais perto de `pref`; sem espaço livre do tamanho, o maior livre (ou `pref`). */
+export function ssLivre(t: TrailerInfo, usados: Usados, len: number, pref: number): number {
+  const livres = trechosLivres(t, usados);
+  const cabem = livres.filter(([a, b]) => b - a >= len);
+  const alvo = cabem.length ? cabem.reduce((m, x) => (Math.abs(Math.min(Math.max(pref, x[0]), x[1] - len) - pref) < Math.abs(Math.min(Math.max(pref, m[0]), m[1] - len) - pref) ? x : m)) : livres[0];
+  if (!alvo) return Math.max(0, Math.min(pref, t.dur - len - 0.3));
+  return evitarPreto(t, Math.min(Math.max(pref, alvo[0]), Math.max(alvo[0], alvo[1] - len)));
+}
+
 /** Visuais de um trailer (ou imagens, sem trailer) para `dur` segundos da parte, a partir de `ini`. */
 function visuaisDoBloco(bloco: number, t: TrailerInfo, nImagens: number, ini: number, dur: number, ss0: number, ordemBase = 0): VisualPlano[] {
   const cortes = cortesContinuos(t, dur, ss0);
@@ -192,10 +268,12 @@ export function planoTV(r: RoteiroLongo, d: DuracoesVozTV, trailers: TrailerInfo
   const alvo = indiceDoAlvo(r);
   const nImg = (i: number) => r.blocos[i].materiais?.imagens.length ?? 0;
   const tr = (i: number) => trailers[i] ?? { dur: 0, pts: [], temAudio: false, lufs: null };
+  const usados: Usados[] = r.blocos.map(() => []);
   const push = (p: Parte) => {
     p.dur = quadro(p.dur);
     partes.push(p);
     ini += p.dur;
+    for (const v of p.visuais) if ((v.tipo === "trailer" || v.tipo === "dividido") && v.ss !== undefined) usados[v.bloco]?.push([v.ss, v.ss + v.dur]);
   };
 
   // 1) Sting: 1 s com a voz do gancho já começando (a voz é desta parte, mas passa para a seguinte).
@@ -266,40 +344,58 @@ export function planoTV(r: RoteiroLongo, d: DuracoesVozTV, trailers: TrailerInfo
     const fimSelos = dur - 0.3;
     const iniSelos = Math.max(p.abre, Math.min(lay.iniCenas[lay.iniCenas.length - 1] ?? p.abre, fimSelos - 4));
     const ss0 = Math.min(pontoDepois(t, TV.pularInicioS), Math.max(0, t.dur - dur - 0.5));
+    // Tela dividida: durante uma fala (a cena escolhida), o trailer vai para a esquerda e o cartão de informação para a direita.
+    const cartoes: Parte["cartoes"] = [];
+    const janelasDiv: { a: number; b: number; cartao: number }[] = [];
+    const div = o.dividido === false || semTrailer ? null : divididoDoBloco(b);
+    if (div) {
+      const a = lay.iniCenas[div.cena];
+      const fimCena = a + (db.cenas[div.cena] ?? 0);
+      const bb = Math.min(fimCena, a + TV.divididoMaxS);
+      if (a !== undefined && bb - a >= TV.divididoMinS) {
+        janelasDiv.push({ a, b: bb, cartao: 0 });
+        cartoes.push({ tipo: div.cartao, ini: a, dur: bb - a, modo: "painel" });
+      }
+    }
     push({
       tipo: "bloco",
       ini,
       dur,
       bloco: i,
       vozes,
-      visuais: visuaisDoBloco(i, t, nImg(i), 0, dur, Math.max(0, ss0)),
-      cartoes: [],
+      visuais: aplicarDivididos(visuaisDoBloco(i, t, nImg(i), 0, dur, Math.max(0, ss0)), janelasDiv),
+      cartoes,
       janelas: { faixa: [TV.faixaIni, Math.min(TV.faixaS + TV.faixaIni, dur - 0.5)], selos: fimSelos - iniSelos >= 2 ? [iniSelos, fimSelos] : undefined },
     });
   });
 
-  // 6) Fechamento: trailer de todos os blocos, 3 s cada, na ordem.
+  // 6) Fechamento: um trecho de cada jogo (nenhum mais de uma vez), de partes do trailer que ainda não apareceram.
   {
-    const dur = 0.3 + d.fechamento + 1;
+    const dur = 0.3 + d.fechamento + TV.fechamentoSobraS;
     const visuais: VisualPlano[] = [];
     const com = r.blocos.map((_, i) => i).filter((i) => tr(i).dur > 0);
-    let x = 0;
-    for (let k = 0; x < dur - 0.001; k++) {
-      const i = com.length ? com[k % com.length] : 0;
-      const t = tr(i);
-      const falta = dur - x;
-      const len = falta - TV.fechamentoClipeS < 1 ? falta : TV.fechamentoClipeS;
-      const ss = t.dur > 0 ? evitarPreto(t, Math.max(0, Math.min(t.dur * 0.6, fimUtil(t) - len - 0.2))) : 0;
-      visuais.push(com.length ? { tipo: "trailer", ini: x, dur: len, bloco: i, ordem: 200 + k, ss } : { tipo: "fundo", ini: x, dur: len, bloco: 0, ordem: 0 });
-      x += len;
+    if (!com.length) visuais.push({ tipo: "fundo", ini: 0, dur, bloco: 0, ordem: 0 });
+    else {
+      const n = Math.max(1, Math.min(com.length, Math.round(dur / TV.fechamentoClipeS)));
+      const escolhidos = Array.from({ length: n }, (_, k) => com[Math.floor((k * com.length) / n)]);
+      const len = dur / n;
+      escolhidos.forEach((i, k) => {
+        const t = tr(i);
+        const ss = ssLivre(t, usados[i], len, t.dur * 0.6);
+        usados[i].push([ss, ss + len]);
+        visuais.push({ tipo: "trailer", ini: k * len, dur: len, bloco: i, ordem: 200 + k, ss });
+      });
     }
     push({ tipo: "fechamento", ini, dur, vozes: [{ id: "fechamento", texto: "", ini: 0.3, dur: d.fechamento }], visuais, cartoes: [] });
   }
 
-  // 7) Tela final: o trailer do 1º bloco (a partir de 30% dele) sob a tela final transparente.
+  // 7) Tela final: o trailer com mais trecho ainda não usado (a partir de 30% dele), sob a tela final transparente.
   {
-    const t = tr(0);
-    push({ tipo: "telaFinal", ini, dur: TV.telaFinalS, vozes: [], visuais: visuaisDoBloco(0, t, nImg(0), 0, TV.telaFinalS, t.dur * 0.3, 300), cartoes: [] });
+    const com = r.blocos.map((_, i) => i).filter((i) => tr(i).dur > 0);
+    const melhor = com.length ? com.reduce((m, i) => ((trechosLivres(tr(i), usados[i])[0]?.[1] ?? 0) - (trechosLivres(tr(i), usados[i])[0]?.[0] ?? 0) > (trechosLivres(tr(m), usados[m])[0]?.[1] ?? 0) - (trechosLivres(tr(m), usados[m])[0]?.[0] ?? 0) ? i : m), com[0]) : 0;
+    const t = tr(melhor);
+    const ss = t.dur > 0 ? ssLivre(t, usados[melhor], TV.telaFinalS, t.dur * 0.3) : 0;
+    push({ tipo: "telaFinal", ini, dur: TV.telaFinalS, vozes: [], visuais: visuaisDoBloco(melhor, t, nImg(melhor), 0, TV.telaFinalS, ss, 300), cartoes: [] });
   }
 
   return { partes, total: Math.round(ini * 1000) / 1000 };
@@ -326,7 +422,7 @@ export function capitulosTV(r: RoteiroLongo, p: PlanoLongo): { t: number; rotulo
 /** Porcentagens para o log: trailer na tela e locutor falando. */
 export function medidasTV(p: PlanoLongo): { trailerS: number; fracaoTrailer: number; fracaoVoz: number } {
   let trailer = 0;
-  for (const x of p.partes) for (const v of x.visuais) if (v.tipo === "trailer") trailer += v.dur;
+  for (const x of p.partes) for (const v of x.visuais) trailer += v.tipo === "trailer" ? v.dur : v.tipo === "dividido" ? 0.6 * v.dur : 0;
   const voz = intervalosDeVoz(p, 0).reduce((a, [x, y]) => a + (y - x), 0);
   return { trailerS: trailer, fracaoTrailer: p.total ? trailer / p.total : 0, fracaoVoz: p.total ? voz / p.total : 0 };
 }
@@ -336,7 +432,13 @@ export function medidasTV(p: PlanoLongo): { trailerS: number; fracaoTrailer: num
 /** Intervalos globais [início, fim] em que o locutor fala; os separados por menos de `juntarS` viram um só. */
 export function intervalosDeVoz(p: PlanoLongo, juntarS = TV.juntarS): [number, number][] {
   const lista: [number, number][] = [];
-  for (const x of p.partes) for (const v of x.vozes) lista.push([x.ini + v.ini, x.ini + v.ini + v.dur]);
+  for (const x of p.partes) {
+    for (const v of x.vozes) {
+      // Fechamento: o locutor "vai até o fim" da parte: o trailer só sobe depois da troca para a tela final (sem corte de áudio alto).
+      const fim = x.tipo === "fechamento" ? x.ini + x.dur : x.ini + v.ini + v.dur;
+      lista.push([x.ini + v.ini, fim]);
+    }
+  }
   lista.sort((a, b) => a[0] - b[0]);
   const out: [number, number][] = [];
   for (const iv of lista) {

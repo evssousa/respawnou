@@ -185,6 +185,8 @@ export const MARCA = {
         /** Parte mínima de cada bloco com o locutor falando (o resto é trailer com som) e pausa máxima só de trailer (s). */
         fracaoVozMin: 0.6,
         pausaMaxS: 10,
+        /** Tela dividida (trailer + cartão de informação) em 1 fala de cada bloco: quebra o trailer corrido (direitos) e mostra o dado. */
+        dividido: true,
       },
       /** Fechamento falado e na tela do corte vertical (gerado 1 vez; depois vem do cache). */
       fechamentoCorte: "Essa saiu no resumo da semana. Vídeo completo no canal.",

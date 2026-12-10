@@ -3,19 +3,19 @@
 // tempo própria (`planoTV`), trailer em tela cheia com o som original sob a voz (curva de ganho calculada), sem música de fundo,
 // sem legenda queimada (sai um .srt), faixa do nome e selos de data/plataformas. Chamado por `gerarLongo` quando `estilo === "tv"`.
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import sharp from "sharp";
 import { MARCA } from "~/marca";
-import { palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
+import { gerarAss, palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
 import { comandoEfeitos, type EventoEfeito } from "../../../scripts/video/efeitos";
-import { comandoCorteH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoTrilhaParte, comandoVozGlobal, definirThreads, type CamadaPng } from "../../../scripts/video/horizontal";
-import { capitulosTV, comandoAudioTV, comandoMedirLufs, comandoTrailerGlobal, comFadeFinal, dataCurta, envelopeTrailer, ganhoDoTrailer, lerLufs, medidasTV, planoTV, TV, trailerMudo, type DuracoesVozTV, type TrailerInfo, type TrechoAudio } from "../../../scripts/video/horizontal-tv";
+import { comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoTrilhaParte, comandoVozGlobal, definirThreads, H, type CamadaPng } from "../../../scripts/video/horizontal";
+import { capitulosTV, comandoAudioTV, comandoMedirLufs, comandoTrailerGlobal, comFadeFinal, dataCurta, envelopeTrailer, ganhoDoTrailer, intervalosDeVoz, lerLufs, medidasTV, planoTV, TV, trailerMudo, type DuracoesVozTV, type TrailerInfo, type TrechoAudio } from "../../../scripts/video/horizontal-tv";
 import { ESTILOS } from "../../../scripts/video/musica";
 import { alinhamentoEscalado } from "../../../scripts/video/voz-windows";
 import { analisarTrailer } from "../fontes/steam.server";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
-import { jpgKenBurns, pngFaixaNome, pngFundoGrade, pngHud, pngSelos, pngSting, pngTelaFinal, pngVinhetaTexto } from "../render/quadros-h.server";
+import { jpgKenBurns, pngCartaoH, pngFaixaNome, pngFundoGrade, pngHud, pngPainelDividido, pngSelos, pngSting, pngTelaFinal, pngVinhetaTexto } from "../render/quadros-h.server";
 import { falasComId } from "./cortes";
 import { miniaturasDoLongo, vozesDoLongo, type PacoteLongo, type ResultadoLongo } from "./gerador-longo.server";
 import { srtDasPalavras } from "./legenda-srt";
@@ -62,7 +62,8 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
   };
   const ff = await caminhoFfmpeg();
   definirThreads(p.threads ?? 1);
-  await mkdir(dir, { recursive: true });
+  await mkdir(join(dir, "fonts"), { recursive: true });
+  await copyFile(join(process.cwd(), MARCA.fontes.legenda.ttf), join(dir, "fonts", basename(MARCA.fontes.legenda.ttf)));
   const mat = (rel?: string) => (rel ? join(p.baseMateriais, rel) : "");
   const ff1 = (args: string[], total?: number) => rodar(ff, args, dir, total ? { total } : {});
   const tv = MARCA.video.longo.tv;
@@ -103,7 +104,7 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
     infos.push({ dur: a.dur, pts: a.pts, temAudio: a.temAudio ?? false, lufs: a.lufs ?? null, pretos: a.pretos });
     log(`trailer ${basename(join(arq, ".."))}: ${a.dur.toFixed(0)} s, ${a.temAudio ? `${(a.lufs ?? 0).toFixed(1)} LUFS` : "sem áudio"}${a.tarjas ? `, tarjas ${a.tarjas}` : ""}, ${a.pretos?.length ?? 0} telas pretas`);
   }
-  const plano = planoTV(r, d, infos, { fracaoVozMin: tv.fracaoVozMin, pausaMaxS: tv.pausaMaxS });
+  const plano = planoTV(r, d, infos, { fracaoVozMin: tv.fracaoVozMin, pausaMaxS: tv.pausaMaxS, dividido: tv.dividido });
   const caps = capitulosTV(r, plano);
   const med = medidasTV(plano);
   const mudos = r.blocos.map((b, i) => (infos[i].dur > 0 && (trailerMudo(infos[i]) || b.somTrailer === "mudo")) || infos[i].dur <= 0);
@@ -154,7 +155,13 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
     for (const [j, v] of parte.visuais.entries()) {
       const saida = `p${k}-v${j}.mp4`;
       if (v.tipo === "trailer" && arquivos[v.bloco]) await ffParte(comandoCorteH({ arquivo: arquivos[v.bloco], ss: v.ss ?? 0, dur: v.dur, saida, leve: p.leve, tarjas: tarjas[v.bloco], soco: false }));
-      else if (v.tipo === "imagem" || v.tipo === "trailer") {
+      else if (v.tipo === "dividido" && arquivos[v.bloco]) {
+        // Trailer à esquerda (1200×1080) e o cartão de informação no painel da direita (o mesmo recurso dos vídeos clássicos).
+        const c = parte.cartoes[v.cartao ?? 0];
+        const cartao = c ? await pngCartaoH(c.tipo, r.blocos[v.bloco].fatos ?? {}, H.dividido.escalaCartao) : null;
+        await salvar(`painel-${k}-${j}.png`, await pngPainelDividido(cartao));
+        await ffParte(comandoDivididoH({ arquivo: arquivos[v.bloco], ss: v.ss ?? 0, dur: v.dur, painel: `painel-${k}-${j}.png`, saida, leve: p.leve, tarjas: tarjas[v.bloco] }));
+      } else if (v.tipo === "imagem" || v.tipo === "trailer" || v.tipo === "dividido") {
         const imgs = r.blocos[v.bloco].materiais?.imagens.filter((x) => existsSync(mat(x))) ?? [];
         const img = imgs.length ? await imagemKB(mat(imgs[v.ordem % imgs.length])) : "fundo-grade.png";
         await ffParte(comandoImagemH({ arquivo: img, dur: v.dur, movimento: nMov++, saida, leve: p.leve }));
@@ -181,8 +188,16 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
     }
     if (parte.tipo === "sting") eventos.push({ t: parte.ini, tipo: "impacto" }, { t: parte.ini + 0.85, tipo: "whoosh" });
     if (parte.tipo === "vinheta") eventos.push({ t: Math.max(0, parte.ini - 0.2), tipo: "whoosh" }, { t: parte.ini + 0.2, tipo: "impacto" });
+    // Legenda queimada (pedido do dono, 2026-12-10): palavra por palavra, menor e acima da faixa do nome e dos selos (base em y 840).
+    const palavrasParte: Palavra[] = [];
+    for (const v of parte.vozes) for (const w of palavrasDaFala(v.id, v.dur)) palavrasParte.push({ texto: w.texto, ini: w.ini + v.ini, fim: w.fim + v.ini });
+    let ass: string | undefined;
+    if (palavrasParte.length) {
+      ass = `parte${k}.ass`;
+      await writeFile(join(dir, ass), gerarAss(palavrasParte, { tela: "horizontal", tamanho: TV.legenda.tamanho, margemV: TV.legenda.margemV, termos: parte.bloco !== undefined && r.blocos[parte.bloco].jogo ? [r.blocos[parte.bloco].jogo!] : [] }));
+    }
     const saidaParte = `parte${k}.mp4`;
-    await ffParte(comandoParte({ clips, dur: parte.dur, camadas, faixaVinheta: parte.tipo === "sting" || parte.tipo === "vinheta", saida: saidaParte, leve: p.leve }));
+    await ffParte(comandoParte({ clips, dur: parte.dur, camadas, ass, faixaVinheta: parte.tipo === "sting" || parte.tipo === "vinheta", saida: saidaParte, leve: p.leve }));
     for (const c of clips) await rm(join(dir, c), { force: true });
     if (!pronta) await writeFile(join(dir, `parte${k}.ok`), "ok");
     feitas.push(k);
@@ -216,7 +231,7 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
       continue;
     }
     for (const v of parte.visuais) {
-      if (v.tipo !== "trailer" || !arquivos[v.bloco] || mudos[v.bloco]) continue;
+      if ((v.tipo !== "trailer" && v.tipo !== "dividido") || !arquivos[v.bloco] || mudos[v.bloco]) continue;
       const extra = parte.tipo === "telaFinal" ? -6 : 0;
       trechos.push({ arquivo: arquivos[v.bloco], ss: v.ss ?? 0, dur: v.dur, ini: parte.ini + v.ini, ganhoDb: ganhoDoTrailer(infos[v.bloco].lufs, r.blocos[v.bloco].somTrailer) + extra });
     }
@@ -230,12 +245,7 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
   }
   await ff1(comandoEfeitos(eventos.sort((a, b) => a.t - b.t), plano.total, "efeitos.wav", p.leve));
   const baixoDb = p.trailerSobVoz ?? -18;
-  const pontos = comFadeFinal(envelopeTrailer(plano.partes.flatMap((x) => x.vozes.map((v) => [x.ini + v.ini, x.ini + v.ini + v.dur] as [number, number])).sort((a, b) => a[0] - b[0]).reduce<[number, number][]>((acc, iv) => {
-    const u = acc[acc.length - 1];
-    if (u && iv[0] - u[1] < TV.juntarS) u[1] = Math.max(u[1], iv[1]);
-    else acc.push([iv[0], iv[1]]);
-    return acc;
-  }, []), plano.total, baixoDb), plano.total, 4);
+  const pontos = comFadeFinal(envelopeTrailer(intervalosDeVoz(plano), plano.total, baixoDb), plano.total, 4);
   const au = comandoAudioTV({ voz: "voz.wav", trailer: trailerWav, efeitos: "efeitos.wav", pontos, total: plano.total, saida: "audio.wav" });
   await writeFile(join(dir, "audio-tv.txt"), au.script);
   await ff1(au.args);

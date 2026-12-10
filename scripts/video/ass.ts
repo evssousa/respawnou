@@ -171,7 +171,7 @@ const limpa = (t: string) => t.replace(/[{}\\]/g, "").toLocaleUpperCase("pt-BR")
  */
 export function gerarAss(
   palavrasCenas: Palavra[],
-  opts: { margemV?: number; creditos?: { ini: number; fim: number; texto: string }[]; cores?: { texto: string; destaque: string; contorno: string; alerta?: string }; fonte?: string; termos?: string[]; /** "meio" = tela dividida: legenda centrada na divisa (y 960) e crédito no alto à esquerda. */ posicao?: "baixo" | "meio"; /** "horizontal" = vídeo longo 1920×1080 (docs/video-horizontal.md); sem ela, o arquivo é o de sempre. */ tela?: "horizontal" } = {},
+  opts: { margemV?: number; creditos?: { ini: number; fim: number; texto: string }[]; cores?: { texto: string; destaque: string; contorno: string; alerta?: string }; fonte?: string; termos?: string[]; /** "meio" = tela dividida: legenda centrada na divisa (y 960) e crédito no alto à esquerda. */ posicao?: "baixo" | "meio"; /** "horizontal" = vídeo longo 1920×1080 (docs/video-horizontal.md); sem ela, o arquivo é o de sempre. */ tela?: "horizontal"; /** Só no horizontal: tamanho da letra (padrão 72). */ tamanho?: number } = {},
 ): string {
   const meio = opts.posicao === "meio";
   // Contorno um pouco mais grosso no meio (separa o texto da faixa verde e das duas imagens).
@@ -216,7 +216,7 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 ${
     horizontal
       ? `Style: Cred,${fonte},26,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,2,0,1,3,0,9,64,64,104,1
-Style: Pal,${fonte},72,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,0,0,1,6,0,2,160,160,110,1`
+Style: Pal,${fonte},${opts.tamanho ?? 72},${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,0,0,1,6,0,2,160,160,${opts.margemV ?? 110},1`
       : meio
       ? `Style: Cred,${fonte},30,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,2,0,1,3,0,7,64,48,312,1
 Style: Pal,${fonte},112,${est(cor.texto)},${est(cor.texto)},${est(cor.contorno)},&H00000000,0,0,0,0,100,100,0,0,1,7,0,5,64,64,0,1`
