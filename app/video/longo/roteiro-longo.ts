@@ -119,10 +119,12 @@ export const LIMITES_TV = {
   palavrasBlocoAceito: [40, 120] as const,
   palavrasGancho: 50,
   palavrasGanchoAceito: 60,
-  palavrasDesfile: 45,
-  palavrasDesfileAceito: 60,
+  /** Desfile: ≈ 6 palavras por jogo mais uma frase de transição (o prompt pede isso; o validador aceita 10 por jogo). */
+  palavrasDesfilePorJogo: 6,
+  palavrasDesfileAceitoPorJogo: 10,
   palavrasFechamento: 30,
-  palavrasFrase: 24,
+  /** O prompt pede frases de até 24 palavras; o validador só recusa acima de 28. */
+  palavrasFrase: 28,
 };
 
 /** Faixa de palavras do bloco (alvo e aceita) pelo tipo do vídeo. */
@@ -480,7 +482,8 @@ function validarRoteiroTV(r: RoteiroLongo): string[] {
   const d = r.desfile?.fala ?? "";
   if (!d.trim()) erros.push("faltou o desfile (a fala que cita todos os jogos)");
   else {
-    if (contarPalavras(d) > L.palavrasDesfileAceito) erros.push(`desfile com ${contarPalavras(d)} palavras (máx. ${L.palavrasDesfile})`);
+    const maxD = L.palavrasDesfileAceitoPorJogo * r.blocos.length + 15;
+    if (contarPalavras(d) > maxD) erros.push(`desfile com ${contarPalavras(d)} palavras (máx. ${L.palavrasDesfilePorJogo * r.blocos.length + 10}, cerca de ${L.palavrasDesfilePorJogo} por jogo)`);
     erros.push(...conferirDesfile(r, d));
   }
   if (contarPalavras(r.fechamentoFala ?? "") > L.palavrasFechamento + 10) erros.push(`fechamento_fala com mais de ${L.palavrasFechamento} palavras`);

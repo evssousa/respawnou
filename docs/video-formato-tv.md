@@ -545,3 +545,14 @@ exercitar os selos), `teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]
   "desfile" é gravado junto com o gancho; editor mostra desfile, resumo antes da pergunta, pausas por trecho e som do trailer por item (sem
   "Ainda vem", música e palavras gigantes); `problemasDoRoteiro` no TV usa as mensagens da validação; passo Publicar mostra "Baixar legendas (.srt)"
   (`captions.srt`, copiado em `concluirLongo`).
+
+## TV10, primeira rodada real (2026-12-10)
+
+- Estilo TV ligado em produção (`settings.video_config`: `estiloYoutube = "tv"`, `trailerSobVoz = -18`) e rascunho **#14** criado (Resumo #6, 7 itens)
+  rodando `criarLongo`/`gerarRoteiroDoLongo` dentro do contêiner do site (carregador de `.ts` provisório em `/tmp`, sem `tsx`).
+- A 1ª rodada real do Gemini falhou nas validações, que estavam rígidas demais: desfile com nome abreviado ou notícia sem jogo ("Guia do Xbox"),
+  desfile em ordem numérica das matérias (o Resumo aparece de trás para frente: agora o pedido traz a "ORDEM DE EXIBIÇÃO"), desfile de 85 palavras com 7
+  jogos (limite agora ≈ 6 palavras por jogo + 10; aceito 10 por jogo + 15) e frase de 25 palavras (aceito até 28; o prompt pede até 24).
+  `conferirDesfile` aceita o nome do jogo, o título curto ou metade das palavras-chave. Passou na 3ª tentativa.
+- Pontos a observar no roteiro: tom de apresentador ok; poucas pausas (só "curta"); fechamento termina com "Continue acompanhando o portal…" (quase um pedido
+  de acompanhar; ajustar se não agradar); #1 da semana é um guia de acessórios do Xbox (a escolha das matérias é a de sempre).

@@ -235,12 +235,13 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **TV10, primeiro Resumo no estilo TV (2026-12-10, `video-formato-tv.md`):** depois do deploy do commit 14c9b6e: (1) Vídeos → Configuração → "Estilo do
-  vídeo do YouTube" = Programa de TV → Salvar; (2) criar o Resumo e ler o roteiro (desfile cita todos os jogos na ordem? frases naturais? datas na
-  última cena?); se o tom não agradar, me mande o texto que eu ajusto o prompt; (3) ouvir a voz por trecho antes de montar (a montagem gasta ≈ 1.800
-  créditos da ElevenLabs); (4) assistir ao MP4 pronto; (5) subir no YouTube Studio como **não listado**, esperar a etapa "Verificações" (direitos) e só
-  então tornar público. Anotar tempo de montagem e reivindicações (qual trailer, imagem ou música): se for música, "Som do trailer" = mais baixo/sem
-  som naquele item e montar de novo.
+- **TV10, primeiro Resumo no estilo TV (2026-12-10, `video-formato-tv.md`):** passos 1 e 2 feitos por mim em produção: estilo "Programa de TV" ligado
+  na Configuração (−18 dB) e o **rascunho #14 (Resumo #6, 3 a 9/12, 7 itens, todos com vídeo da matéria)** com roteiro escrito pelo Gemini, esperando
+  você. Falta: (3) abrir o rascunho em Vídeos → YouTube, ler/ajustar o roteiro e ouvir a voz por trecho (a montagem gasta ≈ 1.800+ créditos da
+  ElevenLabs; este tem 7 itens, então mais); (4) aprovar e assistir ao MP4; (5) subir como **não listado**, esperar "Verificações" (direitos) e só então
+  público. Anotar tempo de montagem e reivindicações (qual trailer, imagem ou música): se for música, "Som do trailer" = mais baixo/sem som naquele
+  item e montar de novo.
+
 - **Vídeo do YouTube, estilo TV (2026-12-10, `video-formato-tv.md`):** assistir e ouvir, de preferência com fone,
   `scripts/video/saida/resumo-tv4/resumo.mp4` (versão com seu retorno: −18 dB, locutor até o fim, sem legenda queimada, tela dividida, selos no alto, tela final alinhada ao YouTube, sem trechos
   repetidos) e dizer o que mudar (pausas do locutor, faixa do nome e selos, marca no canto). A voz é a do Windows (só teste).

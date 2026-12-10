@@ -71,7 +71,7 @@ ESTRUTURA
 }
 
 /** Instruções do roteiro no estilo "programa de TV" (docs/video-formato-tv.md, TV8). O clássico fica em `systemLongo`. */
-export function systemLongoTV(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["lista"]): string {
+export function systemLongoTV(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["lista"], n = 5): string {
   const T = LIMITES_TV;
   const LB = T.palavrasBloco;
   const formato =
@@ -85,7 +85,7 @@ export function systemLongoTV(tipo: PedidoLongo["tipo"], lista?: PedidoLongo["li
 TOM
 - Apresentador de programa de TV: calmo, seguro, simpático e sem pressa. Informa com clareza e deixa as imagens respirarem. Nada de gritaria nem de humor forçado: no máximo um comentário leve por bloco, e só se vier naturalmente.
 - Português correto, SEM gírias (nada de "deu ruim", "bora", "hype", "mano", "top", "brabo"). Termos próprios dos jogos (boss, DLC, patch) são permitidos. ${MARCA.tom}
-- Frases de 8 a 16 palavras (2 a 4 segundos falados), nunca mais de ${T.palavrasFrase}. No máximo 1 exclamação por bloco.
+- Frases de 8 a 16 palavras (2 a 4 segundos falados), nunca mais de 24. No máximo 1 exclamação por bloco.
 - PROIBIDO: saudação ("olá", "fala, galera", "bem-vindos"), "nesta matéria", "neste vídeo", "no vídeo de hoje", "vamos ver", emoji, despedida e pedido para se inscrever (o fechamento é fixo).
 
 FATOS
@@ -95,7 +95,7 @@ FATOS
 
 ESTRUTURA
 - gancho: a abertura, até ${T.palavrasGancho} palavras, sem "olá". Fala do jogo destaque PELO NOME (o que é e por que todos esperam) e termina numa pergunta que leva aos outros jogos (ex.: "Mas será que alguém teve coragem de lançar na mesma semana?").
-- desfile: até ${T.palavrasDesfile} palavras. Cita TODOS os jogos dos blocos, NA ORDEM EM QUE APARECEM NO VÍDEO (a ordem dos blocos), cada um com o nome exatamente como em "Jogo" da matéria, e fecha com uma frase curta de transição. Não use frases longas: o nome de cada jogo é dito com o trailer dele na tela. Para uma matéria que não é sobre um jogo específico, cite o assunto pelas palavras principais do titulo_curto dela.
+- desfile: cerca de ${T.palavrasDesfilePorJogo} palavras por jogo mais uma frase curta de transição (máx. ${T.palavrasDesfilePorJogo * n + 10} palavras no total). Cita TODOS os jogos dos blocos, NA ORDEM EM QUE APARECEM NO VÍDEO (a ordem indicada em ORDEM DE EXIBIÇÃO no pedido, que NÃO é a ordem numérica das matérias), cada um com o nome exatamente como em "Jogo" da matéria, e fecha com uma frase curta de transição. Não use frases longas: o nome de cada jogo é dito com o trailer dele na tela. Para uma matéria que não é sobre um jogo específico, cite o assunto pelas palavras principais do titulo_curto dela.
 - blocos: EXATAMENTE um por matéria, com "materia" = o número dela. Cada bloco tem:
   - gancho: frase de contexto que abre o bloco (ex.: "Para quem gosta de estratégia, a novidade da semana é…"), citando o jogo.
   - cenas: de ${L2(LIMITES_LONGO.cenas)} cenas com uma fala cada. A voz lê o gancho e em seguida as cenas: elas CONTINUAM o assunto e NUNCA repetem o gancho. Estrutura: o fato ou a sinopse, o que muda ou por que importa, e um detalhe opcional. A ÚLTIMA cena fecha com a data e as plataformas numa frase só (ex.: "…chega em 12 de dezembro para PS5, Xbox Series e PC.") quando DADOS tiver; sem data, diz o que se sabe ("ainda sem data marcada").
@@ -202,7 +202,10 @@ TEXTO
 ${m.texto}`;
   });
   const cab = p.lista ? ` · "${p.lista.titulo}" · ${p.lista.ranking ? (p.lista.ordem === "decrescente" ? "ranking em contagem regressiva" : "ranking 1..N") : "lista sem ranking"}` : "";
-  return `${p.tipo === "resumo" ? `RESUMO DA SEMANA · edição ${p.edicao} · de ${p.periodo.ini} a ${p.periodo.fim}` : `ARTIGO-LISTA · edição ${p.edicao}${cab}`}
+  // Estilo TV: a ordem em que os blocos aparecem (no Resumo é a contagem regressiva, o inverso da numeração das matérias).
+  const exibicao = p.tipo === "resumo" ? [...p.materias.keys()].reverse() : [...p.materias.keys()];
+  const ordemTV = p.estilo === "tv" ? `ORDEM DE EXIBIÇÃO (o desfile cita os jogos nesta ordem): ${exibicao.map((k) => `matéria ${k} (${p.materias[k].jogo ?? p.materias[k].titulo})`).join(" → ")}\n\n` : "";
+  return `${ordemTV}${p.tipo === "resumo" ? `RESUMO DA SEMANA · edição ${p.edicao} · de ${p.periodo.ini} a ${p.periodo.fim}` : `ARTIGO-LISTA · edição ${p.edicao}${cab}`}
 
 ${partes.join("\n\n")}`;
 }
@@ -217,7 +220,7 @@ const modelos = () => [process.env.GEMINI_MODEL_VIDEO, "gemini-3.5-flash-lite", 
 export async function gerarRoteiroLongo(p: PedidoLongo, o: { log?: (m: string) => void } = {}): Promise<{ roteiro: RoteiroLongo; modelo: string; correcao: boolean }> {
   if (p.materias.length < 2) throw new Error("o roteiro longo precisa de pelo menos 2 matérias");
   const tv = p.estilo === "tv";
-  const system = tv ? systemLongoTV(p.tipo, p.lista) : systemLongo(p.tipo, p.lista);
+  const system = tv ? systemLongoTV(p.tipo, p.lista, p.materias.length) : systemLongo(p.tipo, p.lista);
   const prompt = promptLongo(p);
   const tentar = async (texto: string, temperature: number) => {
     const { data, model } = await generateJson<RespostaLonga>({ system, prompt: texto, schema: tv ? SCHEMA_LONGO_TV : SCHEMA_LONGO, temperature, modelos: modelos() });
