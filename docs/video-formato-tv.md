@@ -525,3 +525,10 @@ exercitar os selos), `teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]
 - **Sem trecho repetido:** cada bloco tem um registro de trechos usados (`trechosLivres`/`ssLivre`); o fechamento usa no máximo um clipe por jogo e a
   tela final não reaproveita trechos já usados.
 - **Render para conferir:** `scripts/video/saida/resumo-tv3/resumo.mp4` (207,1 s; trailer 95% da tela; voz 73%; −17,0 LUFS, pico −4,0 dBFS).
+- **Legenda queimada desligada (2026-12-10, depois de ver o `resumo-tv3`):** o dono achou que "não ficou legal". `MARCA.video.longo.tv.legenda = false`
+  (o código da legenda continua, é só ligar de novo); o `.srt` segue sendo gerado.
+- **Selos no alto (2026-12-10):** o canto inferior direito é ocupado pela logo do YouTube (configuração do canal), então a caixa da data e os chips das
+  plataformas passaram para o canto superior direito, logo abaixo da marca do Respawnou (`SelosLancamento`: data em y 96, chips em y 196).
+- **Zonas da tela final (2026-12-10):** as guias do "próximo vídeo" e do "inscreva-se" estavam em lugares onde o editor de tela final do YouTube não as
+  aceitava direito. Seguem agora o print do dono: vídeo 616×346 em (1086, 251), círculo de 290 px em (906, 627), rótulo ao lado, sem sobreposição
+  (`TelaFinal` em `quadros-h.tsx`). Vale para o clássico também (mesmo componente).

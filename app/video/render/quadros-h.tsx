@@ -109,7 +109,8 @@ export function PainelDividido({ cartao, largura, altura }: { cartao: string | n
   );
 }
 
-/** Tela final (12 s): pergunta à esquerda, zonas do vídeo sugerido e do "inscrever-se" à direita. */
+/** Tela final (12 s): pergunta à esquerda, zonas do vídeo sugerido e do "inscrever-se" à direita. As zonas seguem onde o editor de tela final do YouTube
+ *  de fato aceita os elementos (print do dono, 2026-12-10): vídeo 616×346 em (1086, 251) e círculo do "inscrever-se" de 290 px em (906, 627), sem sobreposição. */
 export function TelaFinal({ grade, pergunta, dominio, transparente }: { grade: string; pergunta: string; dominio: string; /** Estilo TV: fundo translúcido sobre o trailer, em vez do fundo opaco. */ transparente?: boolean }) {
   const tam = pergunta.length > 60 ? 68 : 84;
   return (
@@ -121,9 +122,9 @@ export function TelaFinal({ grade, pergunta, dominio, transparente }: { grade: s
         <div style={{ display: "flex", marginTop: 26, fontFamily: INTER, fontWeight: 600, fontSize: 32, color: COR.corpo }}>Comenta aqui embaixo</div>
       </div>
       <div style={{ position: "absolute", left: 120, top: 960, display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 28, color: COR.apagado }}>{dominio}</div>
-      <div style={{ position: "absolute", left: 1000, top: 240, width: 800, height: 450, border: `2px solid ${COR.linhaSuave}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>PRÓXIMO VÍDEO</div>
-      <div style={{ position: "absolute", left: 1000, top: 760, width: 200, height: 200, borderRadius: 100, border: `2px solid ${COR.linhaSuave}`, display: "flex" }} />
-      <div style={{ position: "absolute", left: 1230, top: 838, display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>INSCREVA-SE</div>
+      <div style={{ position: "absolute", left: 1086, top: 251, width: 616, height: 346, border: `2px solid ${COR.linhaSuave}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>PRÓXIMO VÍDEO</div>
+      <div style={{ position: "absolute", left: 906, top: 627, width: 290, height: 290, borderRadius: 145, border: `2px solid ${COR.linhaSuave}`, display: "flex" }} />
+      <div style={{ position: "absolute", left: 1230, top: 760, display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 24, color: COR.apagado }}>INSCREVA-SE</div>
     </div>
   );
 }
@@ -161,20 +162,20 @@ export function FaixaNome({ nome, credito, icone }: { nome: string; credito?: st
   );
 }
 
-/** Selos do lançamento (à direita): caixa com a data ("12 DEZ") e chips das plataformas, até 5 (o resto vira "+N"). */
+/** Selos do lançamento (à direita, no alto abaixo da marca: o canto inferior direito é ocupado pela logo do YouTube): caixa com a data ("12 DEZ") e chips das plataformas, até 5 (o resto vira "+N"). */
 export function SelosLancamento({ data, plataformas }: { data?: string | null; plataformas: string[] }) {
   const max = 5;
   const chips = plataformas.length > max ? [...plataformas.slice(0, max - 1), `+${plataformas.length - (max - 1)}`] : plataformas;
   return (
     <div style={{ display: "flex", position: "relative", width: W, height: H }}>
       {data && (
-        <div style={{ position: "absolute", right: 64, top: 846, height: 88, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 24px", backgroundColor: "rgba(6,8,7,0.88)", borderLeft: `8px solid ${COR.destaque}` }}>
+        <div style={{ position: "absolute", right: 64, top: 96, height: 88, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 24px", backgroundColor: "rgba(6,8,7,0.88)", borderLeft: `8px solid ${COR.destaque}` }}>
           <div style={{ display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 18, letterSpacing: 3, color: COR.destaque }}>LANÇAMENTO</div>
           <div style={{ display: "flex", fontFamily: ANTON, fontSize: 52, lineHeight: 1, color: COR.texto }}>{caixa(data)}</div>
         </div>
       )}
       {chips.length > 0 && (
-        <div style={{ position: "absolute", right: 64, top: 944, height: 56, display: "flex", flexDirection: "row" }}>
+        <div style={{ position: "absolute", right: 64, top: 196, height: 56, display: "flex", flexDirection: "row" }}>
           {chips.map((c, i) => (
             <div key={i} style={{ display: "flex", alignItems: "center", marginLeft: i ? 8 : 0, padding: "0 18px", backgroundColor: COR.destaque, color: COR.sobreDestaque, fontFamily: MONO, fontWeight: 700, fontSize: 26 }}>{caixa(c)}</div>
           ))}

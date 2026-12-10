@@ -192,7 +192,7 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
     const palavrasParte: Palavra[] = [];
     for (const v of parte.vozes) for (const w of palavrasDaFala(v.id, v.dur)) palavrasParte.push({ texto: w.texto, ini: w.ini + v.ini, fim: w.fim + v.ini });
     let ass: string | undefined;
-    if (palavrasParte.length) {
+    if (MARCA.video.longo.tv.legenda && palavrasParte.length) {
       ass = `parte${k}.ass`;
       await writeFile(join(dir, ass), gerarAss(palavrasParte, { tela: "horizontal", tamanho: TV.legenda.tamanho, margemV: TV.legenda.margemV, termos: parte.bloco !== undefined && r.blocos[parte.bloco].jogo ? [r.blocos[parte.bloco].jogo!] : [] }));
     }
