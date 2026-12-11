@@ -1,7 +1,7 @@
 // NÚCLEO (copiar igual para outro site; o que é do site fica em app/marca.ts)
 // Gerador do vídeo horizontal no estilo "programa de TV" (docs/video-formato-tv.md): voz por fala (a mesma do clássico), linha do
 // tempo própria (`planoTV`), trailer em tela cheia com o som original sob a voz (curva de ganho calculada), sem música de fundo,
-// sem legenda queimada (sai um .srt), faixa do nome e selos de data/plataformas. Chamado por `gerarLongo` quando `estilo === "tv"`.
+// com legenda queimada (e .srt), contador, cartão do número, transições (flash/tremida), barra de progresso, faixa do nome e selos. Chamado por `gerarLongo` quando `estilo === "tv"`.
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -9,17 +9,17 @@ import sharp from "sharp";
 import { MARCA } from "~/marca";
 import { gerarAss, palavrasDoAlinhamento, type Palavra } from "../../../scripts/video/ass";
 import { comandoEfeitos, type EventoEfeito } from "../../../scripts/video/efeitos";
-import { comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoTrilhaParte, comandoVozGlobal, definirThreads, H, type CamadaPng } from "../../../scripts/video/horizontal";
+import { comandoCorteH, comandoDivididoH, comandoFundoH, comandoImagemH, comandoJuntarH, comandoMux, comandoParte, comandoTrilhaParte, comandoVozGlobal, definirThreads, H, segmentosTrilho, type CamadaPng } from "../../../scripts/video/horizontal";
 import { capitulosTV, comandoAudioTV, comandoMedirLufs, comandoTrailerGlobal, comFadeFinal, dataCurta, envelopeTrailer, ganhoDoTrailer, intervalosDeVoz, lerLufs, medidasTV, planoTV, TV, trailerMudo, type DuracoesVozTV, type TrailerInfo, type TrechoAudio } from "../../../scripts/video/horizontal-tv";
 import { ESTILOS } from "../../../scripts/video/musica";
 import { alinhamentoEscalado } from "../../../scripts/video/voz-windows";
 import { analisarTrailer } from "../fontes/steam.server";
 import { caminhoFfmpeg, rodar } from "../gerador.server";
-import { jpgKenBurns, pngCartaoH, pngFaixaNome, pngFundoGrade, pngHud, pngPainelDividido, pngSelos, pngSting, pngTelaFinal, pngVinhetaTexto } from "../render/quadros-h.server";
+import { jpgKenBurns, pngCartaoH, pngCartaoNumero, pngFaixaNome, pngFundoGrade, pngHud, pngPainelDividido, pngPalavraGigante, pngPreviaTexto, pngSelos, pngSting, pngsTrilho, pngTelaFinal, pngVinhetaEscura, pngVinhetaTexto } from "../render/quadros-h.server";
 import { falasComId } from "./cortes";
 import { miniaturasDoLongo, vozesDoLongo, type PacoteLongo, type ResultadoLongo } from "./gerador-longo.server";
 import { srtDasPalavras } from "./legenda-srt";
-import type { RoteiroLongo } from "./roteiro-longo";
+import { textoDaPrevia, type RoteiroLongo } from "./roteiro-longo";
 import { textoYoutube } from "./youtube-texto";
 
 const NOMES_MES = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
@@ -121,9 +121,23 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
   await salvar("vinheta-texto.png", await pngVinhetaTexto(nomePrograma, r.tipo === "lista" && tituloLista ? (tituloLista.length > 64 ? `${tituloLista.slice(0, 63).trimEnd()}…` : tituloLista) : `Edição ${r.edicao} · ${periodoExtenso(r.periodo.ini, r.periodo.fim)}`));
   await salvar("tela-final.png", await pngTelaFinal(r.pergunta, MARCA.dominio, { transparente: true }));
   await salvar("hud-logo.png", await pngHud(0, 0, false));
+  // Elementos do vídeo clássico (pedido do dono, 2026-12-10): vinheta nas bordas, barra de progresso com os capítulos, cartão do número
+  // e contador "#N DE T" no canto de cada bloco.
+  await salvar("vinheta-escura.png", await pngVinhetaEscura());
+  const trilho = await pngsTrilho(segmentosTrilho(caps, plano.total));
+  await salvar("trilho-fundo.png", trilho.fundo);
+  await salvar("trilho-fendas.png", trilho.fendas);
+  // CTAs de retenção (como as prévias do clássico): no começo ("fique até o final") e no meio ("ainda vem"), sobre o trailer.
+  const [rotuloMeio, tituloMeio] = textoDaPrevia(r);
+  await salvar("cta-inicio.png", await pngPreviaTexto("Fique até o final", r.tipo === "resumo" ? "O #1 da semana" : r.lista?.ranking ? "O #1 da lista" : "O melhor por último"));
+  await salvar("cta-meio.png", await pngPreviaTexto(rotuloMeio, tituloMeio));
+  const blocoDoMeio = r.blocos.length >= 3 ? Math.floor(r.blocos.length / 2) : -1;
+  const totalItens = r.tipo === "resumo" ? Math.max(...r.blocos.map((x) => x.posicao)) : r.blocos.length;
   const anoAtual = Number(r.periodo.fim.slice(0, 4)) || new Date().getFullYear();
   const temSelos: boolean[] = [];
   for (const [i, b] of r.blocos.entries()) {
+    await salvar(`numero-${i}.png`, await pngCartaoNumero(b.posicao, b.titulo_curto, b.status));
+    await salvar(`hud-${i}.png`, await pngHud(b.posicao, totalItens));
     await salvar(`faixa-${i}.png`, await pngFaixaNome(b.jogo || b.titulo_curto, b.materiais?.credito));
     const l = b.fatos?.lancamento;
     const data = l?.data ? dataCurta(l.ano ? `${l.data}/${l.ano}` : l.data, anoAtual) : null;
@@ -142,7 +156,7 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
   };
   fase("quadros");
 
-  // 4) Partes: uma passada por parte (sem legenda, sem câmera, sem flash, sem trilho).
+  // 4) Partes: uma passada por parte (legenda, tremida, flash, trilho e camadas).
   const partesMp4: string[] = [];
   const feitas: number[] = [];
   const eventos: EventoEfeito[] = [];
@@ -170,11 +184,30 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
     }
     // Camadas por tipo de parte: só a marca no canto, a faixa do nome e os selos (nada piscando).
     const camadas: CamadaPng[] = [];
-    if (parte.tipo === "gancho" || parte.tipo === "desfile" || parte.tipo === "bloco" || parte.tipo === "fechamento") camadas.push({ arquivo: "hud-logo.png" });
+    const tremidas: number[] = [];
+    // CTA do começo: no gancho, depois de o locutor abrir. CTA do meio: no fim do bloco anterior ao do meio.
+    if (parte.tipo === "gancho" && parte.dur >= 4) {
+      const ini = Math.min(1.2, parte.dur - 3);
+      camadas.push({ arquivo: "cta-inicio.png", ini, fim: ini + 2.4, fadeIn: 0.25, fadeOut: 0.3 });
+      eventos.push({ t: parte.ini + ini, tipo: "subida" });
+    }
+    if (parte.tipo === "bloco" && parte.bloco === blocoDoMeio - 1) {
+      const ini = Math.max(2, parte.dur - 2.9);
+      camadas.push({ arquivo: "cta-meio.png", ini, fim: ini + 2.4, fadeIn: 0.25, fadeOut: 0.3 });
+      eventos.push({ t: parte.ini + ini, tipo: "subida" });
+    }
+    if (parte.tipo === "gancho" || parte.tipo === "desfile" || parte.tipo === "bloco" || parte.tipo === "fechamento") camadas.push({ arquivo: "vinheta-escura.png" });
+    if (parte.tipo === "gancho" || parte.tipo === "desfile" || parte.tipo === "fechamento") camadas.push({ arquivo: "hud-logo.png" });
     if (parte.tipo === "vinheta") camadas.push({ arquivo: "vinheta-texto.png", ini: 0.2, fadeIn: 0.3, y: "24*pow(1-min(max((t-0.2)/0.4,0),1),3)" });
     if (parte.tipo === "telaFinal") camadas.push({ arquivo: "tela-final.png", fadeIn: 0.4 });
     if (parte.tipo === "bloco") {
       const i = parte.bloco!;
+      // Cartão do número (1,6 s, entra da esquerda) e, depois dele, o contador no alto à esquerda (a marca fica sozinha até lá).
+      camadas.push({ arquivo: "hud-logo.png", ini: 0, fim: 1.6 });
+      camadas.push({ arquivo: `numero-${i}.png`, ini: 0, fim: 1.6, fadeIn: 0.2, fadeOut: 0.25, x: "-160*pow(1-min(t/0.35,1),3)" });
+      camadas.push({ arquivo: `hud-${i}.png`, ini: 1.6, fadeIn: 0.2 });
+      eventos.push({ t: Math.max(0, parte.ini - 0.2), tipo: "whoosh" }, { t: parte.ini + 0.02, tipo: "impacto" });
+      tremidas.push(0.02);
       const f = parte.janelas?.faixa;
       if (f) {
         camadas.push({ arquivo: `faixa-${i}.png`, ini: f[0], fim: f[1], fadeIn: 0.2, fadeOut: 0.3, x: `-80*pow(1-min(max((t-${f[0].toFixed(3)})/0.35,0),1),3)` });
@@ -196,8 +229,24 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
       ass = `parte${k}.ass`;
       await writeFile(join(dir, ass), gerarAss(palavrasParte, { tela: "horizontal", tamanho: TV.legenda.tamanho, margemV: TV.legenda.margemV, termos: parte.bloco !== undefined && r.blocos[parte.bloco].jogo ? [r.blocos[parte.bloco].jogo!] : [] }));
     }
+    // Palavra gigante: o 1º ano (19xx/20xx) que a fala diz no bloco, fora da tela dividida (o trailer ocupa só a esquerda nela).
+    if (parte.tipo === "bloco") {
+      const emDividido = (t: number) => parte.visuais.some((v) => v.tipo === "dividido" && t >= v.ini - 0.2 && t <= v.ini + v.dur);
+      const w = palavrasParte.find((x) => x.ini >= 1.8 && /^(19|20)\d\d$/.test(x.texto.replace(/[^0-9]/g, "")) && !emDividido(x.ini));
+      if (w) {
+        await salvar(`palavra-${k}.png`, await pngPalavraGigante(w.texto.replace(/[^0-9]/g, "")));
+        camadas.push({ arquivo: `palavra-${k}.png`, ini: w.ini, fim: w.ini + 0.75, fadeIn: 0.06, fadeOut: 0.14, y: `-40*pow(1-min(max((t-${w.ini.toFixed(3)})/0.18,0),1),2)` });
+        tremidas.push(w.ini);
+        eventos.push({ t: parte.ini + w.ini, tipo: "pop" });
+      }
+    }
+    // Transições: flash branco de 2 quadros em cada troca de visual (menos na vinheta e na tela final).
+    const flashes = parte.tipo === "vinheta" || parte.tipo === "telaFinal" ? [] : parte.visuais.filter((v) => v.ini > 0).map((v) => v.ini);
+    const comTrilho = parte.tipo === "vinheta" || parte.tipo === "bloco" || parte.tipo === "fechamento";
     const saidaParte = `parte${k}.mp4`;
-    await ffParte(comandoParte({ clips, dur: parte.dur, camadas, ass, faixaVinheta: parte.tipo === "sting" || parte.tipo === "vinheta", saida: saidaParte, leve: p.leve }));
+    await ffParte(
+      comandoParte({ clips, dur: parte.dur, camadas, ass, faixaVinheta: parte.tipo === "sting" || parte.tipo === "vinheta", trilho: comTrilho ? { fundo: "trilho-fundo.png", fendas: "trilho-fendas.png", iniGlobal: parte.ini, total: plano.total } : undefined, camera: { tremidas, socos: [] }, flashes, saida: saidaParte, leve: p.leve }),
+    );
     for (const c of clips) await rm(join(dir, c), { force: true });
     if (!pronta) await writeFile(join(dir, `parte${k}.ok`), "ok");
     feitas.push(k);

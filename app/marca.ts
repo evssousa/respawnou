@@ -181,14 +181,14 @@ export const MARCA = {
       /** Estilo "programa de TV" (docs/video-formato-tv.md): nomes do programa por tipo, despedida falada e tetos de trailer. */
       tv: {
         nomes: { resumo: "Resumo da semana", lista: "Lista", mes: "Lançamentos do mês" },
-        despedida: "Obrigado por assistir e até o próximo programa.",
+        despedida: "Obrigado por assistir e até o próximo vídeo.",
         /** Parte mínima de cada bloco com o locutor falando (o resto é trailer com som) e pausa máxima só de trailer (s). */
         fracaoVozMin: 0.6,
         pausaMaxS: 10,
         /** Tela dividida (trailer + cartão de informação) em 1 fala de cada bloco: quebra o trailer corrido (direitos) e mostra o dado. */
         dividido: true,
-        // Legenda queimada: desligada a pedido do dono (2026-12-10, "não ficou legal"). O .srt continua sendo gerado.
-        legenda: false,
+        // Legenda queimada (palavra por palavra): ligada de novo a pedido do dono (2026-12-10). O .srt também é gerado.
+        legenda: true,
       },
       /** Fechamento falado e na tela do corte vertical (gerado 1 vez; depois vem do cache). */
       fechamentoCorte: "Essa saiu no resumo da semana. Vídeo completo no canal.",

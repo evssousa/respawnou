@@ -221,7 +221,7 @@ Duração esperada: Resumo de 7 blocos de ~75 palavras ≈ 6 min (o mesmo crédi
 - `config.ts`/`config.server.ts`: `estiloYoutube: "classico" | "tv"` (padrão "classico"), `trailerSobVoz: -22 | -18 | -14`
   (padrão −18), lidos com validação como os outros campos.
 - `marca.ts` `video.longo.tv`: `{ nomes: { resumo: "Resumo da semana", lista: "Lista", mes: "Lançamentos do mês" },
-  despedida: "Obrigado por assistir e até o próximo programa.", fracaoVozMin: 0.6, pausaMaxS: 10 }`.
+  despedida: "Obrigado por assistir e até o próximo vídeo.", fracaoVozMin: 0.6, pausaMaxS: 10 }`.
 
 **Pronto quando:** `npm run typecheck` passa; `roteiro-longo.teste.ts`, `cortes.teste.ts`, `editor-longo.teste.ts` passam
 sem mudança de resultado para roteiros sem `estilo`; caso novo em `cortes.teste.ts`: roteiro TV dá as **mesmas chaves** de voz
@@ -569,3 +569,6 @@ Silver Palace mostrava a Lara. Causa: na Lista, `materiaisDoBloco` completava as
 Regra agora (`fila-longo.server.ts`, `materiaisDoBloco`): imagem na tela só se for do próprio jogo: página da Steam (appid) ou matéria que fala só dele (Resumo).
 Na Lista, as fotos do artigo não viram imagem de vídeo (continuam só como arte candidata da miniatura). Sem trailer e sem imagem do jogo, o item cai no fundo
 de grade. Vale para o clássico e para o TV (mesma função). O estilo TV já usava só o trailer do próprio bloco.
+
+## Elementos do clássico trazidos para o TV (2026-12-10, pedido do dono)
+Depois de ver `video-do-painel.mp4`: **legenda queimada de volta** (`tv.legenda: true`), **cartão do número** (#N + nome, 1,6 s) e **contador "#N DE T"** no alto à esquerda, **flash** em cada troca de visual, **tremida** na entrada do bloco, **palavra gigante** quando a fala diz um ano, **vinheta escura** nas bordas, **barra de progresso** com capítulos no rodapé, sons de entrada, e **CTAs de retenção** na tela (começo: "Fique até o final / O #1 da semana" no gancho; meio: "Ainda vem" no fim do bloco anterior ao do meio, com 3+ itens). A faixa do nome passou a entrar em 1,7 s (depois do cartão). Despedida falada: "...até o próximo vídeo." CTA falado (locutor) ainda não existe: exigiria mudar o prompt do Gemini.

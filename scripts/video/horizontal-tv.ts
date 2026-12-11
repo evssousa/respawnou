@@ -28,7 +28,8 @@ export const TV = {
   pausaLongaS: 4.5,
   /** Pula logos e classificação indicativa do começo do trailer. */
   pularInicioS: 4,
-  faixaIni: 0.3,
+  /** A faixa do nome entra depois do cartão do número (1,6 s). */
+  faixaIni: 1.7,
   faixaS: 4,
   fechamentoClipeS: 3,
   /** O locutor fala quase até o fim do fechamento (trailer baixo até a tela final). */
@@ -326,13 +327,13 @@ export function planoTV(r: RoteiroLongo, d: DuracoesVozTV, trailers: TrailerInfo
     const semTrailer = t.dur <= 0;
     const destaque = i === alvo;
     let p = semTrailer
-      ? { abre: 1, fecha: 2, pausaCurta: 0.6, pausaLonga: 0.6, entre: 0.35 }
+      ? { abre: 1.7, fecha: 2, pausaCurta: 0.6, pausaLonga: 0.6, entre: 0.35 }
       : { abre: destaque ? TV.abreDestaqueS : TV.abreS, fecha: Math.min(destaque ? TV.fechaDestaqueS : TV.fechaS, o.pausaMaxS), pausaCurta: TV.pausaCurtaS, pausaLonga: TV.pausaLongaS, entre: TV.pausaFraseS };
     let lay = layoutBloco(b, db, p);
     // Teto de trailer: a narração cobre pelo menos `fracaoVozMin` do bloco. Encolhe o fim, depois as pausas, depois a abertura.
     const passos: Partial<typeof p>[] = semTrailer
       ? []
-      : [{ fecha: 2.5 }, { pausaLonga: TV.pausaCurtaS }, { pausaCurta: 1, pausaLonga: 1.5 }, { abre: 1.2 }];
+      : [{ fecha: 2.5 }, { pausaLonga: TV.pausaCurtaS }, { pausaCurta: 1, pausaLonga: 1.5 }, { abre: 1.8 }];
     for (const mudanca of passos) {
       if (lay.falado / lay.dur >= o.fracaoVozMin) break;
       p = { ...p, ...Object.fromEntries(Object.entries(mudanca).map(([k, v]) => [k, Math.min(v as number, p[k as keyof typeof p] as number)])) } as typeof p;
