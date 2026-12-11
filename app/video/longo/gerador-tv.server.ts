@@ -129,7 +129,6 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
   await salvar("trilho-fendas.png", trilho.fendas);
   // CTAs de retenção (como as prévias do clássico): no começo ("fique até o final") e no meio ("ainda vem"), sobre o trailer.
   const [rotuloMeio, tituloMeio] = textoDaPrevia(r);
-  await salvar("cta-inicio.png", await pngPreviaTexto("Fique até o final", r.tipo === "resumo" ? "O #1 da semana" : r.lista?.ranking ? "O #1 da lista" : "O melhor por último"));
   await salvar("cta-meio.png", await pngPreviaTexto(rotuloMeio, tituloMeio));
   const blocoDoMeio = r.blocos.length >= 3 ? Math.floor(r.blocos.length / 2) : -1;
   const totalItens = r.tipo === "resumo" ? Math.max(...r.blocos.map((x) => x.posicao)) : r.blocos.length;
@@ -185,12 +184,7 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
     // Camadas por tipo de parte: só a marca no canto, a faixa do nome e os selos (nada piscando).
     const camadas: CamadaPng[] = [];
     const tremidas: number[] = [];
-    // CTA do começo: no gancho, depois de o locutor abrir. CTA do meio: no fim do bloco anterior ao do meio.
-    if (parte.tipo === "gancho" && parte.dur >= 4) {
-      const ini = Math.min(1.2, parte.dur - 3);
-      camadas.push({ arquivo: "cta-inicio.png", ini, fim: ini + 2.4, fadeIn: 0.25, fadeOut: 0.3 });
-      eventos.push({ t: parte.ini + ini, tipo: "subida" });
-    }
+    // CTA do meio: no fim do bloco anterior ao do meio (o do começo foi tirado a pedido do dono, 2026-12-10).
     if (parte.tipo === "bloco" && parte.bloco === blocoDoMeio - 1) {
       const ini = Math.max(2, parte.dur - 2.9);
       camadas.push({ arquivo: "cta-meio.png", ini, fim: ini + 2.4, fadeIn: 0.25, fadeOut: 0.3 });
@@ -224,6 +218,15 @@ export async function gerarLongoTV(p: PacoteLongo, dir: string, o: { log?: (m: s
     // Legenda queimada (pedido do dono, 2026-12-10): palavra por palavra, menor e acima da faixa do nome e dos selos (base em y 840).
     const palavrasParte: Palavra[] = [];
     for (const v of parte.vozes) for (const w of palavrasDaFala(v.id, v.dur)) palavrasParte.push({ texto: w.texto, ini: w.ini + v.ini, fim: w.fim + v.ini });
+    // A voz do gancho nasce no sting (1 s) e passa para o gancho: a legenda do gancho recebe as palavras que sobram do sting, com o tempo deslocado.
+    const anterior = k > 0 ? plano.partes[k - 1] : undefined;
+    if (parte.tipo === "gancho" && anterior?.tipo === "sting") {
+      for (const v of anterior.vozes) for (const w of palavrasDaFala(v.id, v.dur)) {
+        const ini = w.ini + v.ini - anterior.dur;
+        const fim = w.fim + v.ini - anterior.dur;
+        if (fim > 0.05) palavrasParte.push({ texto: w.texto, ini: Math.max(0, ini), fim });
+      }
+    }
     let ass: string | undefined;
     if (MARCA.video.longo.tv.legenda && palavrasParte.length) {
       ass = `parte${k}.ass`;
