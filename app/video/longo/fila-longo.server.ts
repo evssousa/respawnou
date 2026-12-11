@@ -699,8 +699,8 @@ async function montarLongo(l: Longo): Promise<void> {
     // Roteiro mudou desde a última tentativa: as partes montadas não servem mais.
     const cfg = await lerConfig();
     const tv = roteiro.estilo === "tv";
-    // No estilo TV o nível do trailer sob a voz também invalida as partes (muda o áudio e o plano de cortes); o clássico mantém o hash de sempre.
-    const hash = createHash("sha1").update("montagem-3").update(JSON.stringify(roteiro)).update(JSON.stringify({ ...v.eleven, chave: "", cacheDir: "" })).update(tv ? `tv-${cfg.trailerSobVoz}` : "").digest("hex");
+    // No estilo TV (tv2 = elementos do clássico, 2026-12-10: trocar o número invalida partes antigas) o nível do trailer sob a voz também invalida as partes (muda o áudio e o plano de cortes); o clássico mantém o hash de sempre.
+    const hash = createHash("sha1").update("montagem-3").update(JSON.stringify(roteiro)).update(JSON.stringify({ ...v.eleven, chave: "", cacheDir: "" })).update(tv ? `tv2-${cfg.trailerSobVoz}` : "").digest("hex");
     if ((await readFile(join(dir, "roteiro.hash"), "utf8").catch(() => "")) !== hash) await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, "roteiro.hash"), hash);
