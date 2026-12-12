@@ -19,8 +19,54 @@ export interface SourceMedia {
 
 export const emptyMedia = (): SourceMedia => ({ images: [], videos: [], links: [] });
 
-// Imagens que não servem: ícones, logos, avatares, emojis, pixels de rastreio, anúncios.
-const BAD_IMAGE = /sprite|icon|logo|avatar|placeholder|1x1|pixel|emoji|smiley|gravatar|badge|banner-ad|doubleclick|\/ads?\//i;
+// Imagens que não servem: ícones, logos, avatares, fotos de autor, emojis, pixels de rastreio, anúncios.
+const BAD_IMAGE = /sprite|icon|logo|avatar|author|byline|headshot|mugshot|placeholder|1x1|pixel|emoji|smiley|gravatar|badge|banner-ad|doubleclick|\/ads?\//i;
+
+// Blocos que ficam dentro da página (às vezes no meio do texto) e não são da matéria: ofertas, "leia mais", autor, newsletter.
+// Comparado com o começo de cada classe (ou o id) do bloco.
+const JUNK_BLOCK = /^(hawk|recirc|related|newsletter|author|byline|sidebar|promo|sponsor|advert|affiliate|comments?|trending|recommended|popular-box|deal-widget|deals|more-from|read-?more)([-_]|$)/i;
+
+/** Tira do HTML os blocos acima, com tudo o que há dentro (conta as aberturas e fechamentos da mesma tag). */
+export function stripJunkBlocks(html: string): string {
+  const cuts: [number, number][] = [];
+  let open: { tag: string; start: number; depth: number } | null = null;
+  for (const m of html.matchAll(/<(\/?)(div|aside|section|figure|ul)\b([^>]*)>/gi)) {
+    const [whole, close, name, attrs] = m;
+    const tag = name.toLowerCase();
+    if (open) {
+      if (tag !== open.tag) continue;
+      open.depth += close ? -1 : 1;
+      if (open.depth === 0) {
+        const end = m.index + whole.length;
+        // Segurança: um bloco que é quase a página inteira é o invólucro dela (ex.: "sidebar-layout"), não lixo.
+        if (end - open.start < html.length * 0.5) cuts.push([open.start, end]);
+        open = null;
+      }
+    } else if (!close) {
+      const names = `${attr(attrs, "class")} ${attr(attrs, "id")}`.split(/\s+/).filter(Boolean);
+      if (/\bdata-mrf-recirculation\b/i.test(attrs) || names.some((n) => JUNK_BLOCK.test(n))) open = { tag, start: m.index, depth: 1 };
+    }
+  }
+  let out = "";
+  let from = 0;
+  for (const [a, b] of cuts) {
+    out += html.slice(from, a) + " ";
+    from = b;
+  }
+  return out + html.slice(from);
+}
+
+/** O `div` do corpo do texto, quando o site o marca (sites da Future: PC Gamer, GamesRadar). Depois dele vêm os "mais lidos". */
+function articleBody(html: string): string | null {
+  const start = html.search(/<div\b[^>]*\bid=["']article-body["']/i);
+  if (start < 0) return null;
+  let depth = 0;
+  for (const m of html.slice(start).matchAll(/<(\/?)div\b[^>]*>/gi)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return html.slice(start, start + m.index + m[0].length);
+  }
+  return null;
+}
 
 /** Domínios aceitos como link externo "oficial" (além das próprias fontes). */
 const OFFICIAL = [
@@ -67,12 +113,16 @@ export function mediaFromHtml(html: string, opts: { onlyArticle?: boolean } = {}
 
   if (opts.onlyArticle) {
     doc = doc.replace(/<(nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, " ");
+    const body = articleBody(doc);
     const article = doc.match(/<article\b[\s\S]*?<\/article>/i);
-    if (article && article[0].length > 2000) doc = article[0];
+    if (body && body.length > 2000) doc = body;
+    else if (article && article[0].length > 2000) doc = article[0];
   }
+  doc = stripJunkBlocks(doc);
 
   for (const m of doc.matchAll(/<img\b[^>]*>/gi)) {
     const tag = m[0];
+    if (/author|avatar|byline/i.test(`${attr(tag, "class")} ${attr(tag, "alt")}`)) continue;
     const srcset = attr(tag, "srcset") || attr(tag, "data-srcset");
     // No srcset, a última opção costuma ser a maior.
     const fromSet = srcset ? srcset.split(",").map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop() : "";
