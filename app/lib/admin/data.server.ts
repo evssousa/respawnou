@@ -266,7 +266,7 @@ export async function addFeed(name: string, url: string, weight: number) {
 
 // ───────────── Configurações ─────────────
 
-export const SETTING_KEYS = ["robot_enabled", "posts_per_day", "robot_sections", "robot_min_words", "robot_start_hour", "robot_end_hour"] as const;
+export const SETTING_KEYS = ["robot_enabled", "posts_per_day", "news_per_day", "robot_sections", "robot_min_words", "robot_start_hour", "robot_end_hour"] as const;
 
 export async function getSettings() {
   const rows = await query<{ name: string; value: unknown }>("SELECT name, value FROM settings");
@@ -274,6 +274,7 @@ export async function getSettings() {
   return {
     robot_enabled: get("robot_enabled", false),
     posts_per_day: get("posts_per_day", 4),
+    news_per_day: get("news_per_day", 2),
     robot_sections: get<string[]>("robot_sections", ["noticias"]),
     robot_min_words: get("robot_min_words", 350),
     robot_start_hour: get("robot_start_hour", 8),

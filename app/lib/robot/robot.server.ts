@@ -38,6 +38,8 @@ const TZ = "America/Sao_Paulo";
 interface Settings {
   enabled: boolean;
   postsPerDay: number;
+  /** Teto das matérias reescritas da fila de fontes (promoções, consenso, compilações e guias não contam). */
+  newsPerDay: number;
   sections: string[];
   minWords: number;
   /** Janela do dia (horário de Brasília) em que o robô publica. */
@@ -51,6 +53,7 @@ async function settings(): Promise<Settings> {
   return {
     enabled: get("robot_enabled", false),
     postsPerDay: get("posts_per_day", 4),
+    newsPerDay: get("news_per_day", 2),
     sections: get("robot_sections", ["noticias"]),
     minWords: get("robot_min_words", 300),
     startHour: get("robot_start_hour", 8),
@@ -755,6 +758,15 @@ export function publish(opts: PublishOptions = {}): Promise<JobResult> {
       if (!opts.dry) await markGuide(guide.gameId, result.reason);
     }
     if (opts.dry && opts.guide) return { status: "skipped", message: `Teste: nenhum guia gerado. ${tried.join(" · ") || "Nenhum jogo de PC saindo agora com requisitos mínimo e recomendado na Steam."}`, stats: { tried } };
+
+    if (!opts.force && !opts.dry) {
+      const [{ total }] = await query<{ total: number }>(
+        "SELECT COUNT(*) AS total FROM posts p WHERE p.origin = 'auto' AND p.published_at >= ? AND EXISTS (SELECT 1 FROM feed_items fi WHERE fi.post_id = p.id)",
+        [todayRangeUTC().start],
+      );
+      if (Number(total) >= cfg.newsPerDay)
+        return { status: "skipped", message: `Limite de matérias reescritas atingido (${total}/${cfg.newsPerDay}).${tried.length ? ` ${tried.join(" · ")}` : ""}`, stats: { tried } };
+    }
 
     const queue = await dropCovered(await rankedQueue(), Boolean(opts.dry));
     if (!queue.length) return { status: "skipped", message: `Fila vazia: nenhuma pauta nova.${tried.length ? ` ${tried.join(" · ")}` : ""}`, stats: { tried } };

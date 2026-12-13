@@ -67,8 +67,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
       description: metaOf(game, upcoming),
       path: `/jogos/${game.slug}`,
       image: game.image ?? undefined,
-      // Ficha só com dados fica fora do Google até ter matéria nossa ou ser liberada (app/lib/game-index.ts).
-      noindex: posts.length === 0 && !game.indexFrom,
+      // Ficha só com dados fica fora do Google até ter matéria nossa. A liberação por dados (games.index_from,
+      // app/lib/game-index.ts) está suspensa até o AdSense aprovar (2026-12).
+      noindex: posts.length === 0,
     }),
     {
       "script:ld+json": {
@@ -350,7 +351,7 @@ export default function GamePage({ loaderData }: Route.ComponentProps) {
         </section>
       )}
 
-      {(posts.length > 0 || game.indexFrom) && <AdSlot kind="horizontal" place="ficha-1" />}
+      {posts.length > 0 && <AdSlot kind="horizontal" place="ficha-1" />}
 
       <section className="flex flex-col gap-6">
         <SectionTitle code="ARQUIVOS DO JOGO" accent={`sobre ${game.name}`}>Tudo</SectionTitle>

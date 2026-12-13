@@ -293,10 +293,10 @@ export const mysqlRepo: Repo = {
   },
 
   async allGames() {
-    // Ficha entra no sitemap com matéria publicada OU quando foi liberada (games.index_from, ver app/lib/game-index.ts).
+    // Ficha entra no sitemap só com matéria publicada (games.index_from suspenso até o AdSense aprovar, ver routes/game.tsx).
     return (
       await query<GameRow>(
-        `SELECT ${GAME_COLS} FROM games g WHERE g.index_from IS NOT NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.game_id = g.id AND p.status = 'published' AND p.published_at <= UTC_TIMESTAMP()) ORDER BY name`,
+        `SELECT ${GAME_COLS} FROM games g WHERE EXISTS (SELECT 1 FROM posts p WHERE p.game_id = g.id AND p.status = 'published' AND p.published_at <= UTC_TIMESTAMP()) ORDER BY name`,
       )
     ).map(toGame);
   },

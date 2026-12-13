@@ -23,6 +23,7 @@ export async function action({ request }: Route.ActionArgs) {
   const values = {
     robot_enabled: f.get("robot_enabled") === "on",
     posts_per_day: int("posts_per_day", 0, 24),
+    news_per_day: int("news_per_day", 0, 24),
     robot_sections: f.getAll("robot_sections").map(String).filter((s) => ROBOT_SECTIONS.some((r) => r.slug === s)),
     robot_min_words: int("robot_min_words", 200, 1500),
     robot_start_hour: int("robot_start_hour", 0, 23),
@@ -63,6 +64,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
             <p className="text-xs text-muted">
               Horário de Brasília. Com a configuração atual, o intervalo mínimo entre matérias é de {gap} h. O Gemini grátis aguenta folgado até ~20 por dia.
             </p>
+            <Field label="Notícias reescritas por dia" hint="Teto das matérias feitas a partir de outros sites. Guias, consenso, promoções e compilações não entram nessa conta.">
+              <input name="news_per_day" type="number" min={0} max={24} defaultValue={s.news_per_day} className={`${inputCls} max-w-32`} />
+            </Field>
             <Field label="Mínimo de palavras" hint="Matéria abaixo disso é reprovada e reescrita (o Anime Profile usa 350).">
               <input name="robot_min_words" type="number" min={200} max={1500} defaultValue={s.robot_min_words} className={`${inputCls} max-w-32`} />
             </Field>

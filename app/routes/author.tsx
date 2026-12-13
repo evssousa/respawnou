@@ -25,7 +25,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
       title: `${author.name}: ${author.tagline}`,
       description: author.about.slice(0, 155),
       path: `${url}${posts.page > 1 ? `?pagina=${posts.page}` : ""}`,
-      noindex: posts.total === 0,
+      noindex: true, // página curta: fora do Google (AdSense, 2026-12)
     }),
     {
       "script:ld+json": {
