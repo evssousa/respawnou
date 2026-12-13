@@ -125,10 +125,9 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
-- **Vídeo do YouTube no formato "programa de TV" (`video-formato-tv.md`):** TV0–TV6, TV8 e TV9 feitos em 2026-12-10 (o painel já escolhe o estilo em
-  Vídeos → Configuração; roteiro novo sai no tom de TV; o `.srt` fica no passo Publicar). Falta, na ordem: TV7 (ajustes de constantes pelo retorno do
-  dono; voz real com o OK dele), TV10 (1º vídeo real, "não listado": ligar o estilo TV, criar o Resumo e conferir o roteiro do Gemini), TV11
-  ("Lançamentos do mês"), TV12 (docs do módulo). Falta também conferir que o vídeo clássico ainda gera igual (renderizar 1 de ponta a ponta).
+- **Vídeo do YouTube no formato "programa de TV" (`video-formato-tv.md`): aprovado pelo dono em 2026-12-13** ("os vídeos ficaram bons"):
+  TV0–TV10 concluídos, sem ajustes pendentes. Falta, quando entrar no plano: TV11 ("Lançamentos do mês"), TV12 (docs do módulo) e
+  conferir que o vídeo clássico ainda gera igual (renderizar 1 de ponta a ponta).
 
 - **Locutor do YouTube (05/12):** `voiceYoutube` em Vídeos → Configuração (lista da ElevenLabs com amostra; sem a lista, campo voice_id). Vazio = voz de Notícias ou padrão.
 
@@ -234,20 +233,6 @@ Em ordem (atualizado em 2026-11-22):
     verificado.
 
 ## Pendências suas
-
-- **TV10, primeiro Resumo no estilo TV (2026-12-10, `video-formato-tv.md`):** passos 1 e 2 feitos por mim em produção: estilo "Programa de TV" ligado
-  na Configuração (−18 dB) e o **rascunho #16 (Resumo #6, 3 a 9/12, 7 itens, todos com vídeo da matéria; trocas a pedido: o guia do Xbox saiu e a Onimusha, 2 milhões de cópias, virou o nº 1; o Day of the Devs saiu e a atualização do GTA 6 virou o nº 2)** com roteiro escrito pelo Gemini, esperando
-  você. Falta: (3) abrir o rascunho em Vídeos → YouTube, ler/ajustar o roteiro e ouvir a voz por trecho (a montagem gasta ≈ 1.800+ créditos da
-  ElevenLabs; este tem 7 itens, então mais); (4) aprovar e assistir ao MP4; (5) subir como **não listado**, esperar "Verificações" (direitos) e só então
-  público. Anotar tempo de montagem e reivindicações (qual trailer, imagem ou música): se for música, "Som do trailer" = mais baixo/sem som naquele
-  item e montar de novo.
-
-- **Vídeo do YouTube, estilo TV (2026-12-10, `video-formato-tv.md`):** assistir e ouvir, de preferência com fone,
-  `scripts/video/saida/resumo-tv4/resumo.mp4` (versão com seu retorno: −18 dB, locutor até o fim, sem legenda queimada, tela dividida, selos no alto, tela final alinhada ao YouTube, sem trechos
-  repetidos) e dizer o que mudar (pausas do locutor, faixa do nome e selos, marca no canto). A voz é a do Windows (só teste).
-  As 9 perguntas do plano seguem as recomendações (você aceitou em 2026-12-10).
-
-- **Vídeo do YouTube (ajustes de 05/12):** no Resumo desta semana, ouvir a voz antes de montar (gasta crédito, a montagem reaproveita), conferir se está animada o bastante (energia em /admin/videos → Configuração deve estar em "Animada"; se ainda soar parada, o próximo passo é trocar de voz), olhar miniaturas e ouvir o final do vídeo montado.
 
 - **Alerta de disco (2026-12-03):** confirmar que o e-mail de teste "[VPS] Disco em 54% (limite 1%)" chegou em contato@respawnou.com.br (olhar o spam também).
 - **Instagram, Kirby (matéria 114), até 03/12 às 17:05 de Brasília:** ver no perfil se o post do feed existe; se não existir, "Postar agora" em `/admin/instagram` (o story saiu).

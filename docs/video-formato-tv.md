@@ -1,6 +1,8 @@
 # Vídeo do YouTube no formato "programa de TV" (estilo TV)
 
-Status: 🚧 **TV0–TV6 feitos (2026-12-10); parado no protótipo local para o dono assistir** (`scripts/video/saida/resumo-tv/resumo.mp4` e `resumo-tv-alto/resumo.mp4`). Decisões do dono: aceitou todas as recomendações das 9 perguntas. TV7 em diante só depois do retorno dele. Executar **TV0 → TV6 e parar**: o TV6 é um protótipo local (voz do Windows, 0 crédito)
+Status: ✅ **TV0–TV10 concluídos; o dono aprovou os vídeos em 2026-12-13.** Restam TV11 ("Lançamentos do mês") e TV12 (docs do módulo). Histórico da ordem original abaixo.
+
+Ordem original:
 para o dono assistir e ouvir **antes** de qualquer mudança no painel (mesma lógica do VH0). TV7 em diante só depois da
 aprovação dele. Base obrigatória: `docs/referencies-video-format/ANALISE.md` (a referência), `docs/video-horizontal.md`
 (o que existe: receita "clássica", VH0–VH13), `docs/modulo-video.md` (núcleo × do site). TV4 e TV5 rendem mais em
