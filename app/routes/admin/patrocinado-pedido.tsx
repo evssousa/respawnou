@@ -18,7 +18,7 @@ import { avisarCliente } from "~/patrocinado/avisos.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { cancelar, decidir, eventosDo, linkDoPedido, pedidoPorId, reabrir, type Acao } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, lerReais, precoCentavos, quandoBR, somarExtras } from "~/patrocinado/precos";
-import { anteciparFim, conciliar, retirar, varrer } from "~/patrocinado/publicar.server";
+import { anteciparFim, conciliar, despublicar, retirar, varrer } from "~/patrocinado/publicar.server";
 import { carregarPrecos } from "~/patrocinado/precos.server";
 import { textoDaSituacao } from "~/patrocinado/textos";
 import { Copiar } from "~/patrocinado/ui";
@@ -37,7 +37,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const urlMateria = post ? `/${post.section}/${post.slug}` : null;
   const msg = new URL(request.url).searchParams.get("ok");
   const boosts = (await boostsDoPedido(p.id).catch(() => [])).map((b) => ({ ...b, estado: estadoDoBoost(b) }));
-  return { p, boosts, eventos, link, urlMateria, postStatus: post?.status ?? null, texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
+  return { p, boosts, eventos, link, urlMateria, postStatus: post?.status ?? null, despublicada: post?.status === "archived" && (p.status === "pago" || p.status === "no_ar"), texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
 }
 
 const OK: Record<string, string> = {
@@ -47,6 +47,8 @@ const OK: Record<string, string> = {
   cancelar: "Pedido cancelado.",
   reabrir: "Pedido reaberto com novo prazo.",
   retirar: "Matéria tirada do ar e pedido encerrado.",
+  despublicar: "Matéria despublicada. O pedido continua valendo; é só republicar quando quiser.",
+  republicar: "Matéria de volta ao ar.",
   antecipar: "Fim antecipado: a matéria já saiu do site e do sitemap. A varredura (a cada 30 min, ou o botão abaixo) encerra o pedido e manda o e-mail ao cliente.",
   varrer: "Varredura feita: prazos, pagamentos, agendadas e vencidas conferidos.",
   extra_adiar: "Extra adiado para a próxima vaga livre (24 h a partir de agora).",
@@ -81,6 +83,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   else if (intent === "reabrir") erro = await reabrir(id);
   else if (intent === "retirar") await retirar(id, "manual");
   else if (intent === "antecipar") erro = await anteciparFim(id);
+  else if (intent === "despublicar" || intent === "republicar") erro = await despublicar(id, intent === "despublicar");
   else if (intent === "varrer") {
     await varrer();
     return volta("varrer");
@@ -513,7 +516,8 @@ function Situacao({ d }: { d: D }) {
       {(p.status === "pago" || p.status === "no_ar") && (
         <Card title="Publicação">
           <div className="flex flex-col gap-3 text-sm">
-            {d.urlMateria && (
+            {d.despublicada && <p className="font-bold text-paper">Matéria despublicada: ninguém consegue abrir. O pedido continua valendo e o prazo segue contando.</p>}
+            {d.urlMateria && !d.despublicada && (
               <a href={d.urlMateria} target="_blank" rel="noopener" className="font-mono text-xs font-bold text-acc hover:text-paper">
                 VER MATÉRIA ↗
               </a>
@@ -521,14 +525,21 @@ function Situacao({ d }: { d: D }) {
             <p className="text-body">
               Publicada em {quandoBR(p.publishAt ?? p.paidAt)} · {p.liveUntil ? `sai do ar em ${diaBR(p.liveUntil)}` : "permanente"}
             </p>
+            <Form
+              method="post"
+              onSubmit={(e) => !confirm(d.despublicada ? "Colocar a matéria de volta no ar?" : "Despublicar a matéria? Ela sai do site até você republicar; o pedido continua valendo.") && e.preventDefault()}
+            >
+              <input type="hidden" name="intent" value={d.despublicada ? "republicar" : "despublicar"} />
+              <Button disabled={ocupado}>{d.despublicada ? "Republicar" : "Despublicar"}</Button>
+            </Form>
             <Form method="post" onSubmit={(e) => !confirm("Antecipar o fim para agora? A matéria sai do ar como num vencimento normal e o cliente recebe o e-mail de encerramento.") && e.preventDefault()}>
               <input type="hidden" name="intent" value="antecipar" />
               <Button disabled={ocupado}>Antecipar o fim (vencer agora)</Button>
             </Form>
-            <Form method="post" onSubmit={(e) => !confirm("Tirar a matéria do ar agora? Não há reembolso automático.") && e.preventDefault()}>
+            <Form method="post" onSubmit={(e) => !confirm("Encerrar o pedido? A matéria sai do ar e não dá para republicar. Não há reembolso automático.") && e.preventDefault()}>
               <input type="hidden" name="intent" value="retirar" />
               <Button tone="danger" disabled={ocupado}>
-                Tirar do ar agora
+                Encerrar de vez
               </Button>
             </Form>
           </div>

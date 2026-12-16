@@ -127,8 +127,10 @@ export async function aplicarProrrogacao(p: Pedido, pagamentoId: number, mpOrder
   const base = new Date(Math.max(Date.now(), p.liveUntil ? Date.parse(p.liveUntil) : 0));
   const ate = meses == null ? null : sqlData(new Date(base.getTime()));
   await exec(
-    `UPDATE posts SET sponsored_until = ${ate ? `DATE_ADD(?, INTERVAL ${Number(meses)} MONTH)` : "NULL"}, status = 'published' WHERE id = ? AND sponsor_order_id = ?`,
-    [...(ate ? [ate] : []), p.postId, p.id],
+    `UPDATE posts SET sponsored_until = ${ate ? `DATE_ADD(?, INTERVAL ${Number(meses)} MONTH)` : "NULL"},
+       status = IF(status = 'archived' AND (SELECT o.status FROM sponsored_orders o WHERE o.id = ?) IN ('pago','no_ar'), 'archived', 'published')
+     WHERE id = ? AND sponsor_order_id = ?`,
+    [...(ate ? [ate] : []), p.id, p.postId, p.id],
   );
   await exec(
     `UPDATE sponsored_orders o JOIN posts ps ON ps.id = o.post_id

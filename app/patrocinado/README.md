@@ -96,3 +96,5 @@ Pasta `editor/`: editor visual (Tiptap) da seção "A matéria" do link do clien
 - Teste: `npx tsx --tsconfig tsconfig.json app/patrocinado/editor/editor.teste.ts`.
 
 v3 (2026-12-16): o tipo `ExtraCodigo` fica no `config.ts` do site; capa mínima por extra em `capaMin`; extra novo nasce desligado quando já há tabela de preços gravada.
+
+Despublicar (`despublicar` em `publicar.server.ts`, 2026-12-16): post `archived` com o pedido ainda `pago`/`no_ar`; volta com Republicar. `retirar` ("Encerrar de vez") é definitivo.

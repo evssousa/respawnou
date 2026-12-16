@@ -313,7 +313,7 @@ export async function cancelar(id: number): Promise<string | null> {
      WHERE id = ? AND status IN ('aguardando_envio','em_analise','ajuste','aguardando_pagamento','expirado')`,
     [id],
   );
-  if (!r.affected) return "Pedido pago ou já encerrado não pode ser cancelado (use \"Tirar do ar\").";
+  if (!r.affected) return "Pedido pago ou já encerrado não pode ser cancelado (use \"Encerrar de vez\").";
   // A cobrança aberta no Mercado Pago também é cancelada (senão o cliente ainda conseguiria pagar).
   const mpCancelado = p.mpPreferenceId ? await cancelarOrder(p.mpPreferenceId) : null;
   await evento(id, "cancelado", { cobranca_cancelada: mpCancelado });

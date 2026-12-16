@@ -159,6 +159,24 @@ export async function retirar(id: number, motivo: "vencido" | "estorno" | "manua
 }
 
 /**
+ * Esconde a matéria, ou a devolve, sem mexer no pedido (volta atrás, ao contrário de `retirar`). "Despublicada" é o
+ * post arquivado com o pedido ainda pago ou no ar. O prazo contratado continua correndo.
+ */
+export async function despublicar(id: number, esconder: boolean): Promise<string | null> {
+  const p = await pedidoPorId(id);
+  if (!p?.postId || !["pago", "no_ar"].includes(p.status)) return "Só dá para despublicar ou republicar um pedido pago ou no ar.";
+  const r = await exec("UPDATE posts SET status = ? WHERE id = ? AND sponsor_order_id = ? AND status = ?", [
+    esconder ? "archived" : "published",
+    p.postId,
+    id,
+    esconder ? "published" : "archived",
+  ]);
+  if (!r.affected) return esconder ? "A matéria já está fora do ar." : "A matéria já está publicada.";
+  await evento(id, esconder ? "despublicado" : "republicado");
+  return null;
+}
+
+/**
  * Antecipa o fim da publicação para agora (teste do vencimento ou fim combinado). Não arquiva nada à mão: a matéria
  * some na hora pela condição de "publicada" e a varredura fecha o pedido e avisa o cliente, como num vencimento normal.
  */

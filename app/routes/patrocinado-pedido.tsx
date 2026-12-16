@@ -88,9 +88,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     p = (await pedidoPorToken(params.token)) ?? p;
   }
   let urlMateria: string | null = null;
+  let despublicada = false;
   if (p.postId && (p.status === "no_ar" || p.status === "pago")) {
-    const [post] = await query<{ section: string; slug: string }>("SELECT section, slug FROM posts WHERE id = ?", [p.postId]);
-    if (post) urlMateria = `/${post.section}/${post.slug}`;
+    const [post] = await query<{ section: string; slug: string; status: string }>("SELECT section, slug, status FROM posts WHERE id = ?", [p.postId]);
+    despublicada = post?.status === "archived";
+    if (post && !despublicada) urlMateria = `/${post.section}/${post.slug}`;
   }
   const precos = await carregarPrecos();
   const agora = new Date();
@@ -140,6 +142,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       liveUntil: p.liveUntil,
       closedAt: p.closedAt,
       urlMateria,
+      despublicada,
       precos,
       podeProrrogar: await podeProrrogar(p),
     },
@@ -370,7 +373,8 @@ function Situacao({ d }: { d: D }) {
     case "no_ar":
       return (
         <>
-        <Faixa tom="ok" titulo="NO AR">
+        <Faixa tom="ok" titulo={d.despublicada ? "FORA DO AR POR ENQUANTO" : "NO AR"}>
+          {d.despublicada && <p>Nossa equipe despublicou a matéria. Para saber o motivo ou combinar a volta, fale com a gente.</p>}
           {d.urlMateria && (
             <p>
               <Link to={d.urlMateria} className="text-paper underline decoration-acc underline-offset-4 hover:text-acc">
