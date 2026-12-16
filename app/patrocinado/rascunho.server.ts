@@ -3,12 +3,11 @@
 import { freeSlug } from "~/lib/admin/data.server";
 import type { Block } from "~/lib/types";
 import { urlAdmin } from "./arquivos.server";
-import { AUTOR, EDITORIAS, PLATAFORMAS_VITRINE, ROTA_TERMOS, SECAO_DESTINO, SECAO_VITRINE, TAG } from "./config";
+import { AUTOR, EDITORIAS, PLATAFORMAS_VITRINE, SECAO_DESTINO, SECAO_VITRINE, TAG } from "./config";
 import { exec, query } from "./db";
-import { idDaImagem, textoParaBlocos } from "./formato";
+import { idDaImagem, corpoDoPedido } from "./formato";
 import { contarPalavras } from "./precos";
 import type { Pedido } from "./tipos";
-import { youtubeId } from "./vitrine";
 
 /** Vitrine só para o pacote "vitrine" (e ele só vai para lá); os outros usam a editoria escolhida. */
 export const secaoDo = (p: Pedido) => (p.package === "vitrine" ? SECAO_VITRINE : EDITORIAS.some((e) => e.slug === p.section) ? p.section! : SECAO_DESTINO);
@@ -18,54 +17,22 @@ const plataformasDoSite = (p: Pedido) => [
   ...new Set((p.game?.plataformas ?? []).map((id) => PLATAFORMAS_VITRINE.find((x) => x.id === id)?.postPlataforma).filter((x): x is string => !!x)),
 ];
 
-/** Põe [texto](url) na 1ª ocorrência do texto do link (parágrafo, lista ou citação). Devolve se achou. */
-function ligar(corpo: Block[], label: string, url: string): boolean {
-  for (const b of corpo) {
-    if ((b.type === "p" || b.type === "quote") && b.text.includes(label)) {
-      b.text = b.text.replace(label, `[${label}](${url})`);
-      return true;
-    }
-    if (b.type === "ul") {
-      const i = b.items.findIndex((t) => t.includes(label));
-      if (i >= 0) {
-        b.items[i] = b.items[i].replace(label, `[${label}](${url})`);
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 /** Texto do cliente → blocos do corpo (formatação, imagens no lugar marcado, links e aviso de publicidade). */
 export function montarCorpo(p: Pedido, src: (file: string) => string): Block[] {
   const imagem = (id: string): Block | null => {
     const x = p.images.find((i) => idDaImagem(i.file) === id);
     return x ? { type: "img", src: src(x.file), alt: p.title ?? "", width: x.w, height: x.h, credit: x.credit || undefined } : null;
   };
-  const corpo = textoParaBlocos(p.bodyText ?? "", p.images.map((i) => idDaImagem(i.file)), imagem);
-
-  const sobra: string[] = [];
-  for (const l of p.links) {
-    const label = l.label.trim();
-    if (!(label && ligar(corpo, label, l.url))) sobra.push(`[${label || new URL(l.url).hostname.replace(/^www\./, "")}](${l.url})`);
-  }
-  if (sobra.length) corpo.push({ type: "p", text: `Saiba mais: ${sobra.join(" · ")}` });
-  // Vídeo do YouTube (trailer ou gameplay): entra depois do 1º parágrafo.
-  const yt = p.videoUrl ? youtubeId(p.videoUrl) : null;
-  if (yt) {
-    const i = corpo.findIndex((b) => b.type === "p");
-    corpo.splice(i >= 0 ? i + 1 : 0, 0, { type: "video", youtubeId: yt, title: p.title ?? p.game?.nome ?? "Vídeo" });
-  }
-  corpo.push({ type: "p", text: `Este conteúdo é publicidade de ${p.advertiser ?? "um parceiro"}. [Saiba como funciona](${ROTA_TERMOS}).` });
-  return corpo;
+  return corpoDoPedido({ texto: p.bodyText ?? "", ids: p.images.map((i) => idDaImagem(i.file)), imagem, links: p.links, videoUrl: p.videoUrl, titulo: p.title ?? p.game?.nome ?? null, advertiser: p.advertiser });
 }
 
 const resumo = (texto: string) => {
   const t = texto
     .split(/\n\s*\n/)
     .map((c) => c.trim())
-    .find((c) => c && !/^(#|>|-|\*\s|\[imagem)/i.test(c))
-    ?.replace(/\*+/g, "")
+    .find((c) => c && !/^(#|>|-|\*\s|\[imagem|\[video\])/i.test(c))
+    ?.replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/\*+/g, "")
     .replace(/\s+/g, " ") ?? "";
   const frase = t.match(/^.{40,}?[.!?](\s|$)/)?.[0]?.trim() ?? t;
   return frase.length > 160 ? `${frase.slice(0, 157).replace(/\s+\S*$/, "")}…` : frase;

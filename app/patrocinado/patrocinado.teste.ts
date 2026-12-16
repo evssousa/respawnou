@@ -1,7 +1,7 @@
 // Teste rápido das regras puras: npx tsx --tsconfig tsconfig.json app/patrocinado/patrocinado.teste.ts
 import assert from "node:assert/strict";
 import { checar, termosRecusados, validarEnvio } from "./checagem";
-import { textoParaBlocos, tirarMarca } from "./formato";
+import { aplicarLinksAntigos, corpoDoPedido, garantirMarcaVideo, limparTexto, linksDoTexto, textoParaBlocos, tirarMarca } from "./formato";
 import { extrasValidos, proximaVaga } from "./extras";
 import { contarPalavras, formatarReais, lerReais, precoCentavos, TABELA_PADRAO } from "./precos";
 import { idDaReferencia, lerReferencia } from "./referencia";
@@ -47,7 +47,7 @@ assert.deepEqual(
   ["h2", "p", "img", "p", "img", "ul", "quote"],
 );
 assert.equal((blocos[2] as { src: string }).src, "/cc33.webp"); // posicionada pelo cliente
-assert.equal((blocos[3] as { text: string }).text, "Outro link."); // link colado vira texto
+assert.equal((blocos[3] as { text: string }).text, "Outro [link](https://x.com)."); // link https no texto é mantido
 assert.equal((blocos[4] as { src: string }).src, "/bb22.webp"); // não posicionada entra depois do 2º parágrafo
 assert.equal(textoParaBlocos("A\n\n[imagem:zz99]", ["capa1", "bb22"], img).filter((b) => b.type === "img").length, 1); // marca de imagem removida some
 assert.equal((textoParaBlocos("A\n\n[imagem 3]", ids, img)[1] as { src: string }).src, "/cc33.webp"); // formato antigo
@@ -102,5 +102,27 @@ assert.equal(validarEnvio({ ...base, pacote: "vitrine", texto: palavras(200) }).
 assert.equal(validarEnvio({ ...base, texto: palavras(200), videoUrl: "https://vimeo.com/1" }).length, 1);
 assert.equal(validarEnvio({ ...base, texto: palavras(200), extras: [{ codigo: "home_principal", opcao: "24h" }], capaLargura: 800 }).length, 1); // capa pequena
 assert.equal(validarEnvio({ ...base, texto: palavras(200), extras: [{ codigo: "home_principal", opcao: "24h" }], capaLargura: 1600 }).length, 0);
+
+// Links dentro do texto e marca de vídeo.
+assert.equal(limparTexto("[loja](https://a.com)"), "[loja](https://a.com)");
+for (const ruim of ["[x](http://a.com)", "[x](javascript:alert(1))", "[x](/rel)", "[x](//a.com)"]) assert.ok(!limparTexto(ruim).includes("]("), ruim);
+assert.equal(limparTexto("## [x](https://a.com)"), "## x");
+assert.deepEqual(linksDoTexto("Veja [a](https://a.com) e [b](https://b.com)."), [{ url: "https://a.com", label: "a" }, { url: "https://b.com", label: "b" }]);
+const doisLinks = `${palavras(200)} [a](https://a.com) [b](https://b.com)`;
+assert.ok(validarEnvio({ ...base, texto: doisLinks }).some((e) => e.includes("link")));
+assert.ok(validarEnvio({ ...base, texto: `${palavras(200)} [a](https://a.com)`, links: [{ url: "https://b.com", label: "b" }] }).some((e) => e.includes("link")));
+assert.equal(validarEnvio({ ...base, texto: `${palavras(200)} [a](https://a.com)` }).length, 0);
+assert.ok(bloqueios({ ...base, texto: doisLinks }).includes("links"));
+assert.equal(contarPalavras("Veja [a loja](https://www.exemplo.com.br/x)\n\n[video]"), 3);
+const corpo = (texto: string, videoUrl: string | null) => corpoDoPedido({ texto, ids: [], imagem: () => null, links: [], videoUrl, titulo: "T", advertiser: "A" }).map((b) => b.type);
+const yt = "https://youtu.be/dQw4w9WgXcQ";
+assert.deepEqual(corpo("Um.\n\nDois.\n\n[video]", yt), ["p", "p", "video", "p"]);
+assert.deepEqual(corpo("Um.\n\nDois.", yt), ["p", "video", "p", "p"]);
+assert.deepEqual(corpo("Um.\n\n[video]", null), ["p", "p"]);
+assert.deepEqual(corpo(garantirMarcaVideo("## T\n\nUm.\n\nDois.", yt), yt), corpo("## T\n\nUm.\n\nDois.", yt));
+assert.deepEqual(aplicarLinksAntigos("## loja\n\nA loja abriu.", [{ url: "https://a.com", label: "loja" }, { url: "https://b.com", label: "nada" }]), {
+  texto: "## loja\n\nA [loja](https://a.com) abriu.",
+  sobra: [{ url: "https://b.com", label: "nada" }],
+});
 
 console.log("patrocinado: ok");

@@ -11,7 +11,7 @@ import { sameOrigin } from "~/lib/admin/auth.server";
 import { hasDatabase, query } from "~/lib/db.server";
 import { apagarImagem, guardarImagem, urlCliente } from "~/patrocinado/arquivos.server";
 import { confirmarAbertura } from "~/patrocinado/autoatendimento.server";
-import { validarEnvio } from "~/patrocinado/checagem";
+import { validarEnvio, ERRO_TEXTO_LONGO, MAX_CARACTERES_TEXTO } from "~/patrocinado/checagem";
 import { errosDoBotao, extrasValidos } from "~/patrocinado/extras";
 import { aceitaExtras, boostsDoPedido, estadoDoBoost, iniciarExtras, proximasVagas } from "~/patrocinado/extras.server";
 import { idDaImagem, idsNoTexto, marcaImagem, textoParaBlocos, tirarMarca } from "~/patrocinado/formato";
@@ -212,6 +212,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const videoUrl = str("video").slice(0, 300);
   const titulo = str("titulo").replace(/\s+/g, " ");
   const texto = String(f.get("texto") ?? "").replace(/\r/g, "").trim();
+  if (texto.length > MAX_CARACTERES_TEXTO) return data({ erros: [ERRO_TEXTO_LONGO] }, { status: 400, headers: NOINDEX });
   const urls = f.getAll("link_url").map((v) => String(v).trim());
   const labels = f.getAll("link_label").map((v) => String(v).trim().slice(0, 60));
   const links: LinkPedido[] = urls.map((url, i) => ({ url, label: labels[i] ?? "" })).filter((l) => l.url);

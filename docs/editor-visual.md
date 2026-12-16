@@ -542,6 +542,10 @@ os outros sites).
 
 ## Passos — fase 2 (link do cliente do patrocinado), depois do v2
 
+> **Substituída em 2026-12-16** por `animeprofile/docs/plano-editor-patrocinado.md`: o editor do cliente vira um módulo pequeno dentro de
+> `app/patrocinado/editor/` (igual nos dois sites, `tema.ts` por site), com a barra no formato do editor de Posts do animeprofile. A decisão de
+> links no texto com o limite do pacote continua valendo. Os passos EDC abaixo ficam só como histórico.
+
 Recomendação: **entra depois do patrocinado v2 no ar e testado**, nunca junto, porque o P2-7 reescreve o mesmo formulário.
 O ganho para o cliente é grande (ver as imagens e links no lugar), mas o fluxo atual funciona e fatura.
 

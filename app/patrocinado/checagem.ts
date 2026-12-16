@@ -2,6 +2,7 @@
 // permite (validarEnvio). Etapa 2 acrescenta a checagem com o Gemini (docs/patrocinado.md, PT18).
 import { CAPA_MIN_DESTAQUE, ENCURTADORES, LISTA_RECUSA, PACOTES } from "./config";
 import { errosDoBotao } from "./extras";
+import { linksDoTexto } from "./formato";
 import { contarPalavras } from "./precos";
 import type { ExtraPedido, FichaJogo, ItemChecagem, LinkPedido, Pacote } from "./tipos";
 import { validarFicha, youtubeId } from "./vitrine";
@@ -47,17 +48,22 @@ function dominio(url: string) {
   }
 }
 
+export const MAX_CARACTERES_TEXTO = 40_000;
+export const ERRO_TEXTO_LONGO = "O texto passou de 40 mil caracteres.";
+
 /** Erros que o cliente vê (o que o pacote não permite). Vazio = pode enviar. */
 export function validarEnvio(c: Conteudo): string[] {
   const p = PACOTES[c.pacote];
   const erros: string[] = [];
+  if (c.texto.length > MAX_CARACTERES_TEXTO) return [ERRO_TEXTO_LONGO];
   const n = contarPalavras(c.texto);
+  const links = [...c.links, ...linksDoTexto(c.texto)];
   if (c.titulo.trim().length < 10) erros.push("O título precisa de pelo menos 10 caracteres.");
   if (c.titulo.trim().length > 90) erros.push("O título pode ter até 90 caracteres.");
   if (n < p.minPalavras) erros.push(`O texto tem ${n} palavras; o mínimo da ${p.nome.toLowerCase()} é ${p.minPalavras}.`);
   if (n > p.maxPalavras) erros.push(`O texto tem ${n} palavras; o limite da ${p.nome.toLowerCase()} é ${p.maxPalavras}.`);
-  if (c.links.length > p.maxLinks) erros.push(`A ${p.nome.toLowerCase()} aceita até ${p.maxLinks} link(s).`);
-  for (const l of c.links) if (!/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(l.url)) erros.push(`O link "${l.url}" precisa começar com https://.`);
+  if (links.length > p.maxLinks) erros.push(`A ${p.nome.toLowerCase()} aceita até ${p.maxLinks} link(s).`);
+  for (const l of links) if (!/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(l.url)) erros.push(`O link "${l.url}" precisa começar com https://.`);
   if (c.imagens < p.minImagens) erros.push(`Envie pelo menos ${p.minImagens} imagem (a 1ª vira a capa).`);
   if (c.imagens > p.maxImagens) erros.push(`A ${p.nome.toLowerCase()} aceita até ${p.maxImagens} imagem(ns).`);
   if (/<[a-z][^>]*>/i.test(c.texto)) erros.push("Não cole HTML no texto: só o texto, com parágrafos separados por uma linha em branco.");
@@ -76,16 +82,17 @@ export function checar(c: Conteudo): ItemChecagem[] {
   const itens: ItemChecagem[] = [];
   const n = contarPalavras(c.texto);
   const botao = c.extras?.find((e) => e.codigo === "botao");
+  const links = [...c.links, ...linksDoTexto(c.texto)];
   // Link da loja e do botão entram nas regras de https, encurtador e domínio repetido.
   const todosLinks: LinkPedido[] = [
-    ...c.links,
+    ...links,
     ...(c.ficha?.loja ? [{ url: c.ficha.loja, label: c.ficha.nome }] : []),
     ...(botao?.url ? [{ url: botao.url, label: botao.label ?? "" }] : []),
   ];
   const tudo = `${c.titulo}\n${c.texto}\n${todosLinks.map((l) => `${l.label} ${l.url}`).join("\n")}`;
 
   if (n < p.minPalavras || n > p.maxPalavras) itens.push({ level: "bloqueio", code: "palavras", msg: `${n} palavras (pacote: ${p.minPalavras} a ${p.maxPalavras}).` });
-  if (c.links.length > p.maxLinks) itens.push({ level: "bloqueio", code: "links", msg: `${c.links.length} links (pacote: até ${p.maxLinks}).` });
+  if (links.length > p.maxLinks) itens.push({ level: "bloqueio", code: "links", msg: `${links.length} links (pacote: até ${p.maxLinks}).` });
   if (c.imagens < p.minImagens || c.imagens > p.maxImagens) itens.push({ level: "bloqueio", code: "imagens", msg: `${c.imagens} imagem(ns) (pacote: ${p.minImagens} a ${p.maxImagens}).` });
   for (const l of todosLinks) if (!l.url.toLowerCase().startsWith("https://")) itens.push({ level: "bloqueio", code: "https", msg: `Link sem https: ${l.url}` });
 
@@ -104,7 +111,7 @@ export function checar(c: Conteudo): ItemChecagem[] {
 
   if (c.ficha?.loja) {
     const dl = dominio(c.ficha.loja);
-    const outros = [...new Set(c.links.map((l) => dominio(l.url)).filter(Boolean))];
+    const outros = [...new Set(links.map((l) => dominio(l.url)).filter(Boolean))];
     if (outros.length && !outros.includes(dl)) itens.push({ level: "alerta", code: "loja_dominio", msg: `Link da loja (${dl}) com domínio diferente dos links do texto (${outros.join(", ")}).` });
   }
   if (c.videoUrl?.trim() && !youtubeId(c.videoUrl)) itens.push({ level: "bloqueio", code: "video", msg: `Vídeo que não é do YouTube: ${c.videoUrl}` });

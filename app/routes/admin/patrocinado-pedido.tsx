@@ -8,6 +8,7 @@ import { cx } from "~/components/ui";
 import { requireAdmin } from "~/lib/admin/auth.server";
 import { query } from "~/lib/db.server";
 import { urlAdmin } from "~/patrocinado/enderecos";
+import { linksDoTexto } from "~/patrocinado/formato";
 import { DURACOES, EDITORIAS, EXTRAS, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, SECAO_VITRINE } from "~/patrocinado/config";
 import { rotuloOpcao } from "~/patrocinado/extras";
 import { adiarExtra, boostsDoPedido, cancelarExtra, estadoDoBoost } from "~/patrocinado/extras.server";
@@ -158,7 +159,7 @@ function Conteudo({ d }: { d: D }) {
       <Card title="Conteúdo enviado">
         <h2 className="font-display text-3xl uppercase leading-none text-paper">{p.title}</h2>
         <p className="mt-2 font-mono text-[11px] text-muted">
-          ENVIO {p.submissions} · {when(p.submittedAt)} · {contarPalavras(p.bodyText ?? "")} PALAVRAS · {p.images.length} IMAGEM(NS) · {p.links.length} LINK(S)
+          ENVIO {p.submissions} · {when(p.submittedAt)} · {contarPalavras(p.bodyText ?? "")} PALAVRAS · {p.images.length} IMAGEM(NS) · {p.links.length + linksDoTexto(p.bodyText ?? "").length} LINK(S)
           {p.advertiser ? ` · ANUNCIANTE: ${p.advertiser.toUpperCase()}` : ""}
         </p>
         {p.origin === "site" && (
@@ -236,12 +237,15 @@ function Conteudo({ d }: { d: D }) {
         <p className="mt-3 text-xs text-muted">Direito de uso declarado: {p.rightsOk ? "sim" : "não"}.</p>
       </Card>
 
-      {p.links.length > 0 && (
+      {p.links.length + linksDoTexto(p.bodyText ?? "").length > 0 && (
         <Card title="Links">
           <ul className="flex flex-col divide-y divide-line text-sm">
-            {p.links.map((l) => (
-              <li key={l.url} className="flex flex-col gap-0.5 py-2">
-                <span className="text-paper">{l.label || "(sem texto)"}</span>
+            {[...p.links, ...linksDoTexto(p.bodyText ?? "").map((l) => ({ ...l, noTexto: true }))].map((l, i) => (
+              <li key={i} className="flex flex-col gap-0.5 py-2">
+                <span className="text-paper">
+                  {l.label || "(sem texto)"}
+                  {"noTexto" in l && <span className="ml-2 text-xs text-muted">no texto</span>}
+                </span>
                 <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-muted hover:text-acc">
                   {l.url}
                 </a>
