@@ -1,5 +1,6 @@
 # Editor visual (WYSIWYG) do corpo das matérias
 
+> **Fase 2 substituída** por `animeprofile/docs/plano-editor-patrocinado.md` (editor do cliente no módulo patrocinado, `app/patrocinado/editor/`), feita em 2026-12-16.
 > **Fase 1 FEITA (2026-11-29, antes do v2, a pedido do dono).** TipTap 3.35.1 (versões exatas), módulo `app/editor/`
 > (`Corpo.tsx` = campo com VISUAL | TEXTO, carrega `EditorVisual.tsx` com lazy; `converter.ts`, `blocos.ts`, `extensoes.ts`,
 > `nos.tsx`, `colar.ts`, `upload.ts`, `icones.tsx`, `editor.css`), rota `/admin/busca-materias`, `post-edit.tsx` manda

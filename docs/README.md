@@ -125,6 +125,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Editor do cliente da matéria patrocinada:** no ar desde 2026-12-16 (`app/patrocinado/editor/`, plano em `animeprofile/docs/plano-editor-patrocinado.md`). Falta a cópia no navegador (fatia 7).
 - **Editor visual do cliente da matéria patrocinada (planejado em 2026-12-16, no animeprofile):** plano único para os dois sites em
   `../animeprofile/docs/plano-editor-patrocinado.md`. Primeiro o animeprofile (fatias 1 a 5); a **fatia 6** traz para cá (núcleo
   `app/patrocinado/editor/` + `tema.ts` do respawnou, seção "A matéria" com o editor, seção de links sai). Substitui a fase 2 (EDC1–EDC6) do
@@ -238,6 +239,7 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
+- **Editor do cliente:** abrir o link de um pedido de teste (`/admin/patrocinado`) e experimentar o texto com imagem, link e vídeo, no computador e no celular.
 - **Alerta de disco (2026-12-03):** confirmar que o e-mail de teste "[VPS] Disco em 54% (limite 1%)" chegou em contato@respawnou.com.br (olhar o spam também).
 - **Instagram, Kirby (matéria 114), até 03/12 às 17:05 de Brasília:** ver no perfil se o post do feed existe; se não existir, "Postar agora" em `/admin/instagram` (o story saiu).
 - **Menus do /admin (2026-12-02, `admin-menus.md`):** responder, se quiser, as 6 perguntas do fim do plano (ordem do menu,

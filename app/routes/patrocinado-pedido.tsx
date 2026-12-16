@@ -14,7 +14,8 @@ import { confirmarAbertura } from "~/patrocinado/autoatendimento.server";
 import { validarEnvio, ERRO_TEXTO_LONGO, MAX_CARACTERES_TEXTO } from "~/patrocinado/checagem";
 import { errosDoBotao, extrasValidos } from "~/patrocinado/extras";
 import { aceitaExtras, boostsDoPedido, estadoDoBoost, iniciarExtras, proximasVagas } from "~/patrocinado/extras.server";
-import { idDaImagem, idsNoTexto, marcaImagem, textoParaBlocos, tirarMarca } from "~/patrocinado/formato";
+import { CampoMateria, type CampoMateriaRef } from "~/patrocinado/editor/CampoMateria";
+import { corpoDoPedido, idDaImagem, idsNoTexto } from "~/patrocinado/formato";
 import { DURACOES, EDITORIAS, EXTRAS, ROTA_INICIO, SECAO_DESTINO, FRASE_FATURA, MAX_ENVIO_BYTES, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PACOTES, PLATAFORMAS_VITRINE, RESPOSTA_DIAS_UTEIS, ROTA_TERMOS, SITE_NOME } from "~/patrocinado/config";
 import { adicionarImagem, pedidoPorToken, removerImagem, salvarEnvio } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR, type TabelaPrecos } from "~/patrocinado/precos";
@@ -249,23 +250,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 // ───────────── Tela ─────────────
 
-interface Ferramenta {
-  rotulo: string;
-  titulo: string;
-  envolve?: string;
-  prefixo?: string;
-  bloco?: string;
-  exemplo?: string;
-}
-
-const FERRAMENTAS: Ferramenta[] = [
-  { rotulo: "B", titulo: "Negrito (**texto**)", envolve: "**", exemplo: "negrito" },
-  { rotulo: "I", titulo: "Itálico (*texto*)", envolve: "*", exemplo: "itálico" },
-  { rotulo: "H2", titulo: "Intertítulo (## )", prefixo: "## ", exemplo: "Intertítulo" },
-  { rotulo: "H3", titulo: "Subtítulo (### )", prefixo: "### ", exemplo: "Subtítulo" },
-  { rotulo: "• LISTA", titulo: "Lista (- item)", prefixo: "- ", exemplo: "item" },
-  { rotulo: "“ CITAÇÃO", titulo: "Citação (> )", prefixo: "> ", exemplo: "citação" },
-];
 
 const ETAPAS = ["Envio", "Análise", "Pagamento", "No ar"];
 const etapaDe = (s: Status) => ({ aguardando_envio: 0, ajuste: 0, em_analise: 1, aguardando_pagamento: 2, pago: 3, no_ar: 3 })[s as string] ?? -1;
@@ -526,15 +510,14 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const [extras, setExtras] = useState<ExtraPedido[]>(d.extras);
   const [jogo, setJogo] = useState<Partial<FichaJogo>>(d.game ?? {});
   const [plataformas, setPlataformas] = useState<string[]>(d.game?.plataformas ?? []);
-  const [video, setVideo] = useState(d.videoUrl);
   const [duracao, setDuracao] = useState<Duracao>(d.duracao ?? "6m");
   const [quando, setQuando] = useState(d.publishAt ? "data" : "pagar");
   const [titulo, setTitulo] = useState(d.titulo);
-  const [texto, setTexto] = useState(d.texto);
+  // Cópia do texto do editor, para os selos das imagens e o botão de enviar.
+  const [textoAtual, setTextoAtual] = useState(d.texto);
+  const [creditos, setCreditos] = useState<Record<string, string>>({});
   const [secao, setSecao] = useState(d.secao ?? SECAO_DESTINO);
-  const [previa, setPrevia] = useState(false);
-  const areaTexto = useRef<HTMLTextAreaElement>(null);
-  const [links, setLinks] = useState<LinkPedido[]>(d.links.length ? d.links : [{ url: "", label: "" }]);
+  const materia = useRef<CampoMateriaRef>(null);
   const envioImg = useFetcher<typeof action>();
   const remocao = useFetcher<typeof action>();
   const [fila, setFila] = useState<File[]>([]);
@@ -542,30 +525,49 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
   const caixaErros = useRef<HTMLDivElement>(null);
 
   const p = PACOTES[pacote];
-  const palavras = contarPalavras(texto);
+  const palavras = contarPalavras(textoAtual);
   const palavrasOk = palavras >= p.minPalavras && palavras <= p.maxPalavras;
   const vitrine = pacote === "vitrine";
   const extrasAtivos = vitrine ? extras.filter((e) => e.codigo !== "botao") : extras;
   const total = precoCentavos(pacote, duracao, d.precos, extrasAtivos);
   const capaLargura = d.imagens.find((i) => i.file === capa)?.w ?? d.imagens[0]?.w ?? null;
   // Numeração das seções sem buracos (a ficha do jogo só existe na Vitrine).
-  const num = (k: "quem" | "pacote" | "jogo" | "imagens" | "materia" | "links" | "extras" | "quando") =>
-    String(["quem", "pacote", ...(vitrine ? ["jogo"] : []), "imagens", "materia", "links", "extras", "quando"].indexOf(k) + 1).padStart(2, "0");
+  const num = (k: "quem" | "pacote" | "jogo" | "imagens" | "materia" | "extras" | "quando") =>
+    String(["quem", "pacote", ...(vitrine ? ["jogo"] : []), "imagens", "materia", "extras", "quando"].indexOf(k) + 1).padStart(2, "0");
   // Imagens do pedido (já enviadas, vêm do loader), com a capa escolhida em primeiro: a mesma ordem do servidor.
   const capaAtual = d.imagens.some((i) => i.file === capa) ? capa : (d.imagens[0]?.file ?? null);
   const imagens = [...d.imagens].sort((a, b) => Number(b.file === capaAtual) - Number(a.file === capaAtual));
   const nImagens = imagens.length;
   const ids = imagens.map((i) => idDaImagem(i.file));
-  const noTexto = idsNoTexto(texto, ids);
+  const noTexto = idsNoTexto(textoAtual, ids);
   const enviandoImg = fila.length + (envioImg.state !== "idle" ? 1 : 0);
   const erroDe = (x: unknown) => (x as { erroImagem?: string } | undefined)?.erroImagem;
   const erroImg = erroDe(envioImg.data) ?? erroDe(remocao.data);
-  const blocosPrevia = previa
-    ? textoParaBlocos(texto, ids, (id) => {
+  const imagensDoEditor = imagens.map((i) => ({ id: idDaImagem(i.file), src: i.src, credito: creditos[i.file] ?? i.credit, capa: i.file === capaAtual }));
+  /** A matéria como vai ficar no site (mesmas regras do servidor). */
+  const renderizar = (texto: string, videoUrl: string) => {
+    const corpo = corpoDoPedido({
+      texto,
+      ids,
+      imagem: (id) => {
         const i = imagens.find((x) => idDaImagem(x.file) === id);
-        return i ? { type: "img", src: i.src, alt: "" } : null;
-      })
-    : [];
+        return i ? { type: "img", src: i.src, alt: "", credit: (creditos[i.file] ?? i.credit) || undefined } : null;
+      },
+      links: [],
+      videoUrl,
+      titulo: titulo || jogo.nome || null,
+      advertiser: d.advertiser || null,
+    });
+    return (
+      <div className="article-body">
+        {imagens[0] && <img src={imagens[0].src} alt="" className="mb-4 aspect-video w-full object-cover" />}
+        <h2>{titulo || "Título da matéria"}</h2>
+        {corpo.map((b, i) => (
+          <BodyBlock key={i} block={b} sponsored />
+        ))}
+      </div>
+    );
+  };
 
   // Envia as imagens escolhidas uma por vez.
   useEffect(() => {
@@ -579,40 +581,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
 
   function remover(file: string) {
     remocao.submit({ intent: "remover", file }, { method: "post" });
-    setTexto((t) => tirarMarca(t, file));
-  }
-
-  /** Aplica a ferramenta na seleção do texto (envolve com marcas) ou insere um bloco novo na posição do cursor. */
-  function aplicar(f: Ferramenta) {
-    const el = areaTexto.current;
-    if (!el) return;
-    if (previa) setPrevia(false);
-    const ini = el.selectionStart ?? texto.length;
-    const fim = el.selectionEnd ?? ini;
-    const sel = texto.slice(ini, fim);
-    let novo: string;
-    let cursor: number;
-    if (f.envolve) {
-      const miolo = sel || f.exemplo || "texto";
-      novo = texto.slice(0, ini) + f.envolve + miolo + f.envolve + texto.slice(fim);
-      cursor = ini + f.envolve.length + miolo.length + f.envolve.length;
-    } else {
-      const miolo = f.prefixo
-        ? (sel || f.exemplo || "texto")
-            .split("\n")
-            .map((l) => f.prefixo + l.replace(/^(#{1,3}|>|-)\s+/, ""))
-            .join("\n")
-        : (f.bloco ?? "");
-      const antes = texto.slice(0, ini).replace(/\s*$/, "");
-      const depois = texto.slice(fim).replace(/^\s*/, "");
-      novo = (antes ? `${antes}\n\n` : "") + miolo + (depois ? `\n\n${depois}` : "");
-      cursor = (antes ? antes.length + 2 : 0) + miolo.length;
-    }
-    setTexto(novo);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(cursor, cursor);
-    });
+    materia.current?.tirarImagem(file);
   }
 
   useEffect(() => {
@@ -802,8 +771,8 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
         <fieldset className="ch flex flex-col gap-5 bg-ink-2 p-5 sm:p-6">
           <legend className="font-mono text-xs font-bold text-acc">&gt; {num("imagens")} · IMAGENS</legend>
           <p className="text-sm text-body">
-            As imagens sobem na hora. Escolha a <strong className="text-paper">capa</strong>, coloque as outras no texto (botão “Colocar no texto” ou a
-            miniatura na barra do texto) e remova as que não quiser: dá para testar à vontade antes de enviar.
+            As imagens sobem na hora. Escolha a <strong className="text-paper">capa</strong>, coloque as outras no texto (botão Imagem do editor ou “Colocar no
+            texto”) e remova as que não quiser. As que ficarem fora entram sozinhas no texto.
           </p>
           <input type="hidden" name="capa" value={capaAtual ?? ""} />
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -829,13 +798,15 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
                     USAR COMO CAPA
                   </label>
                   <div className="flex flex-wrap gap-1">
-                    <button
-                      type="button"
-                      onClick={() => aplicar({ rotulo: "", titulo: "", bloco: marcaImagem(img.file) })}
-                      className="min-h-9 flex-1 border border-line-soft px-2 font-mono text-[11px] font-bold uppercase text-paper hover:border-acc hover:text-acc"
-                    >
-                      Colocar no texto
-                    </button>
+                    {!ehCapa && !posicionada && (
+                      <button
+                        type="button"
+                        onClick={() => materia.current?.inserirImagem(img.file)}
+                        className="min-h-9 flex-1 border border-line-soft px-2 font-mono text-[11px] font-bold uppercase text-paper hover:border-acc hover:text-acc"
+                      >
+                        Colocar no texto
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => remover(img.file)}
@@ -845,7 +816,7 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
                       Remover
                     </button>
                   </div>
-                  <input name={`credito_${img.file}`} defaultValue={img.credit} placeholder="Crédito (ex.: Divulgação/Marca)" className={`${inputCls} text-xs`} />
+                  <input name={`credito_${img.file}`} defaultValue={img.credit} onChange={(e) => setCreditos((c) => ({ ...c, [img.file]: e.target.value }))} placeholder="Crédito (ex.: Divulgação/Marca)" className={`${inputCls} text-xs`} />
                 </li>
               );
             })}
@@ -904,123 +875,22 @@ function Formulario({ d, erros }: { d: D; erros: string[] }) {
             <input name="titulo" required minLength={10} maxLength={90} value={titulo} onChange={(e) => setTitulo(e.target.value)} className={inputCls} />
           </label>
           <div className="flex flex-col gap-1.5">
-            <span className="flex flex-wrap justify-between gap-3">
-              <label htmlFor="texto-materia" className={rotulo}>
-                Texto
-              </label>
-              <span className={`font-mono text-xs font-bold ${palavrasOk ? "text-acc" : "text-warn"}`} aria-live="polite">
-                {palavras} / {p.maxPalavras} PALAVRAS
-                {palavras < p.minPalavras ? ` · ABAIXO DO MÍNIMO (${p.minPalavras})` : palavras > p.maxPalavras ? " · ACIMA DO LIMITE" : ""}
-              </span>
-            </span>
-            <div role="toolbar" aria-label="Formatação" className="flex flex-wrap gap-1">
-              {FERRAMENTAS.map((f) => (
-                <button
-                  key={f.rotulo}
-                  type="button"
-                  title={f.titulo}
-                  onClick={() => aplicar(f)}
-                  className="min-h-9 min-w-9 border border-line-soft bg-ink px-2.5 font-mono text-xs font-bold text-paper hover:border-acc hover:text-acc"
-                >
-                  {f.rotulo}
-                </button>
-              ))}
-              {imagens.map((img, i) => (
-                <button
-                  key={img.file}
-                  type="button"
-                  title={`Coloca a imagem ${i + 1} neste ponto do texto`}
-                  onClick={() => aplicar({ rotulo: "", titulo: "", bloco: marcaImagem(img.file) })}
-                  className="flex min-h-9 items-center gap-1.5 border border-dashed border-line-soft bg-ink py-1 pr-2.5 pl-1 font-mono text-xs font-bold text-paper hover:border-acc hover:text-acc"
-                >
-                  <img src={img.src} alt="" className="h-7 w-10 object-cover" />+ IMG {i + 1}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-pressed={previa}
-                onClick={() => setPrevia((v) => !v)}
-                className={"ml-auto min-h-9 px-3 font-mono text-xs font-bold uppercase " + (previa ? "bg-acc text-ink" : "border border-acc text-acc hover:bg-acc hover:text-ink")}
-              >
-                {previa ? "Editar" : "Ver como fica"}
-              </button>
-            </div>
-            <textarea
-              id="texto-materia"
-              ref={areaTexto}
-              name="texto"
-              required
-              rows={16}
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              className={`${inputCls} font-sans text-[15px] leading-relaxed ${previa ? "hidden" : ""}`}
+            <span className={rotulo}>Texto</span>
+            <CampoMateria
+              ref={materia}
+              texto={d.texto}
+              links={d.links}
+              videoUrl={d.videoUrl}
+              imagens={imagensDoEditor}
+              limites={p}
+              enviandoImagens={enviandoImg}
+              erroImagem={erroImg}
+              aoEnviarImagem={(f) => setFila((x) => [...x, f])}
+              renderizar={renderizar}
+              aoMudarTexto={setTextoAtual}
             />
-            {previa && (
-              <div className="article-body border border-line-soft bg-ink p-4 sm:p-6">
-                {imagens[0] && <img src={imagens[0].src} alt="" className="mb-4 aspect-video w-full object-cover" />}
-                <h2>{titulo || "Título da matéria"}</h2>
-                {blocosPrevia.map((b, i) => (
-                  <BodyBlock key={i} block={b} sponsored />
-                ))}
-              </div>
-            )}
-            <span className="text-xs text-muted">
-              Parágrafos separados por uma linha em branco. **negrito**, *itálico*, ## intertítulo, ### subtítulo, - lista e &gt; citação (ou use os
-              botões). Para pôr uma imagem no meio do texto, deixe o cursor no lugar e clique na miniatura “+ IMG”; as que você não posicionar são
-              distribuídas pelo texto. Os links
-              entram pelo campo “Links”. Não cole HTML.
-            </span>
+            {vitrine && <span className="text-xs text-muted">O botão de vídeo do editor serve para o trailer ou gameplay. O link da loja fica só no botão da ficha do jogo.</span>}
           </div>
-        </fieldset>
-
-        <fieldset className="ch flex flex-col gap-4 bg-ink-2 p-5 sm:p-6">
-          <legend className="font-mono text-xs font-bold text-acc">&gt; {num("links")} · LINKS E VÍDEO</legend>
-          {links.map((l, i) => (
-            <div key={i} className="grid gap-2 sm:grid-cols-[1fr_220px]">
-              <input
-                name="link_url"
-                type="url"
-                placeholder="https://..."
-                value={l.url}
-                onChange={(e) => setLinks((ls) => ls.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
-                className={inputCls}
-                aria-label={`Endereço do link ${i + 1}`}
-              />
-              <input
-                name="link_label"
-                maxLength={60}
-                placeholder="Texto do link"
-                value={l.label}
-                onChange={(e) => setLinks((ls) => ls.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                className={inputCls}
-                aria-label={`Texto do link ${i + 1}`}
-              />
-            </div>
-          ))}
-          <div className="flex flex-wrap items-center gap-3">
-            {links.length < p.maxLinks && (
-              <button
-                type="button"
-                onClick={() => setLinks((ls) => [...ls, { url: "", label: "" }])}
-                className="inline-flex min-h-10 items-center border border-line-soft px-4 font-mono text-xs font-bold uppercase text-paper hover:border-acc hover:text-acc"
-              >
-                + Adicionar link
-              </button>
-            )}
-            <span className={`font-mono text-xs ${links.filter((l) => l.url).length > p.maxLinks ? "text-warn" : "text-muted"}`}>
-              {links.filter((l) => l.url).length} / {p.maxLinks} {p.maxLinks === 1 ? "LINK" : "LINKS"}
-            </span>
-          </div>
-          <p className="text-xs text-muted">
-            O link entra no texto onde aparecer o “texto do link”; se não aparecer, vai para o fim, em “Saiba mais”. Todos os links são marcados como
-            patrocinados para o Google.
-            {vitrine ? " O link da loja não conta aqui: ele fica só no botão da ficha do jogo." : ""}
-          </p>
-          <label className="flex flex-col gap-1.5 border-t border-line pt-4">
-            <span className={rotulo}>{vitrine ? "Trailer do YouTube (opcional)" : "Vídeo do YouTube (opcional)"}</span>
-            <input name="video" type="url" maxLength={300} placeholder="https://www.youtube.com/watch?v=..." value={video} onChange={(e) => setVideo(e.target.value)} className={inputCls} />
-            <span className="text-xs text-muted">Trailer ou gameplay. Entra depois do 1º parágrafo. Sem custo, em qualquer pacote.</span>
-          </label>
         </fieldset>
 
         {d.catalogo.length > 0 && (
@@ -1112,6 +982,7 @@ const FAQ: [string, string][] = [
     "O que são os extras?",
     "Destaque na home, card na lateral e botão de ação, por pouco tempo e sempre com o selo Publicidade. Começam quando a matéria entra no ar, na próxima vaga livre. Dá para comprar depois, por este link.",
   ],
+  ["Posso pôr imagem e link no meio do texto?", "Sim. Use os botões Imagem e Link do editor. O limite do pacote vale para os dois e todo link sai marcado como publicidade."],
   ["Vocês mudam o meu texto?", "Só correções de português e formatação. Mudança de sentido, só pedindo ajuste a você."],
   [
     "O que vocês não aceitam?",

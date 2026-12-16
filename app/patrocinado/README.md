@@ -79,3 +79,17 @@ site, ajuste esses dois pontos à tabela e ao armazenamento de imagens dele.
 - Nunca confiar no corpo do aviso: sempre consultar `GET /v1/orders/{id}`; order de outro prefixo é ignorada com 200.
 - Link pago vencido nunca fica no ar (condição de "publicada" + varredura).
 - Patrocínio nunca vai para Reviews nem compra nota, consenso ou lugar em lista.
+
+## Editor do cliente (2026-12)
+
+Pasta `editor/`: editor visual (Tiptap) da seção "A matéria" do link do cliente.
+
+- **Entra e sai texto com marcas**, o mesmo que o servidor sempre leu: `## `, `### `, `- `, `> `, `**negrito**`, `*itálico*`,
+  `[texto](https://...)`, `[imagem:ID]` e `[video]`. O servidor nunca recebe HTML.
+- **Núcleo (copiar sem mexer):** tudo em `editor/`, menos `tema.ts`. **Do site:** `tema.ts` (classes, cores e altura do
+  cabeçalho fixo da barra).
+- **Dependências:** `@tiptap/core`, `extension-document`, `-paragraph`, `-text`, `-bold`, `-italic`, `-heading`, `-link`,
+  `-list` e `extensions`, todos na mesma versão do `@tiptap/react` do site.
+- O Tiptap só entra pelo `lazy` do `CampoMateria`; nenhuma página pública baixa o editor.
+- **Modo simples:** caixa de texto com marcas, usada se o editor não carregar ou se a pessoa preferir.
+- Teste: `npx tsx --tsconfig tsconfig.json app/patrocinado/editor/editor.teste.ts`.

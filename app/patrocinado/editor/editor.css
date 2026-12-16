@@ -1,0 +1,12 @@
+/* Editor do cliente (núcleo): só usa as variáveis --pe-*, postas na caixa pelo tema do site. */
+.pe-folha p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--pe-suave); }
+/* O primeiro título não ganha o respiro de cima (a caixa já tem o seu). */
+.pe-folha.pe-folha > :first-child { margin-top: 0; }
+.pe-folha .ProseMirror-selectednode, .pe-no-sel { outline: 2px solid var(--pe-acc); outline-offset: 3px; }
+.pe-folha a { text-decoration: underline; text-decoration-color: var(--pe-acc); text-underline-offset: 3px; cursor: text; }
+.pe-folha .ProseMirror-gapcursor:after { border-top-color: var(--pe-acc); }
+@keyframes pe-entra { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.pe-entra { animation: pe-entra 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .pe-entra { animation: none; } }
+/* A caixa já mostra o foco: a folha não repete a borda (vale sobre um :focus-visible global do site). */
+.pe-folha.pe-folha:focus, .pe-folha.pe-folha:focus-visible { outline: none; }
