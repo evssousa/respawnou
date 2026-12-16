@@ -125,7 +125,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
-- **Editor do cliente da matéria patrocinada:** no ar desde 2026-12-16 (`app/patrocinado/editor/`, plano em `animeprofile/docs/plano-editor-patrocinado.md`). Falta a cópia no navegador (fatia 7).
+- **Editor do cliente da matéria patrocinada:** no ar desde 2026-12-16 (`app/patrocinado/editor/`, plano em `animeprofile/docs/plano-editor-patrocinado.md`). Guarda cópia do texto no navegador de quem escreve.
 - **Editor visual do cliente da matéria patrocinada (planejado em 2026-12-16, no animeprofile):** plano único para os dois sites em
   `../animeprofile/docs/plano-editor-patrocinado.md`. Primeiro o animeprofile (fatias 1 a 5); a **fatia 6** traz para cá (núcleo
   `app/patrocinado/editor/` + `tema.ts` do respawnou, seção "A matéria" com o editor, seção de links sai). Substitui a fase 2 (EDC1–EDC6) do

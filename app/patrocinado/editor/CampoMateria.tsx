@@ -25,6 +25,10 @@ type Props = Pick<EditorPedidoProps, "imagens" | "limites" | "aoEnviarImagem" | 
   aoMudarTexto(texto: string): void;
 };
 
+/** Cópia no navegador de quem escreve (nada vai para o servidor): vale por link de pedido. */
+const chaveCopia = () => `pedido-patrocinado:${location.pathname}`;
+type Copia = { texto: string; video: string; quando: number };
+
 class Limite extends Component<{ aoFalhar(): void; children: ReactNode }, { erro: boolean }> {
   state = { erro: false };
   static getDerivedStateFromError() {
@@ -61,6 +65,53 @@ export const CampoMateria = forwardRef<CampoMateriaRef, Props>(function CampoMat
   const area = useRef<HTMLTextAreaElement>(null);
   const raiz = useRef<HTMLDivElement>(null);
   const mudou = useRef(false);
+  const [copia, setCopia] = useState<Copia | null>(null);
+  const atual = useRef({ texto, video });
+  atual.current = { texto, video };
+  const guardado = useRef("");
+
+  function guardar() {
+    const { texto, video } = atual.current;
+    const chave = JSON.stringify([texto, video]);
+    if (!mudou.current || chave === guardado.current || !texto.trim()) return;
+    try {
+      localStorage.setItem(chaveCopia(), JSON.stringify({ texto, video, quando: Date.now() } satisfies Copia));
+      guardado.current = chave;
+    } catch {
+      /* navegador sem espaço ou em modo privado */
+    }
+  }
+  function apagarCopia() {
+    try {
+      localStorage.removeItem(chaveCopia());
+    } catch {
+      /* sem acesso ao armazenamento */
+    }
+    setCopia(null);
+  }
+  // Ao abrir: oferece a cópia que for diferente do que o servidor tem. Depois, guarda a cada 3 s.
+  useEffect(() => {
+    try {
+      const c = JSON.parse(localStorage.getItem(chaveCopia()) ?? "null") as Copia | null;
+      if (c && typeof c.texto === "string") {
+        if (c.texto.trim() === inicial.texto.trim() && c.video === props.videoUrl) localStorage.removeItem(chaveCopia());
+        else setCopia(c);
+      }
+    } catch {
+      /* cópia ilegível */
+    }
+    const t = setInterval(guardar, 3000);
+    return () => clearInterval(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function recuperar() {
+    if (!copia) return;
+    setPrevia(false);
+    mudar(copia.texto);
+    setVideo(copia.video);
+    setVersao((v) => v + 1);
+    setCopia(null);
+  }
 
   const mudar = (t: string) => {
     mudou.current = true;
@@ -75,7 +126,10 @@ export const CampoMateria = forwardRef<CampoMateriaRef, Props>(function CampoMat
     const sair = (e: BeforeUnloadEvent) => {
       if (mudou.current) e.preventDefault();
     };
-    const enviou = () => (mudou.current = false);
+    const enviou = () => {
+      guardar();
+      mudou.current = false;
+    };
     window.addEventListener("beforeunload", sair);
     form?.addEventListener("submit", enviou);
     return () => {
@@ -150,6 +204,20 @@ export const CampoMateria = forwardRef<CampoMateriaRef, Props>(function CampoMat
           <input type="hidden" name="link_label" value={l.label} />
         </span>
       ))}
+
+      {copia && (
+        <div className={`${TEMA.aviso} flex flex-wrap items-center gap-2`}>
+          <span className="mr-auto">
+            Há um texto que você não enviou, de {new Date(copia.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.
+          </span>
+          <button type="button" className={TEMA.acao} onClick={recuperar}>
+            Recuperar
+          </button>
+          <button type="button" className={TEMA.acaoSec} onClick={apagarCopia}>
+            Descartar
+          </button>
+        </div>
+      )}
 
       {falhou && <p className={TEMA.aviso}>O editor não carregou. Continue no modo simples abaixo (o que você escreveu está aqui).</p>}
       {!simples &&

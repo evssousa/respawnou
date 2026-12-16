@@ -91,5 +91,6 @@ Pasta `editor/`: editor visual (Tiptap) da seção "A matéria" do link do clien
 - **Dependências:** `@tiptap/core`, `extension-document`, `-paragraph`, `-text`, `-bold`, `-italic`, `-heading`, `-link`,
   `-list` e `extensions`, todos na mesma versão do `@tiptap/react` do site.
 - O Tiptap só entra pelo `lazy` do `CampoMateria`; nenhuma página pública baixa o editor.
+- **Cópia no navegador:** o texto não enviado fica no `localStorage` (por link de pedido) e é oferecido na volta.
 - **Modo simples:** caixa de texto com marcas, usada se o editor não carregar ou se a pessoa preferir.
 - Teste: `npx tsx --tsconfig tsconfig.json app/patrocinado/editor/editor.teste.ts`.
