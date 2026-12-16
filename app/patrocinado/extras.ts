@@ -8,8 +8,8 @@ export { somarExtras };
 
 export const ehExtraCodigo = (v: unknown): v is ExtraCodigo => typeof v === "string" && v in EXTRAS;
 
-/** Ordem de reserva: o principal primeiro (o Log do mesmo pedido espera o fim dele). */
-export const ORDEM_EXTRAS: ExtraCodigo[] = ["home_principal", "home_log", "lateral", "botao"];
+/** Ordem de reserva = ordem das chaves de EXTRAS: home_principal antes de home_log (o do mesmo pedido espera o fim dele). */
+export const ORDEM_EXTRAS = Object.keys(EXTRAS) as ExtraCodigo[];
 
 const httpsOk = (v: string) => /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(v);
 

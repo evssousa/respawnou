@@ -94,3 +94,5 @@ Pasta `editor/`: editor visual (Tiptap) da seção "A matéria" do link do clien
 - **Cópia no navegador:** o texto não enviado fica no `localStorage` (por link de pedido) e é oferecido na volta.
 - **Modo simples:** caixa de texto com marcas, usada se o editor não carregar ou se a pessoa preferir.
 - Teste: `npx tsx --tsconfig tsconfig.json app/patrocinado/editor/editor.teste.ts`.
+
+v3 (2026-12-16): o tipo `ExtraCodigo` fica no `config.ts` do site; capa mínima por extra em `capaMin`; extra novo nasce desligado quando já há tabela de preços gravada.

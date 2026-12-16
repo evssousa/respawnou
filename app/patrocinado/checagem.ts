@@ -1,6 +1,6 @@
 // Pré-checagem com regras fixas (etapa 1). O resultado é só para o dono; o cliente só é barrado no que o pacote não
 // permite (validarEnvio). Etapa 2 acrescenta a checagem com o Gemini (docs/patrocinado.md, PT18).
-import { CAPA_MIN_DESTAQUE, ENCURTADORES, LISTA_RECUSA, PACOTES } from "./config";
+import { ENCURTADORES, EXTRAS, LISTA_RECUSA, PACOTES } from "./config";
 import { errosDoBotao } from "./extras";
 import { linksDoTexto } from "./formato";
 import { contarPalavras } from "./precos";
@@ -69,8 +69,10 @@ export function validarEnvio(c: Conteudo): string[] {
   if (/<[a-z][^>]*>/i.test(c.texto)) erros.push("Não cole HTML no texto: só o texto, com parágrafos separados por uma linha em branco.");
   if (c.pacote === "vitrine") erros.push(...validarFicha(c.ficha));
   if (c.videoUrl?.trim() && !youtubeId(c.videoUrl)) erros.push("O vídeo precisa ser um link do YouTube (https://www.youtube.com/watch?v=... ou https://youtu.be/...).");
-  const principal = c.extras?.some((e) => e.codigo === "home_principal");
-  if (principal && (c.capaLargura ?? 0) < CAPA_MIN_DESTAQUE) erros.push(`A capa precisa ter pelo menos ${CAPA_MIN_DESTAQUE} px de largura para o destaque principal.`);
+  for (const e of c.extras ?? []) {
+    const cfg = EXTRAS[e.codigo];
+    if (cfg?.capaMin && (c.capaLargura ?? 0) < cfg.capaMin) erros.push(`A capa precisa ter pelo menos ${cfg.capaMin} px de largura para ${cfg.nome}.`);
+  }
   const botao = c.extras?.find((e) => e.codigo === "botao");
   if (botao) erros.push(...errosDoBotao(botao));
   return erros;

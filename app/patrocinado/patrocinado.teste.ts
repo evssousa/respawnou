@@ -130,4 +130,15 @@ assert.deepEqual(aplicarLinksAntigos("## loja\n\nA loja abriu.", [{ url: "https:
   sobra: [{ url: "https://b.com", label: "nada" }],
 });
 
+
+// v3: extra novo nasce desligado quando já há tabela gravada; a ordem de reserva começa no principal.
+{
+  const { normalizar } = await import("./precos.server");
+  const { ORDEM_EXTRAS } = await import("./extras");
+  const gravada = normalizar({ extrasAtivos: { botao: true } as never });
+  assert.equal(gravada.extrasAtivos.botao, true);
+  assert.equal(gravada.extrasAtivos.home_principal, false);
+  assert.ok(Object.values(normalizar(null).extrasAtivos).every(Boolean));
+  assert.equal(ORDEM_EXTRAS[0], "home_principal");
+}
 console.log("patrocinado: ok");

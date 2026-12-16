@@ -17,6 +17,8 @@ export function normalizar(v: Partial<TabelaPrecos> | null | undefined): TabelaP
   for (const c of Object.keys(t.extras) as (keyof TabelaPrecos["extras"])[]) {
     for (const o of Object.keys(t.extras[c])) if (ok(v?.extras?.[c]?.[o], 100)) t.extras[c][o] = v!.extras![c][o];
     if (typeof v?.extrasAtivos?.[c] === "boolean") t.extrasAtivos[c] = v.extrasAtivos[c];
+    // Extra que entrou no código depois de a tabela ser gravada nasce desligado.
+    else if (v?.extrasAtivos && typeof v.extrasAtivos === "object") t.extrasAtivos[c] = false;
   }
   return t;
 }

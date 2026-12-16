@@ -1,5 +1,5 @@
 // Matérias patrocinadas: o que muda em cada site (ESPECÍFICO DO SITE). Plano: docs/patrocinado.md.
-import type { Duracao, ExtraCodigo, Motivo, Pacote } from "./tipos";
+import type { Duracao, Motivo, Pacote } from "./tipos";
 
 export const PREFIXO = "rsp"; // external_reference no Mercado Pago: rsp-<id> (cada site só processa os seus)
 export const MARCA_FATURA = "RESPAWNOU"; // statement_descriptor: até 13 caracteres, maiúsculas, sem acento/espaço
@@ -47,6 +47,9 @@ export const SECAO_VITRINE = "vitrine"; // só o pacote "vitrine" vai para cá, 
 export const ROTA_INICIO = "/anuncie/pedir";
 export const CAPA_MIN_DESTAQUE = 1200; // largura mínima da capa para o destaque principal da home
 
+/** Os 4 primeiros são obrigatórios (o núcleo usa estes nomes); o site pode acrescentar os dele. */
+export type ExtraCodigo = "home_principal" | "home_log" | "lateral" | "botao";
+
 export interface ExtraConfig {
   nome: string;
   curto: string;
@@ -57,6 +60,8 @@ export interface ExtraConfig {
   /** Folga mínima entre o fim de um e o começo do próximo. */
   intervaloHoras: number;
   soNaoVitrine?: boolean;
+  /** Largura mínima da capa (px) para este extra. */
+  capaMin?: number;
 }
 
 export const EXTRAS: Record<ExtraCodigo, ExtraConfig> = {
@@ -71,6 +76,7 @@ export const EXTRAS: Record<ExtraCodigo, ExtraConfig> = {
     },
     capacidade: 1,
     intervaloHoras: 24,
+    capaMin: CAPA_MIN_DESTAQUE,
   },
   home_log: {
     nome: "Log de transmissões",

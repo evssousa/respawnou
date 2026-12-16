@@ -1,6 +1,7 @@
 // Tipos do módulo de matérias patrocinadas (núcleo, igual nos 4 sites).
 export type Pacote = "pequena" | "maior" | "vitrine";
-export type ExtraCodigo = "home_principal" | "home_log" | "lateral" | "botao";
+import type { ExtraCodigo } from "./config";
+export type { ExtraCodigo };
 export type Origem = "painel" | "site";
 export type Duracao = "6m" | "12m" | "perm";
 export type Status =
