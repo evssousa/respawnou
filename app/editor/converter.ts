@@ -149,7 +149,7 @@ export function blocosParaDoc(blocos: Block[]): Doc {
         break;
       case "img": {
         const i = b as Extract<Block, { type: "img" }>;
-        content.push({ type: "imagem", attrs: { src: i.src, alt: i.alt ?? "", credit: i.credit ?? null, width: i.width ?? null, height: i.height ?? null } });
+        content.push({ type: "imagem", attrs: { src: i.src, alt: i.alt ?? "", credit: i.credit ?? null, width: i.width ?? null, height: i.height ?? null, align: i.align ?? null } });
         break;
       }
       case "video": {
@@ -208,6 +208,7 @@ export function docParaBlocos(doc: Doc | No): Block[] {
         }
         const credito = String(a.credit ?? "").trim();
         if (credito && credito !== "Imagem:") img.credit = credito;
+        if (a.align) img.align = a.align as typeof img.align;
         out.push(img);
         break;
       }
@@ -247,6 +248,7 @@ export function normalizarBlocos(blocos: Block[]): Block[] {
       }
       const c = String(b.credit ?? "").trim();
       if (c && c !== "Imagem:") img.credit = c;
+      if (b.align) img.align = b.align;
       out.push(img as Block);
     } else if (b.type === "video") out.push({ type: "video", youtubeId: b.youtubeId as string, title: (b.title as string) || "Vídeo" });
     else out.push(JSON.parse(JSON.stringify(b)) as Block);

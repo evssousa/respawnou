@@ -654,3 +654,5 @@ O ganho para o cliente é grande (ver as imagens e links no lugar), mas o fluxo 
 
 
 (preencher na execução: total, iguais, diferentes, casos aceitos)
+
+**2026-12-16:** imagem no texto do pedido patrocinado entra na largura toda, com esquerda, centro e direita (`[imagem:ID|esquerda]`; `align` no bloco `img`).

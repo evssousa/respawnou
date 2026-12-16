@@ -1,6 +1,6 @@
 // Texto com marcas (o que fica no banco) ⇄ documento do editor do cliente. TS puro, sem Tiptap: roda nos testes, no
 // servidor e no navegador. Núcleo, igual nos sites. Plano: docs/plano-editor-patrocinado.md (animeprofile).
-import { aplicarLinksAntigos, garantirMarcaVideo, limparTexto } from "../formato";
+import { ALINHAMENTOS, aplicarLinksAntigos, garantirMarcaVideo, limparTexto } from "../formato";
 import type { LinkPedido } from "../tipos";
 import { youtubeId } from "../vitrine";
 
@@ -22,7 +22,7 @@ export interface Doc {
 
 const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 const ESTILO = /\*\*([^*\n]+?)\*\*|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])/g;
-const IMAGEM = /^\[imagem[:\s]\s*([a-z0-9]+)\]$/i;
+const IMAGEM = /^\[imagem[:\s]\s*([a-z0-9]+)(?:\|(esquerda|centro|direita))?\]$/i;
 const VIDEO = /^\[video\]$/i;
 
 const no = (t: string, marks?: Marca[]): No | null => (t ? (marks ? { type: "text", text: t, marks } : { type: "text", text: t }) : null);
@@ -114,7 +114,7 @@ export function textoParaDoc(texto: string, video: string | null = null): Doc {
     } else if (um.startsWith("> ")) content.push(bloco("citacao", um.replace(/^>\s*/, "").replace(/\s+>\s+/g, " ")));
     else if (img) {
       const id = img[1].toLowerCase();
-      if (!usadas.has(id)) content.push({ type: "imagemPedido", attrs: { id } });
+      if (!usadas.has(id)) content.push({ type: "imagemPedido", attrs: { id, align: ALINHAMENTOS[img[2]?.toLowerCase() as keyof typeof ALINHAMENTOS] ?? "full" } });
       usadas.add(id);
     } else if (VIDEO.test(um)) {
       if (video && !temVideo) content.push({ type: "video", attrs: { youtubeId: video } });
@@ -142,7 +142,8 @@ export function docParaTexto(doc: Doc | No): string {
       if (itens.length) out.push(itens.map((i) => `- ${i}`).join("\n"));
     } else if (n.type === "imagemPedido") {
       const id = String(n.attrs?.id ?? "").toLowerCase();
-      if (id && !usadas.has(id)) out.push(`[imagem:${id}]`);
+      const lado = Object.entries(ALINHAMENTOS).find(([, v]) => v === n.attrs?.align)?.[0];
+      if (id && !usadas.has(id)) out.push(`[imagem:${id}${lado ? `|${lado}` : ""}]`);
       usadas.add(id);
     } else if (n.type === "video" && !temVideo) {
       out.push("[video]");

@@ -23,7 +23,7 @@ export const TEMA = {
   miniatura: "relative overflow-hidden border border-line-soft bg-ink text-left hover:border-acc focus-visible:outline-2 focus-visible:outline-acc disabled:pointer-events-none disabled:opacity-50",
   selo: "absolute top-1 left-1 bg-ink/90 px-2 font-mono text-[10px] font-bold text-paper",
   seloVideo: "absolute bottom-1 left-1 bg-ink/90 px-2 font-mono text-[10px] font-bold text-paper",
-  menuNo: "absolute top-2 right-2 z-10 flex gap-0.5 border border-line-soft bg-ink/95 p-1",
+  menuNo: "absolute top-2 right-2 z-10 flex justify-end max-sm:max-w-[calc(100%-1rem)] max-sm:flex-wrap gap-0.5 border border-line-soft bg-ink/95 p-1",
   legenda: "mt-1.5 font-mono text-[11px] text-muted",
   canto: "",
   play: "text-ink",

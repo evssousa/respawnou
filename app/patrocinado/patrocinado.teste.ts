@@ -52,6 +52,11 @@ assert.equal((blocos[4] as { src: string }).src, "/bb22.webp"); // não posicion
 assert.equal(textoParaBlocos("A\n\n[imagem:zz99]", ["capa1", "bb22"], img).filter((b) => b.type === "img").length, 1); // marca de imagem removida some
 assert.equal((textoParaBlocos("A\n\n[imagem 3]", ids, img)[1] as { src: string }).src, "/cc33.webp"); // formato antigo
 assert.equal(tirarMarca("A\n\n[imagem:bb22]\n\nB", "bb22.webp"), "A\n\nB");
+assert.equal(tirarMarca("A\n\n[imagem:bb22|direita]\n\nB", "bb22.webp"), "A\n\nB");
+assert.deepEqual(
+  textoParaBlocos("A\n\n[imagem:bb22|esquerda]\n\n[imagem:cc33]", ["capa1", "bb22", "cc33"], img).flatMap((b) => (b.type === "img" ? [b.align] : [])),
+  ["left", "full"],
+);
 
 // v2: preços com Vitrine e extras.
 assert.equal(precoCentavos("vitrine", "6m"), 1990);

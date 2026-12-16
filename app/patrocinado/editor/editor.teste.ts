@@ -12,6 +12,7 @@ const casos = [
   "Um **negrito** e um *itálico*, mas super*legal* fica literal.",
   "Veja [a loja](https://a.com/x?y=1) hoje.\n\n- [item](https://b.com)\n\n> [dito](https://c.com)",
   "Antes.\n\n[imagem:abc]\n\nDepois.",
+  "[imagem:abc|esquerda]\n\n[imagem:def|centro]\n\n[imagem:ghi|direita]",
   "Antes.\n\n[video]\n\nDepois.",
   "Um.\n\n[imagem:abc]\n\n[imagem:def]",
   "- [a](https://a.com) e **b**\n- c",

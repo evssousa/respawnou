@@ -75,6 +75,7 @@ const NoImagem = Node.create({
     credit: { default: null },
     width: { default: null },
     height: { default: null },
+    align: { default: null, rendered: false },
     enviando: { default: null, rendered: false },
   }),
   parseHTML: () => [{ tag: "figure[data-ev-imagem]", getAttrs: (el) => JSON.parse((el as HTMLElement).dataset.evImagem || "{}") }],

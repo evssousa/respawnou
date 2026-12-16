@@ -78,7 +78,7 @@ export function BodyBlock({ block, sponsored }: { block: Block; sponsored?: bool
       );
     case "img":
       return (
-        <figure>
+        <figure data-align={block.align}>
           <img src={block.src} alt={block.alt} width={block.width} height={block.height} loading="lazy" decoding="async" />
           {block.credit && <figcaption>{block.credit}</figcaption>}
         </figure>

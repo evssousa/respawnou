@@ -12,7 +12,11 @@ import { ROTA_TERMOS } from "./config";
 import type { LinkPedido } from "./tipos";
 import { youtubeId } from "./vitrine";
 
-const MARCA = /^\[imagem[:\s]\s*([a-z0-9]+)\]$/i;
+const MARCA = /^\[imagem[:\s]\s*([a-z0-9]+)(?:\|(esquerda|centro|direita))?\]$/i;
+/** `[imagem:ID|esquerda]` → data-align da figura. Sem nada = largura toda. */
+export const ALINHAMENTOS = { esquerda: "left", centro: "middle", direita: "right" } as const;
+const alinhar = (b: Block, lado?: string): Block =>
+  b.type === "img" ? { ...b, align: ALINHAMENTOS[lado?.toLowerCase() as keyof typeof ALINHAMENTOS] ?? "full" } : b;
 const MARCA_VIDEO = /^\[video\]$/i;
 const LINK_TEXTO = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 const URL_OK = /^https:\/\/[^\s/$.?#][^\s]*$/i;
@@ -39,7 +43,7 @@ export function linksDoTexto(texto: string): LinkPedido[] {
 
 /** Tira do texto as marcas de uma imagem (quando ela é removida). */
 export const tirarMarca = (texto: string, file: string) =>
-  texto.replace(new RegExp(`\\n*^[ \\t]*\\[imagem:${idDaImagem(file)}\\][ \\t]*$`, "gim"), "").replace(/^\n+/, "");
+  texto.replace(new RegExp(`\\n*^[ \\t]*\\[imagem:${idDaImagem(file)}(?:\\|[a-z]+)?\\][ \\t]*$`, "gim"), "").replace(/^\n+/, "");
 
 /**
  * Texto → blocos. ids = imagens na ordem do pedido (a 1ª é a capa); imagem(id) devolve o bloco ou null.
@@ -65,7 +69,7 @@ export function textoParaBlocos(texto: string, ids: string[], imagem: (id: strin
       const id = /^\d{1,2}$/.test(chave) ? ids[Number(chave) - 1] : ids.find((x) => x.toLowerCase() === chave);
       const img = id && !usadas.has(id) ? imagem(id) : null;
       if (img && id) {
-        corpo.push(img);
+        corpo.push(alinhar(img, m[2]));
         usadas.add(id);
       }
       continue;
@@ -80,12 +84,12 @@ export function textoParaBlocos(texto: string, ids: string[], imagem: (id: strin
     final.push(b);
     if (b.type === "p" && ++paragrafos % 2 === 0 && restantes.length) {
       const img = imagem(restantes.shift()!);
-      if (img) final.push(img);
+      if (img) final.push(alinhar(img));
     }
   }
   for (const id of restantes) {
     const img = imagem(id);
-    if (img) final.push(img);
+    if (img) final.push(alinhar(img));
   }
   return final;
 }
@@ -93,7 +97,7 @@ export function textoParaBlocos(texto: string, ids: string[], imagem: (id: strin
 /** Imagens que o texto posiciona (para mostrar "no texto" na grade). */
 export function idsNoTexto(texto: string, ids: string[]): Set<string> {
   const out = new Set<string>();
-  for (const m of texto.matchAll(/^\s*\[imagem[:\s]\s*([a-z0-9]+)\]\s*$/gim)) {
+  for (const m of texto.matchAll(/^\s*\[imagem[:\s]\s*([a-z0-9]+)(?:\|[a-z]+)?\]\s*$/gim)) {
     const chave = m[1].toLowerCase();
     const id = /^\d{1,2}$/.test(chave) ? ids[Number(chave) - 1] : ids.find((x) => x.toLowerCase() === chave);
     if (id) out.add(id);

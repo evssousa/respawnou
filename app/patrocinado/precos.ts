@@ -56,7 +56,7 @@ export function lerReais(v: string): number | null {
 export function contarPalavras(texto: string) {
   // Marcas de imagem e de vídeo não são palavras; de um link conta só o texto, não o endereço.
   const limpo = texto
-    .replace(/^\s*(\[imagem[:\s]\s*[a-z0-9]+\]|\[video\])\s*$/gim, " ")
+    .replace(/^\s*(\[imagem[:\s]\s*[a-z0-9]+(?:\|[a-z]+)?\]|\[video\])\s*$/gim, " ")
     .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1");
   return (limpo.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? []).length;
 }

@@ -10,3 +10,7 @@
 @media (prefers-reduced-motion: reduce) { .pe-entra { animation: none; } }
 /* A caixa já mostra o foco: a folha não repete a borda (vale sobre um :focus-visible global do site). */
 .pe-folha.pe-folha:focus, .pe-folha.pe-folha:focus-visible { outline: none; }
+
+/* Imagem de lado é estreita: o menu abre para o lado do texto e o contorno fica só na figura. */
+.pe-folha figure[data-align="left"] .pe-menu { left: 0.5rem; right: auto; }
+.pe-folha .react-renderer.ProseMirror-selectednode { outline: none; }

@@ -52,9 +52,11 @@ const atomo = { group: "block", atom: true, draggable: true, selectable: true } 
 const NoImagem = Node.create({
   name: "imagemPedido",
   ...atomo,
-  addAttributes: () => ({ id: { default: "" } }),
-  parseHTML: () => [{ tag: "figure[data-pe-imagem]", getAttrs: (el) => ({ id: (el as HTMLElement).dataset.peImagem ?? "" }) }],
-  renderHTML: ({ node }) => ["figure", { "data-pe-imagem": node.attrs.id }],
+  addAttributes: () => ({ id: { default: "" }, align: { default: "full", rendered: false } }),
+  parseHTML: () => [
+    { tag: "figure[data-pe-imagem]", getAttrs: (el) => ({ id: (el as HTMLElement).dataset.peImagem ?? "", align: (el as HTMLElement).dataset.align ?? "full" }) },
+  ],
+  renderHTML: ({ node }) => ["figure", { "data-pe-imagem": node.attrs.id, "data-align": node.attrs.align }],
   addNodeView: () => ReactNodeViewRenderer(NoImagemView),
 });
 

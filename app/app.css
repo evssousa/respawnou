@@ -315,3 +315,14 @@ canvas:focus-visible {
 .ad-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; text-align: center;
   border: 1px dashed var(--color-acc);
   background: repeating-linear-gradient(45deg, rgba(200, 255, 46, 0.06) 0 8px, transparent 8px 16px), var(--color-ink-2); }
+
+/* Imagens das matérias patrocinadas (o cliente escolhe no editor). No celular, todas ocupam a largura. */
+.article-body { display: flow-root; }
+.article-body h2, .article-body h3 { clear: both; }
+.article-body figure[data-align="full"] img, .article-body figure[data-align="left"] img, .article-body figure[data-align="right"] img, .article-body figure[data-align="middle"] img { display: block; width: 100%; height: auto; }
+@media (min-width: 640px) {
+  .article-body figure[data-align="middle"] img { width: 70%; margin-inline: auto; }
+  .article-body figure[data-align="middle"] figcaption { text-align: center; }
+  .article-body figure[data-align="left"] { float: left; width: 46%; margin: 0.35em 1.4em 0.8em 0; }
+  .article-body figure[data-align="right"] { float: right; width: 46%; margin: 0.35em 0 0.8em 1.4em; }
+}

@@ -21,8 +21,21 @@ function Menu({ p }: { p: ReactNodeViewProps }) {
       <Icone n={icone} />
     </button>
   );
+  const lado = (rotulo: string, icone: NomeIcone, align: string) => (
+    <button type="button" className={TEMA.botao(p.node.attrs.align === align)} title={rotulo} aria-label={rotulo} aria-pressed={p.node.attrs.align === align} onMouseDown={(e) => e.preventDefault()} onClick={() => p.updateAttributes({ align })}>
+      <Icone n={icone} />
+    </button>
+  );
   return (
-    <div contentEditable={false} className={TEMA.menuNo}>
+    <div contentEditable={false} className={`pe-menu ${TEMA.menuNo}`}>
+      {p.node.type.name === "imagemPedido" && (
+        <>
+          {lado("Imagem à esquerda", "esquerda", "left")}
+          {lado("Centralizar imagem", "centro", "middle")}
+          {lado("Imagem à direita", "direita", "right")}
+          {lado("Imagem na largura toda", "largura", "full")}
+        </>
+      )}
       {acao("Subir", "cima", () => mover("cima"), idx === 0)}
       {acao("Descer", "baixo", () => mover("baixo"), idx >= p.editor.state.doc.childCount - 1)}
       {acao("Tirar do texto", "lixo", () => p.deleteNode())}
@@ -33,7 +46,7 @@ function Menu({ p }: { p: ReactNodeViewProps }) {
 export function NoImagemView(p: ReactNodeViewProps) {
   const img = useContext(ImagensPedido).find((i) => i.id === p.node.attrs.id);
   return (
-    <NodeViewWrapper as="figure" className={`relative ${p.selected ? "pe-no-sel" : ""}`} data-drag-handle="">
+    <NodeViewWrapper as="figure" className={`relative ${p.selected ? "pe-no-sel" : ""}`} data-align={p.node.attrs.align} data-drag-handle="">
       {img ? (
         <>
           <img src={img.src} alt="" draggable={false} />

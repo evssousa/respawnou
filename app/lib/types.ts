@@ -19,7 +19,7 @@ export type Block =
   | { type: "h3"; text: string }
   | { type: "ul"; items: string[] }
   | { type: "quote"; text: string }
-  | { type: "img"; src: string; alt: string; width?: number; height?: number; credit?: string }
+  | { type: "img"; src: string; alt: string; width?: number; height?: number; credit?: string; align?: "full" | "left" | "middle" | "right" }
   | { type: "video"; youtubeId: string; title: string };
 
 /** Uma análise publicada por um veículo da imprensa especializada. */
