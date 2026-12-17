@@ -100,3 +100,8 @@ anúncios, celular sem rolagem lateral.
 
 - Search Console: queda brusca de páginas indexadas é sinal de alerta de "conteúdo de baixo valor".
 - Taxa de descarte do robô (itens ignorados por falta de substância) visível no admin.
+
+## WeForAds no ads.txt (2026-12-17)
+
+`/ads.txt` = linha do nosso AdSense + `https://adstxt.weforads.com/1915.txt` (conta 1915), lido da origem a cada 6 h e guardado em memória
+(`app/routes/ads-txt.ts`). O arquivo deles não traz a nossa linha, por isso não usar redirecionamento. Se a parceria acabar, remover a busca.
