@@ -103,5 +103,6 @@ anúncios, celular sem rolagem lateral.
 
 ## WeForAds no ads.txt (2026-12-17)
 
-`/ads.txt` = linha do nosso AdSense + `https://adstxt.weforads.com/1915.txt` (conta 1915), lido da origem a cada 6 h e guardado em memória
-(`app/routes/ads-txt.ts`). O arquivo deles não traz a nossa linha, por isso não usar redirecionamento. Se a parceria acabar, remover a busca.
+`/ads.txt` responde 301 para `https://adstxt.weforads.com/1915.txt` (conta 1915; o painel deles exige o redirecionamento). A linha do
+nosso AdSense fica no painel da WeForAds, em "Add your own ads.txt entries": conferir que continua lá se o AdSense reclamar do
+`ads.txt`. Ao encerrar a parceria, voltar a gerar o arquivo em `app/routes/ads-txt.ts` (histórico do git).

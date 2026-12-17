@@ -1,37 +1,8 @@
-// /ads.txt: declara quem pode vender anúncios no site. São duas partes:
-//   1. a linha do nosso AdSense (só com ADSENSE_CLIENT configurado);
-//   2. o arquivo da WeForAds (conta 1915), lido da origem para acompanhar as atualizações deles.
-import { adsenseClient } from "~/lib/ads";
+// /ads.txt: redirecionamento 301 para o arquivo que a WeForAds mantém (conta 1915), exigido pelo painel deles.
+// A linha do nosso AdSense fica cadastrada lá, em "Add your own ads.txt entries". Se o ID do AdSense mudar ou
+// entrar outro vendedor direto, é no painel da WeForAds. Ao encerrar a parceria, voltar a gerar o arquivo aqui.
+import { redirect } from "react-router";
 
-const WEFORADS_URL = "https://adstxt.weforads.com/1915.txt";
-const VALIDADE_MS = 6 * 60 * 60 * 1000;
-const NOVA_TENTATIVA_MS = 5 * 60 * 1000;
-
-// Última cópia boa fica em memória: se a WeForAds sair do ar, continuamos servindo a anterior.
-let parceiro = "";
-let proximaBusca = 0;
-
-async function arquivoParceiro(): Promise<string> {
-  if (Date.now() < proximaBusca) return parceiro;
-  proximaBusca = Date.now() + NOVA_TENTATIVA_MS;
-  try {
-    const res = await fetch(WEFORADS_URL, { signal: AbortSignal.timeout(5000) });
-    const texto = res.ok ? await res.text() : "";
-    // Página de erro ou arquivo de outra conta não substitui a cópia boa.
-    if (!/^weforads\.com,\s*1915,/m.test(texto)) throw new Error(`resposta inesperada (HTTP ${res.status})`);
-    parceiro = texto.trim() + "\n";
-    proximaBusca = Date.now() + VALIDADE_MS;
-  } catch (err) {
-    console.error("[ads.txt] WeForAds:", err);
-  }
-  return parceiro;
-}
-
-export async function loader() {
-  const client = adsenseClient();
-  // f08c47fec0942fa0 é o ID fixo do Google na Trustworthy Accountability Group (TAG).
-  const nossa = client ? `google.com, ${client.replace(/^ca-/, "")}, DIRECT, f08c47fec0942fa0\n` : "";
-  const body = nossa + (await arquivoParceiro());
-  if (!body) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+export function loader() {
+  return redirect("https://adstxt.weforads.com/1915.txt", { status: 301, headers: { "Cache-Control": "public, max-age=3600" } });
 }
