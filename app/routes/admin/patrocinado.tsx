@@ -14,7 +14,7 @@ import { mpConfigurado } from "~/patrocinado/mercadopago.server";
 import { contagens, contarSiteNaoAbertos, criarPedido, listarPedidos, recebidoNoMes } from "~/patrocinado/pedidos.server";
 import { aPartirDe, CODIGOS_EXTRA, formatarReais, lerReais, precoCentavos, quandoBR, TABELA_PADRAO, type TabelaPrecos } from "~/patrocinado/precos";
 import { carregarPrecos, salvarPrecos } from "~/patrocinado/precos.server";
-import { assinaturaHtml, modeloHtml, modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
+import { assinaturaHtml, comAssinatura, modeloHtml, modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
 import { limparCacheKit } from "~/midia-kit/dados.server";
 import { definirKitAtivo, kitAtivo, lerManual, salvarManual } from "~/midia-kit/manual.server";
 import { estadoManual, todayInBrazil, type ManualKit } from "~/midia-kit/regras";
@@ -144,7 +144,7 @@ export async function action({ request }: Route.ActionArgs) {
   const r = await criarPedido({ contactEmail: email, contactName: nome, adminNote: nota });
   const enviar = f.get("enviar") === "1" && mailConfigured();
   if (enviar) await avisarCliente(r.id);
-  return { erro: null, criado: { id: r.id, url: r.url, texto: textoInicial(nome || null, r.url, aPartirDe(await carregarPrecos())), enviado: enviar } };
+  return { erro: null, criado: { id: r.id, url: r.url, email: comAssinatura(textoInicial(nome || null, r.url, aPartirDe(await carregarPrecos())), SITE.url, SITE.email), enviado: enviar } };
 }
 
 export default function AdminPatrocinado({ loaderData: d, actionData }: Route.ComponentProps) {
@@ -192,7 +192,7 @@ export default function AdminPatrocinado({ loaderData: d, actionData }: Route.Co
                 <Copiar valor={actionData.criado.url} rotulo="Copiar link" />
               </Field>
               <Field label="Texto pronto do e-mail">
-                <Copiar valor={actionData.criado.texto} multilinha rotulo="Copiar texto" />
+                <CopiarFormatado html={actionData.criado.email.html} textoSimples={actionData.criado.email.simples} rotulo="Copiar texto do e-mail" />
               </Field>
               <Link to={`/admin/patrocinado/${actionData.criado.id}`} className="font-mono text-xs font-bold text-acc hover:text-paper">
                 ABRIR O PEDIDO →

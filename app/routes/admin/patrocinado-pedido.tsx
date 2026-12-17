@@ -21,7 +21,9 @@ import { contarPalavras, diaBR, formatarReais, lerReais, precoCentavos, quandoBR
 import { anteciparFim, conciliar, despublicar, retirar, varrer } from "~/patrocinado/publicar.server";
 import { carregarPrecos } from "~/patrocinado/precos.server";
 import { textoDaSituacao } from "~/patrocinado/textos";
-import { Copiar } from "~/patrocinado/ui";
+import { comAssinatura } from "~/patrocinado/modelos";
+import { SITE } from "~/lib/site";
+import { Copiar, CopiarFormatado } from "~/patrocinado/ui";
 
 export const meta = ({ loaderData }: Route.MetaArgs) => adminMeta(`Pedido #${loaderData?.p.id ?? ""}`);
 
@@ -37,7 +39,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const urlMateria = post ? `/${post.section}/${post.slug}` : null;
   const msg = new URL(request.url).searchParams.get("ok");
   const boosts = (await boostsDoPedido(p.id).catch(() => [])).map((b) => ({ ...b, estado: estadoDoBoost(b) }));
-  return { p, boosts, eventos, link, urlMateria, postStatus: post?.status ?? null, despublicada: post?.status === "archived" && (p.status === "pago" || p.status === "no_ar"), texto: textoDaSituacao(p, link, urlMateria), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
+  return { p, boosts, eventos, link, urlMateria, postStatus: post?.status ?? null, despublicada: post?.status === "archived" && (p.status === "pago" || p.status === "no_ar"), texto: comAssinatura(textoDaSituacao(p, link, urlMateria), SITE.url, SITE.email), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
 }
 
 const OK: Record<string, string> = {
@@ -554,7 +556,7 @@ function Situacao({ d }: { d: D }) {
       </Form>
 
       <Card title={d.mail ? "Texto pronto (o e-mail já sai sozinho)" : "Texto pronto (e-mail automático desligado: copie e responda)"}>
-        <Copiar valor={d.texto} multilinha rotulo="Copiar texto" />
+        <CopiarFormatado html={d.texto.html} textoSimples={d.texto.simples} rotulo="Copiar texto" />
       </Card>
 
       {["aguardando_envio", "em_analise", "ajuste", "aguardando_pagamento", "expirado"].includes(p.status) && (

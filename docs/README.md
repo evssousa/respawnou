@@ -126,6 +126,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 ## Próximos passos
 
 - **Despublicar / Republicar matéria patrocinada (2026-12-16):** no pedido, quadro "Publicação". Esconde sem encerrar (o prazo segue contando). O antigo "Tirar do ar agora" agora é "Encerrar de vez" (definitivo).
+- **Texto pronto com assinatura (2026-12-17):** ao criar o pedido e na tela do pedido, "Copiar texto" leva a assinatura com a logo, como no animeprofile.
 
 - **Editor do cliente da matéria patrocinada:** no ar desde 2026-12-16 (`app/patrocinado/editor/`, plano em `animeprofile/docs/plano-editor-patrocinado.md`). Guarda cópia do texto no navegador de quem escreve.
 - **Editor visual do cliente da matéria patrocinada (planejado em 2026-12-16, no animeprofile):** plano único para os dois sites em

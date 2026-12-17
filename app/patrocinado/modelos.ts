@@ -165,3 +165,8 @@ export function modeloHtml(texto: string, siteUrl: string, email: string) {
   const ps = corpo.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1d2420">${linkar(p).replace(/\n/g, "<br>")}</p>`).join("\n");
   return `<div style="font-family:Arial,Helvetica,sans-serif">${ps}\n<p style="margin:0;font-size:15px;color:#1d2420">Abraço,</p>\n${assinaturaHtml(siteUrl, email)}</div>`;
 }
+
+/** Texto pronto de um pedido, já com a assinatura: formatado (logo) e simples, para colar no e-mail. */
+export function comAssinatura(texto: string, siteUrl: string, email: string) {
+  return { html: modeloHtml(texto, siteUrl, email), simples: `${texto}\n\nAbraço,\nEquipe ${SITE_NOME}\n${siteUrl.replace("https://", "")}` };
+}
