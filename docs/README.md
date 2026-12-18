@@ -154,7 +154,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 - **AdSense recusado em 2026-12-03: "Requer atenção, conteúdo de baixo valor". Não pedir nova revisão antes do plano abaixo (meta: fim de dezembro).** Medido no dia: 118 matérias publicadas em 22 dias, todas do robô (84 notícias), mediana ~470 palavras, nenhuma abaixo de 350; `/plataforma/*` ~135 palavras, `/autores` ~22; fichas ~340–400; sitemap com 190 endereços.
   1. **Feito em 2026-12-13:** noindex e fora do sitemap: `/plataforma/*`, `/autores/*` e fichas sem matéria (a liberação por dados, `games.index_from`, fica suspensa até a aprovação; para voltar: `routes/game.tsx` e `allGames` no `mysql.server.ts`).
   2. **Feito em 2026-12-13:** robô com teto próprio de matérias reescritas da fila de fontes (`news_per_day`, padrão 2, em Configuração). Guias, consenso, promoções e compilações não contam e o robô já os tenta antes. "Publicar agora" ignora o teto.
-  3. **Combinado em 03/12 (o dono não tem tempo de escrever):** o Claude pesquisa e escreve, deixa como **rascunho** em Matérias e o dono lê (~5 min cada) e publica. 3 por semana (~9 em 3 semanas), **começando domingo 06/12**. Tipos: guia prático, comparação com dados, lista com critério (ex.: coop barato com PT-BR), explicação de serviço/assinatura em reais, "tudo o que se sabe" separando rumor. Fontes conferidas; nunca escrever "joguei/testei" nem inventar opinião.
+  3. **Primeiros 3 rascunhos escritos em 2026-12-18 (ver Pendências suas).** **Combinado em 03/12 (o dono não tem tempo de escrever):** o Claude pesquisa e escreve, deixa como **rascunho** em Matérias e o dono lê (~5 min cada) e publica. 3 por semana (~9 em 3 semanas), **começando domingo 06/12**. Tipos: guia prático, comparação com dados, lista com critério (ex.: coop barato com PT-BR), explicação de serviço/assinatura em reais, "tudo o que se sabe" separando rumor. Fontes conferidas; nunca escrever "joguei/testei" nem inventar opinião.
   4. (domingo, M) planejar: revisar as matérias mais fracas (ampliar, juntar ou arquivar) e mostrar na `/redacao` quem é o responsável real.
   5. Depois de 3 a 4 semanas, conferir indexação no Search Console e só então pedir a revisão.
   - Depois (a confirmar com o dono): conteúdo próprio automático, começando por "Jogos em português" (legenda/dublagem PT-BR por plataforma), depois preço em reais com histórico, "roda no meu PC?" e fichas completas.
@@ -242,6 +242,13 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
+- **AdSense, 3 primeiros textos próprios (2026-12-18, rascunhos em Matérias, ids 193 a 195):** ler (~5 min cada), pôr uma capa e publicar:
+  (193, guia) "Jogos em português: como saber se tem dublagem ou só legenda"; (194, guia) "Como comprar na Steam em reais: Pix, cartão e
+  reembolso"; (195, artigo) "Jogos cooperativos com português na Steam, do mais barato ao mais caro". Fontes: páginas oficiais da Steam (reembolso,
+  formas de pagamento, país da loja, Carteira) e a nossa base (idiomas e preços sincronizados em 14 a 16/12). Conferir no 194 o checkout da sua
+  conta (Pix e boleto aparecem?) e no 195 que o preço ainda é o da lista. Os 3 textos se linkam entre si pelo endereço: se mudar um título antes de
+  publicar, o endereço muda e o link nos outros dois precisa ser ajustado. Depois, escolher os próximos temas (lista no chat de 18/12: ler nota,
+  jogos grátis, assinaturas em reais, como ler requisitos). Combinado: 3 por semana.
 - **Editor do cliente:** abrir o link de um pedido de teste (`/admin/patrocinado`) e experimentar o texto com imagem, link e vídeo, no computador e no celular.
 - **Alerta de disco (2026-12-03):** confirmar que o e-mail de teste "[VPS] Disco em 54% (limite 1%)" chegou em contato@respawnou.com.br (olhar o spam também).
 - **Instagram, Kirby (matéria 114), até 03/12 às 17:05 de Brasília:** ver no perfil se o post do feed existe; se não existir, "Postar agora" em `/admin/instagram` (o story saiu).
