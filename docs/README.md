@@ -242,7 +242,7 @@ Em ordem (atualizado em 2026-11-22):
 
 ## Pendências suas
 
-- **AdSense, 3 primeiros textos próprios (2026-12-18, rascunhos em Matérias, ids 193 a 195):** ler (~5 min cada), pôr uma capa e publicar:
+- **AdSense, 3 primeiros textos próprios (2026-12-18, rascunhos em Matérias, ids 193 a 195):** o dono já leu e aprovou os textos (18/12); capas e imagens já postas por mim (cartões originais nos 2 guias, capturas do IGDB no artigo; arquivos em `/media/2026/12/`). Falta só publicar:
   (193, guia) "Jogos em português: como saber se tem dublagem ou só legenda"; (194, guia) "Como comprar na Steam em reais: Pix, cartão e
   reembolso"; (195, artigo) "Jogos cooperativos com português na Steam, do mais barato ao mais caro". Fontes: páginas oficiais da Steam (reembolso,
   formas de pagamento, país da loja, Carteira) e a nossa base (idiomas e preços sincronizados em 14 a 16/12). Conferir no 194 o checkout da sua
