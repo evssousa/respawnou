@@ -1,5 +1,7 @@
 # Agenda de vídeos no /admin (plano, 2026-12-03)
 
+> **Substituída pela v2 em 2026-12-19 ([agenda-videos-v2.md](agenda-videos-v2.md)).** Este arquivo fica só como histórico (a v2 tem migration 027 e checklist manual).
+
 ## Objetivo
 Mostrar no painel, sem o dono precisar lembrar do calendário: **o que fazer HOJE nos vídeos, como fazer (passos curtos +
 botão para a tela certa), o que sai sozinho e os próximos dias**. Tudo derivado do calendário (`app/marca.ts`) e do banco,

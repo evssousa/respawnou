@@ -1,47 +1,32 @@
-// NÚCLEO: cartão "Hoje nos vídeos": o que é do dono, o que sai sozinho e a próxima tarefa.
+// NÚCLEO: cartão "Hoje nos vídeos" do Painel: o checklist de hoje, o que ficou para trás e a próxima tarefa.
 import { Link } from "react-router";
 import { Card } from "~/components/admin-ui";
-import { diaDaSemana } from "../../longo/calendario";
 import type { Agenda } from "../agenda.server";
-import { NOMES_DIA, TEXTOS } from "../textos";
-import { AgendaItem, horaCurta } from "./AgendaItem";
+import { diaCurto, nomeCurto, nomeDoDia } from "./datas";
+import { TarefaLinha } from "./TarefaLinha";
 
-export const diaCurto = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
-export const nomeDoDia = (dia: string) => NOMES_DIA[diaDaSemana(dia)];
-
-export function HojeNosVideos({ agenda, semLink }: { agenda: Agenda; semLink?: boolean }) {
-  const { hoje, hojeDia, semanaA } = agenda;
-  const p = hoje.proximo;
+export function HojeNosVideos({ agenda }: { agenda: Agenda }) {
+  const { hojeDia, porDia, atrasadas, proxima } = agenda;
+  const hoje = porDia[hojeDia] ?? [];
+  const pendentes = hoje.filter((t) => t.situacao !== "feita").length;
   return (
     <Card title="Hoje nos vídeos">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-[11px] uppercase text-muted">
-          {nomeDoDia(hojeDia)}, {diaCurto(hojeDia)} · {semanaA ? "semana com Lista" : "semana sem Lista"}
-        </p>
-        {!semLink && <Link to="/admin/videos/agenda" className="font-mono text-xs font-bold text-acc">VER A SEMANA →</Link>}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono text-[11px] uppercase text-muted">{nomeDoDia(hojeDia)}, {diaCurto(hojeDia)}{hoje.length ? ` · ${pendentes} por fazer` : ""}</p>
+        <Link to="/admin/videos/agenda" className="font-mono text-xs font-bold text-acc">ABRIR A AGENDA →</Link>
       </div>
-      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <div className="flex flex-col gap-2">
-          <h3 className="font-mono text-[11px] font-bold uppercase text-paper">Sua parte</h3>
-          {hoje.voce.length ? (
-            <ul className="flex flex-col gap-3">{hoje.voce.map((i) => <AgendaItem key={`${i.tipo}-${i.dia}-${i.n ?? 0}`} item={i} />)}</ul>
-          ) : (
-            <p className="text-sm text-acc">✓ Nada para você hoje nos vídeos.</p>
-          )}
+      {hoje.length ? (
+        <ul className="divide-y divide-line">{hoje.map((t) => <TarefaLinha key={t.chave} t={t} compacta />)}</ul>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-acc">✓ Nada para você hoje nos vídeos.</p>
+          {proxima && <p className="text-sm text-muted">Próxima: {nomeCurto(proxima.dia)} {diaCurto(proxima.dia)} · {proxima.titulo}</p>}
         </div>
-        <div className="flex flex-col gap-2">
-          <h3 className="font-mono text-[11px] font-bold uppercase text-paper">Sai sozinho</h3>
-          {hoje.auto.length ? (
-            <ul className="flex flex-col gap-3">{hoje.auto.map((i) => <AgendaItem key={`${i.tipo}-${i.n ?? 0}`} item={i} compacto />)}</ul>
-          ) : (
-            <p className="text-sm text-muted">Nada automático hoje.</p>
-          )}
-        </div>
-      </div>
-      {p && (
-        <p className="mt-4 border-t border-line pt-3 text-sm text-muted">
-          Próxima tarefa sua: <span className="text-paper">{nomeDoDia(p.dia)}, {diaCurto(p.dia)}</span> às {horaCurta(p.hora)} · {TEXTOS[p.tipo].titulo(p.n)}
-        </p>
+      )}
+      {atrasadas.length > 0 && (
+        <Link to={`/admin/videos/agenda?dia=${atrasadas[0].dia}`} className="mt-3 block border-t border-line pt-3 text-sm text-warn hover:underline">
+          ■ {atrasadas.length === 1 ? "1 tarefa ficou" : `${atrasadas.length} tarefas ficaram`} para trás →
+        </Link>
       )}
     </Card>
   );

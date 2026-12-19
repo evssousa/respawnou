@@ -7,6 +7,7 @@ Datas em UTC.
 
 | Arquivo | Conteúdo | Rodada na Hostinger? |
 |---|---|---|
+| `db/migrations/027_agenda_tarefas.sql` | `video_agenda_tarefas`: tarefas do dono e ajustes das tarefas do calendário da agenda de vídeos (`origem` manual/auto, `chave`, `dia`, `minuto`, `feito_em`, `escondida`, `repete`/`repete_ate`); ver `agenda-videos-v2.md` | automática no deploy de 2026-12-19 (conferir no log) |
 | `db/migrations/001_inicial.sql` | Estrutura inicial (tabelas abaixo) + configurações padrão | ✅ 2026-11-10 |
 | `db/migrations/002_robo.sql` | 11 fontes RSS + configurações do robô (liga o robô) | ✅ 2026-11-10 |
 | `db/migrations/003_seo_midia.sql` | `posts.meta_description`, `focus_keyword`, `tags`; `feed_items.media`; mínimo de 350 palavras | ✅ 2026-11-11 |

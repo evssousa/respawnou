@@ -2,6 +2,17 @@
 
 Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
+## 2026-12-19: agenda de vídeos v2 (`agenda-videos-v2.md`, aprovada pelo dono e implementada no mesmo dia)
+
+- **O quê:** a agenda vira checklist por dia ("Minha semana"): faixa dos 7 dias + lista do dia só com o que é do dono, cada
+  tarefa com número da edição, dado real, prazo e botão direto; o dono cria, edita, move, conclui e apaga tarefas; o que o
+  robô faz vai para uma coluna "Sai sozinho".
+- **Por quê:** o dono achou a v1 bagunçada (05/12): tarefas genéricas, robô e dono com o mesmo peso, cortes listados como
+  automáticos embora não sejam mais criados sozinhos desde 01/12, e nenhum controle sobre a agenda.
+- **Como (proposto):** revoga o "sem migration e sem checklist manual" da v1. Migration 027 `video_agenda_tarefas` guarda as
+  tarefas do dono e **ajustes** das tarefas do calendário por chave estável `<tipo>:<dia do calendário>`; o calendário continua
+  derivado de `marca.ts` + banco. Mover uma tarefa não muda o robô (prazo de domingo 9h segue). Sem arrastar e soltar nesta versão.
+
 ## 2026-12-10: vídeo do YouTube no estilo "programa de TV" (`video-formato-tv.md`, protótipo TV0–TV6 feito)
 
 - **Dono aceitou todas as recomendações do plano (2026-12-10)** e mandou fazer o protótipo (TV0–TV6, local, 0 crédito). Feito; falta ele assistir.
