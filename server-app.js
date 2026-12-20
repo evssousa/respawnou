@@ -3,6 +3,7 @@ import compression from "compression";
 import express from "express";
 import { createRequestHandler } from "@react-router/express";
 import { dbConfigFromEnv, migrate } from "./db/migrate.mjs";
+import { painelMidiaKest } from "./painel-midiakest.mjs";
 import { mediaDir } from "./server-paths.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
@@ -35,6 +36,8 @@ async function main() {
     if (host.startsWith("www.")) return res.redirect(301, `https://${host.slice(4)}${req.originalUrl}`);
     next();
   });
+  // Liga o site ao painel da agência Mídia Kest (no ar ou fora do ar). Sem as variáveis, não faz nada.
+  app.use(painelMidiaKest({ livres: ["/api/patrocinado/mp"] }));
   app.use(compression());
   // Painel e rotas do robô nunca entram no Google (além do Disallow no robots.txt).
   app.use(["/admin", "/api", "/pedido-patrocinado"], (_req, res, next) => {

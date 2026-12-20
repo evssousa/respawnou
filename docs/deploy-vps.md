@@ -55,3 +55,9 @@ Em 2026-12-02 o disco de 50 GB lotou (cache de build e imagens antigas dos deplo
 - Consequência: não há imagens antigas guardadas, então "voltar à versão anterior" refaz o build.
 - **Alerta (2026-12-03):** `scripts/vps/alerta-disco.sh`, instalado em `/usr/local/bin/alerta-disco`, roda de hora em hora (`/etc/cron.d/alerta-disco`, minuto 17; log em `/var/log/alerta-disco.log`). Com o disco em 80% ou mais, manda e-mail para `contato@respawnou.com.br` (no máximo 1 a cada 24 h) pelo SMTP do app do respawnou, lendo a senha do contêiner na hora. Teste: `LIMITE=1 /usr/local/bin/alerta-disco`. Mudou o script: copiar de novo para o servidor (o deploy não faz isso). Se o servidor inteiro cair, não há aviso.
 
+
+## Painel da agência (Mídia Kest)
+
+Desde 2026-12-19, `painel-midiakest.mjs` pergunta a cada minuto ao painel da Mídia Kest se o site pode ficar no ar e manda a contagem de
+páginas abertas. Variáveis no Coolify: `MIDIAKEST_URL` e `MIDIAKEST_CHAVE`; sem elas, não faz nada. Sem mensalidade, o site só sai do ar se o dono
+tirar em `/admin/sites` do painel. O aviso do Mercado Pago (`/api/patrocinado/mp`) continua respondendo. Se o painel cair, o site fica como estava. Detalhes: `midiakest/docs/ecossistema.md`.
