@@ -353,6 +353,12 @@ y    0 │ fundo: arte do jogo desfocada (sharp blur 30) + #060807 75% por cima 
 
 Na fila, sai primeiro a maior prioridade e, empatado, a mais nova. Notícia velha expira em vez de sair atrasada.
 
+**Botão "Fazer carrossel do Instagram" (2026-12-20):** no editor de artigo, guia ou review publicado (Ações). Esses conteúdos são
+evergreen e podem virar carrossel a qualquer hora (`criarCarrossel` em `app/social/server/fila.server.ts`): reaproveita o item que ainda
+não foi ao ar ou, se o carrossel já foi publicado, cria uma variante nova (coluna `variante`; o antigo fica no histórico). Se a matéria
+não dá carrossel (menos de 3 subtítulos H2, review sem nota), o painel explica. Sempre manual: abre `/admin/instagram` no item, com a
+arte gerada, para revisar e postar. Itens manuais dos últimos 7 dias aparecem na fila mesmo quando a matéria é antiga.
+
 ## Como extrair os pontos (sem Gemini)
 
 `core/pontos.ts`, tudo puro:

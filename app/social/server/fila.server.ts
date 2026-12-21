@@ -110,13 +110,50 @@ export async function enfileirar(postId: number, dica?: DicaSocial, origem: "aut
   return idFeed;
 }
 
+/**
+ * Botão "Fazer carrossel do Instagram" do editor: artigo é evergreen, então pode virar carrossel a qualquer hora.
+ * Se já há um item ainda não postado, ele volta para a fila (7 dias); se o carrossel já foi publicado, cria uma variante nova
+ * (o antigo fica no histórico). Sempre manual: o dono revisa os slides e posta. Devolve o id do item ou o motivo da recusa.
+ */
+export async function criarCarrossel(postId: number): Promise<{ id: number } | { erro: string }> {
+  if (!hasDatabase()) return { erro: "Sem banco de dados." };
+  const e = await lerEntrada(postId);
+  if (!e || !e.publicada) return { erro: "A matéria precisa estar publicada." };
+  const modelo = escolherModelo(e);
+  if (!modelo.startsWith("C-")) {
+    return { erro: "Para virar carrossel, a matéria precisa ser um artigo ou guia com pelo menos 3 subtítulos (H2), em que cada subtítulo vira um slide, ou uma review com nota." };
+  }
+  const linhas = await query<{ id: number; status: LinhaFila["status"]; variante: number }>(
+    "SELECT id, status, variante FROM social_posts WHERE post_id = ? AND network = 'instagram' AND kind = 'feed' ORDER BY variante DESC",
+    [postId],
+  );
+  const ult = linhas[0];
+  if (ult?.status === "sending") return { erro: "Este carrossel está sendo enviado agora. Espere um minuto." };
+  if (ult && ult.status !== "published") {
+    // Reaproveita o item (e as trocas de imagem que o dono já fez); a arte é gerada de novo com o modelo de carrossel.
+    await exec(
+      `UPDATE social_posts SET model = ?, status = 'pending', origin = 'manual', images = NULL, caption = NULL, rendered_at = NULL, error = NULL,
+         attempts = 0, next_try_at = NULL, created_at = UTC_TIMESTAMP(), expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 168 HOUR) WHERE id = ?`,
+      [modelo, ult.id],
+    );
+    return { id: ult.id };
+  }
+  const variante = ult ? Number(ult.variante) + 1 : 0;
+  const r = await exec(
+    `INSERT INTO social_posts (post_id, network, kind, variante, model, status, origin, priority, expires_at)
+     VALUES (?, 'instagram', 'feed', ?, ?, 'pending', 'manual', ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 168 HOUR))`,
+    [postId, variante, modelo, SOCIAL.fila[modelo].prioridade],
+  );
+  return { id: r.insertId };
+}
+
 /** Gera imagens e legenda de uma linha (se ainda não há) e grava. Lança erro se faltar dado. */
 async function gerar(l: LinhaFila): Promise<void> {
   const e = await lerEntrada(l.post_id, payloadDe(l.payload));
   if (!e) throw new Error("matéria não existe mais");
   if (l.kind === "story") {
     // Story: ST-N (capa) para notícia; os outros usam o slide 1 do feed (se o feed já gerou a arte, reaproveita o arquivo).
-    const [feed] = await query<{ images: unknown; status: string; overrides: unknown }>("SELECT images, status, overrides FROM social_posts WHERE post_id = ? AND network = 'instagram' AND kind = 'feed'", [l.post_id]);
+    const [feed] = await query<{ images: unknown; status: string; overrides: unknown }>("SELECT images, status, overrides FROM social_posts WHERE post_id = ? AND network = 'instagram' AND kind = 'feed' ORDER BY variante DESC LIMIT 1", [l.post_id]);
     const slide1 = feed ? imagensDe(feed.images)[0] ?? null : null;
     // Se o dono trocou a capa do post, o Story usa a mesma.
     const capaPropria = lerOverrides(feed?.overrides, l.model, l.model === "C-artigo" ? extrairPontos(e.corpo) : []).trocas?.["1"];
@@ -440,7 +477,7 @@ export async function gerarAgora(id: number): Promise<string> {
 
 /** Imagens próprias do item de feed da matéria (a prévia e o Story usam). */
 export async function overridesDoPost(postId: number): Promise<Overrides> {
-  const [r] = await query<{ overrides: unknown }>("SELECT overrides FROM social_posts WHERE post_id = ? AND network = 'instagram' AND kind = 'feed'", [postId]);
+  const [r] = await query<{ overrides: unknown }>("SELECT overrides FROM social_posts WHERE post_id = ? AND network = 'instagram' AND kind = 'feed' ORDER BY variante DESC LIMIT 1", [postId]);
   return lerOverrides(r?.overrides);
 }
 
@@ -485,7 +522,8 @@ export async function listarFila(limite = 30, kind: "feed" | "story" = "feed", s
     return query<LinhaFila>(`SELECT s.*, p.title FROM social_posts s JOIN posts p ON p.id = s.post_id WHERE s.network = 'instagram' AND s.kind = 'story' AND s.status <> 'published' ORDER BY s.created_at DESC, s.id DESC LIMIT ?`, [limite]);
   }
   return query<LinhaFila>(
-    `SELECT s.*, p.title FROM social_posts s JOIN posts p ON p.id = s.post_id WHERE s.network = 'instagram' AND s.kind = 'feed' AND s.status <> 'published' AND s.post_id IN (${RECENTES}) ORDER BY p.published_at DESC, p.id DESC`,
+    `SELECT s.*, p.title FROM social_posts s JOIN posts p ON p.id = s.post_id WHERE s.network = 'instagram' AND s.kind = 'feed' AND s.status <> 'published' AND (s.post_id IN (${RECENTES}) OR (s.origin = 'manual' AND s.created_at > UTC_TIMESTAMP() - INTERVAL 7 DAY))
+       ORDER BY s.created_at DESC, p.published_at DESC, s.id DESC`,
     [limite],
   );
 }

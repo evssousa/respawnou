@@ -226,6 +226,7 @@ const MSG: Record<string, string> = {
   aplicado: "Arte gerada de novo com as suas imagens.",
   tirado: "Tirado da lista de postados (continua no Instagram).",
   repostar: "Voltou para a fila (cuidado: vai criar outro post no Instagram).",
+  carrossel: "Carrossel criado. Confira os slides e as fotos abaixo e clique em postar quando estiver bom.",
 };
 
 /** Visualizador em tela cheia: a imagem grande (1080×1350 reduzida à tela), com setas para o carrossel e Esc para fechar. */
@@ -538,7 +539,7 @@ export default function AdminInstagram({ loaderData: d }: Route.ComponentProps) 
         ) : (
           <ul className="flex flex-col divide-y divide-line">
             {d.fila.map((l) => (
-              <li key={l.id} className="flex flex-col gap-3 py-4">
+              <li key={l.id} id={`item-${l.id}`} className="flex scroll-mt-24 flex-col gap-3 py-4">
                 <div className="flex flex-wrap items-start gap-3">
                   {/* Sem arte gerada ainda (na fila): mostra a prévia feita na hora; clicar abre grande. */}
                   <button

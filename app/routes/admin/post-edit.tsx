@@ -11,7 +11,7 @@ import { Corpo } from "~/editor/Corpo";
 import { palavrasDosBlocos } from "~/editor/converter";
 import { deletePost, getPost, setPostStatus, toggleFeatured, updateDraftAddress, updatePost } from "~/lib/admin/data.server";
 import { publish, rodarFilaSocial } from "~/lib/robot/robot.server";
-import { enfileirar } from "~/social/server/fila.server";
+import { criarCarrossel, enfileirar, gerarAgora } from "~/social/server/fila.server";
 import { PLATFORMS, SECTIONS } from "~/lib/site";
 
 export const meta = ({ loaderData }: Route.MetaArgs) => adminMeta(loaderData?.post.title ?? "Matéria");
@@ -76,6 +76,15 @@ export async function action({ request, params }: Route.ActionArgs) {
       console.error("[video] criar vídeo da matéria:", e);
       return redirect(`/admin/videos?erro=${encodeURIComponent(`Não consegui criar o vídeo: ${String((e as Error)?.message ?? e).slice(0, 300)}`)}`);
     }
+  }
+  if (intent === "carrossel") {
+    // Artigo, guia e review são evergreen: viram carrossel a qualquer hora. Gera a arte na hora (até 25 s) e abre o item no painel.
+    const r = await criarCarrossel(id);
+    if ("erro" in r) return redirect(`/admin/instagram?erro=${encodeURIComponent(r.erro)}`);
+    const arte = gerarAgora(r.id);
+    await Promise.race([arte, new Promise((ok) => setTimeout(ok, 25_000))]);
+    arte.catch(() => undefined);
+    return redirect(`/admin/instagram?ok=carrossel#item-${r.id}`);
   }
   if (intent === "quente") {
     // Notícia quente (VH13): vertical com trailer que sai SEM revisão (validação rígida e aprovação automática).
@@ -271,6 +280,11 @@ export default function AdminPostEdit({ loaderData, actionData }: Route.Componen
                   <Button name="intent" value="video" disabled={busy}>
                     Fazer vídeo desta matéria
                   </Button>
+                  {["artigos", "guias", "reviews"].includes(post.section) && (
+                    <Button name="intent" value="carrossel" disabled={busy}>
+                      Fazer carrossel do Instagram
+                    </Button>
+                  )}
                   {MARCA.video.quente.ligado && (
                     <Button
                       name="intent"
