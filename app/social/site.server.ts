@@ -3,6 +3,7 @@
 import { SOCIAL } from "./config";
 import { extrairPontos, lerRequisitos } from "./core/pontos";
 import { query } from "./db";
+import { versaoGrande } from "./render/imagem.server";
 import type { EntradaSocial, Modelo, Oferta, LinhaSemana, ReviewSocial } from "./tipos";
 import type { Block } from "~/lib/types";
 
@@ -81,7 +82,8 @@ export async function lerEntrada(postId: number, dica?: DicaSocial): Promise<(En
     tags: json<string[]>(p.tags, []),
     plataformas: json<string[]>(p.platforms, []),
     tag: p.tag,
-    capa: p.image_url ? { src: p.image_url, credito: p.image_credit } : null,
+    // Artes usam a cópia grande da capa quando existe (o site continua com a de 1600).
+    capa: p.image_url ? { src: (await versaoGrande(p.image_url)) ?? p.image_url, credito: p.image_credit } : null,
     corpo,
     review: review && review.critics?.length ? review : undefined,
     requisitos,

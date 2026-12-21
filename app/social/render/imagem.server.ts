@@ -1,6 +1,6 @@
 // Imagens da arte: local (/media/...) ou remota, recortadas no tamanho final e entregues como data URI (o satori não
 // baixa nada sozinho e não deve receber JPEG enorme).
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
 import { mediaDir } from "../../../server-paths.mjs";
@@ -20,6 +20,45 @@ async function bytes(src: string): Promise<Buffer | null> {
   } catch {
     return null;
   }
+}
+
+/** Ampliação (escala da imagem para cobrir w×h). Acima de AMPLIACAO_MAXIMA a capa sai borrada e a matéria não entra sozinha no Instagram. */
+export const AMPLIACAO_MAXIMA = 1.5;
+export const ampliacao = (iw: number, ih: number, w: number, h: number) => Math.max(w / iw, h / ih);
+/** Área da capa no post de notícia (modelo N): é por ela que se mede se a capa serve. */
+export const AREA_CAPA_FEED = { w: 1080, h: 760 };
+
+/** Largura e altura de uma imagem. */
+export async function tamanhoDaImagem(src: string | null | undefined): Promise<{ w: number; h: number } | null> {
+  if (!src) return null;
+  const b = await bytes(src);
+  if (!b) return null;
+  try {
+    const m = await sharp(b).metadata();
+    return m.width && m.height ? { w: m.width, h: m.height } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cópia grande da imagem nossa (`/media/AAAA/MM/<nome>-g.webp`), se existir; senão a própria. Matérias antigas não têm. */
+export async function versaoGrande(src: string | null | undefined): Promise<string | null> {
+  if (!src) return null;
+  const m = /^\/media\/(\d{4}\/\d{2}\/[\w-]+)\.webp$/.exec(src);
+  if (!m || m[1].endsWith("-g")) return src;
+  try {
+    await access(join(mediaDir(), `${m[1]}-g.webp`));
+    return `/media/${m[1]}-g.webp`;
+  } catch {
+    return src;
+  }
+}
+
+/** Capa boa o bastante para o post do feed? (sem capa ou ilegível: não). */
+export async function capaServeNoFeed(src: string | null | undefined): Promise<{ ok: boolean; tamanho: string | null }> {
+  const t = await tamanhoDaImagem(src);
+  if (!t) return { ok: false, tamanho: null };
+  return { ok: ampliacao(t.w, t.h, AREA_CAPA_FEED.w, AREA_CAPA_FEED.h) <= AMPLIACAO_MAXIMA, tamanho: `${t.w}×${t.h}` };
 }
 
 /**

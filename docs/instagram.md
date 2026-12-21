@@ -353,6 +353,12 @@ y    0 │ fundo: arte do jogo desfocada (sharp blur 30) + #060807 75% por cima 
 
 Na fila, sai primeiro a maior prioridade e, empatado, a mais nova. Notícia velha expira em vez de sair atrasada.
 
+**Capa em alta e regra da capa pequena (2026-12-20):** `storeImage` (robô e envio do painel) grava a capa em 1600 para o site e, se a
+fonte for maior, uma cópia até 2400 px (`<arquivo>-g.webp`) só para as artes. `lerEntrada` usa a cópia grande quando existe
+(`versaoGrande` em `app/social/render/imagem.server.ts`). **Regra do dono:** notícia ou carrossel cuja capa precise ampliar mais de
+1,5× para encher a área da capa no post (1080×760) não entra sozinho no Instagram, nem no feed nem no Story (`capaServeNoFeed`); à
+mão, entra. Na prática só barra capa abaixo de ~720×507.
+
 **Botão "Fazer carrossel do Instagram" (2026-12-20):** no editor de artigo, guia ou review publicado (Ações). Esses conteúdos são
 evergreen e podem virar carrossel a qualquer hora (`criarCarrossel` em `app/social/server/fila.server.ts`): reaproveita o item que ainda
 não foi ao ar ou, se o carrossel já foi publicado, cria uma variante nova (coluna `variante`; o antigo fica no histórico). Se a matéria

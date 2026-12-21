@@ -19,6 +19,8 @@ export const BODY_MIN_W = 600;
 export const SHARP_GOOD = 8;
 export const SHARP_MIN = 6;
 const OUT_W = 1600;
+/** Cópia grande (`<arquivo>-g.webp`, até 2400 px) só para as artes do Instagram e dos vídeos; o site usa a de 1600. */
+const GRANDE_W = 2400;
 
 export interface ProbedImage {
   url: string;
@@ -218,5 +220,13 @@ export async function storeImage(img: ProbedImage, name: string): Promise<Stored
   const file = `${name}-${img.hash.slice(0, 8)}.${ext}`;
   await mkdir(join(mediaDir(), dir), { recursive: true });
   await writeFile(join(mediaDir(), dir, file), data);
+  if (sharp && img.width > OUT_W) {
+    try {
+      const grande = await sharp(img.buf).rotate().resize({ width: GRANDE_W, withoutEnlargement: true }).webp({ quality: 84 }).toBuffer({ resolveWithObject: true });
+      await writeFile(join(mediaDir(), dir, `${name}-${img.hash.slice(0, 8)}-g.webp`), grande.data);
+    } catch {
+      /* sem a cópia grande: as artes usam a de 1600 */
+    }
+  }
   return { src: `/media/${dir}/${file}`, width, height };
 }

@@ -126,6 +126,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois
 
 ## Próximos passos
 
+- **Capa em alta para o Instagram (2026-12-20):** robô e painel guardam cópia até 2400 px só para as artes; notícia com capa pequena não vai sozinha para o Instagram. Detalhes em [instagram.md](instagram.md).
 - **Botão "Fazer carrossel do Instagram" (2026-12-20):** no editor de artigo, guia ou review publicado; cria o carrossel na hora (ou uma variante nova, se já foi postado) e abre o item em `/admin/instagram` para revisar e postar. Detalhes em [instagram.md](instagram.md).
 - **Despublicar / Republicar matéria patrocinada (2026-12-16):** no pedido, quadro "Publicação". Esconde sem encerrar (o prazo segue contando). O antigo "Tirar do ar agora" agora é "Encerrar de vez" (definitivo).
 - **Texto pronto com assinatura (2026-12-17):** ao criar o pedido e na tela do pedido, "Copiar texto" leva a assinatura com a logo, como no animeprofile.
