@@ -31,6 +31,14 @@ pipeline editorial que roda no próprio servidor, e o dono só acompanha pelo pa
 O projeto foi feito de ponta a ponta por mim — produto, design, frontend, backend, banco de dados,
 automação, SEO e deploy — e está em produção.
 
+## A proposta
+
+Mostrar que um portal de notícias pode ser mantido por **uma pessoa só**, sem abrir mão da qualidade.
+O trabalho repetitivo de uma redação (achar a pauta, juntar as fontes, escrever, ilustrar e publicar)
+fica com o robô; o dono acompanha, corrige e decide pelo painel. As regras de qualidade existem porque
+o site vive de leitores que voltam e de anúncios (AdSense e matérias patrocinadas), e os dois só vêm
+com conteúdo bom, original e com fonte.
+
 ### Destaques
 
 - **Robô editorial com IA** — coleta, pontuação de pautas, escrita com o Gemini, checagem de
@@ -106,17 +114,17 @@ nada de se passar por navegador.
 |---|---|
 | Frontend | React 19, React Router 8 (modo framework, SSR), Tailwind CSS 4, TypeScript |
 | Servidor | Node.js 24, Express 5 |
-| Banco | MySQL (`mysql2`), migrations SQL versionadas e aplicadas no start |
+| Banco | MariaDB (`mysql2`), migrations SQL versionadas e aplicadas no início do app |
 | IA | Google Gemini (com cadeia de modelos de reserva) |
 | Mídia | `sharp` (WebP), Steam Store API, YouTube Data API v3 |
-| Hospedagem | Hostinger (app Node.js + MySQL + Cron Jobs), deploy automático a cada push |
+| Hospedagem | VPS própria com Coolify (Docker), MariaDB e tarefas agendadas, deploy automático a cada push |
 
 ## Decisões técnicas
 
 Algumas escolhas que valem a explicação (o registro completo está em
 [`docs/decisoes.md`](docs/decisoes.md)):
 
-- **Jobs em segundo plano por causa da CDN.** A CDN da hospedagem corta qualquer requisição acima de
+- **Jobs em segundo plano por causa da CDN.** Na primeira hospedagem, a CDN cortava qualquer requisição acima de
   ~55 s, e escrever uma matéria pode levar mais. As rotas do robô respondem `202` na hora, o trabalho
   segue em segundo plano e o resultado fica gravado no banco (`cron_runs`), visível no painel.
 - **Qualidade antes de volume.** O AdSense reprova sites com conteúdo raso ou reescrito. Por isso cada
