@@ -17,7 +17,9 @@ import { gerarQuadros } from "./render/quadros.server";
 import { type Alinhamento, gerarAss, palavrasDoAlinhamento, segmentos } from "../../scripts/video/ass";
 import { alinhamentoFalso, sintetizar } from "../../scripts/video/elevenlabs";
 import { type ItemPronuncia, montarFala, remapear, semTags } from "../../scripts/video/falar";
-import { type Clip, comandoClipeVideo, comandoSemMusica, instantesTransicao, montar, type PlanoMontagem, TRANSICAO } from "../../scripts/video/ffmpeg";
+import { type Clip, comandoClipeVideo, comandoSemMusica, FPS, instantesTransicao, montar, type PlanoMontagem, TRANSICAO } from "../../scripts/video/ffmpeg";
+import { comandoMedirLufs, comandoTrailerGlobal, ganhoDoTrailer, lerLufs, TV, type TrechoAudio } from "../../scripts/video/horizontal-tv";
+import { curvasSomTrailer } from "../../scripts/video/som-trailer";
 import { comandoCorteTopo, comandoJuntarTopo, comandoJuntarTopoRecodificando, DIVIDIDO, gruposBaixo, quadrosDosCortes } from "../../scripts/video/dividido";
 import { type EnquadramentoTopo, enquadramentoTopoValido, layoutDoRoteiro } from "./layout";
 import { comandoEfeitos, filtrarEventos, somDoCartao } from "../../scripts/video/efeitos";
@@ -527,9 +529,18 @@ async function gerarVideoInterno(p: PacoteVideo, dir: string, o: OpcoesGerador):
     await rodar(ff, comandoClipeVideo(c, pronto, leve), dir, { total: c.dur + 1, onFracao: (f) => o.progresso?.(32 + (6 * (n + f)) / comVideo.length, `Trecho de vídeo ${n + 1} de ${comVideo.length}`) });
     c.video!.pronto = pronto;
   }
+  // Som do trailer nos trechos de vídeo (o clipe k > 0 começa T/2 antes do seu início, por causa da transição).
+  const somTrailer = await somDoTrailer(
+    ff,
+    dir,
+    clips.flatMap((c, k) => (c.video ? [{ arquivo: c.video.arquivo, ss: c.video.ss, ini: k === 0 ? 0 : c.ini - TRANSICAO / 2, dur: c.dur + (k === 0 ? TRANSICAO / 2 : TRANSICAO) }] : [])),
+    palavras,
+    seg.total,
+  );
   const planoMontagem = {
     cartoes,
     efeitos,
+    somTrailer,
     corBarra: MARCA.cores.destaque,
     trilha: { arquivo: "trilha.wav", bpm: estilo.bpm, volume: VIDEO.musica[p.musica ?? "media"].volume, razao: VIDEO.musica[p.musica ?? "media"].razao },
     leve,
@@ -597,6 +608,33 @@ async function efeitosDoVideo(p: PacoteVideo, cartoes: Cartoes, total: number, f
 
 /** Servidor com poucos recursos: duas passadas, cada uma com metade das entradas (cada entrada do ffmpeg usa threads). */
 /** Nome do arquivo da versão sem música (TikTok), ao lado do saida.mp4. */
+/**
+ * Som do trailer (scripts/video/som-trailer.ts), do jeito do horizontal: monta a faixa com os mesmos trechos que aparecem na tela,
+ * no nível "cheio" medido de cada arquivo; a montagem baixa sob a voz e tira a música nesses trechos. Trailer sem som aproveitável
+ * fica de fora, e uma falha aqui não derruba o vídeo (segue só com a música, como antes).
+ */
+async function somDoTrailer(ff: string, dir: string, trechos: Omit<TrechoAudio, "ganhoDb">[], palavras: { ini: number; fim: number }[], total: number): Promise<PlanoMontagem["somTrailer"]> {
+  const validos = trechos.filter((t) => t.dur > 0.1);
+  if (!validos.length) return undefined;
+  try {
+    const ganho = new Map<string, number | null>();
+    for (const arquivo of new Set(validos.map((t) => t.arquivo))) {
+      const m = lerLufs(await rodar(ff, comandoMedirLufs(arquivo), dir).catch(() => ""));
+      ganho.set(arquivo, m && m.lufs >= TV.mudoLufs ? ganhoDoTrailer(m.lufs, "normal") : null);
+    }
+    const comSom = validos.filter((t) => ganho.get(t.arquivo) != null).map((t) => ({ ...t, ganhoDb: ganho.get(t.arquivo)! }));
+    if (!comSom.length) return undefined;
+    const { args, script } = comandoTrailerGlobal({ trechos: comSom, total, saida: "trailer-som.wav" });
+    await writeFile(join(dir, "trailer-tv.txt"), script);
+    await rodar(ff, args, dir);
+    const curvas = curvasSomTrailer({ palavras, trechos: comSom, total });
+    return { arquivo: "trailer-som.wav", pontos: curvas.trailer, musica: curvas.musica };
+  } catch (err) {
+    console.warn("[video] som do trailer não saiu (o vídeo segue só com a música):", String((err as Error)?.message ?? err).slice(0, 160));
+    return undefined;
+  }
+}
+
 export const SAIDA_SEM_MUSICA = "saida-tiktok.mp4";
 
 /** Gera a versão do TikTok (voz + efeitos, sem a trilha). Falha não derruba o vídeo: o TikTok usa o principal. */
@@ -720,6 +758,14 @@ async function gerarDividido(c: { p: PacoteVideo; dir: string; o: OpcoesGerador;
   await rodar(ff, comandoTrilha(estilo, seg.total, [...grupos.slice(1).map((g) => g.ini), seg.inicioFechamento], "trilha.wav", leve), dir);
   const cartoes = (await cartoesDoVideo(p, analise, fala, fimAbertura, dir)).map((x) => ({ ...x, y: DIVIDIDO.cartaoY }));
   const efeitos = await efeitosDoVideo(p, cartoes, seg.total, ff, leve, dir);
+  // Som do trailer de cima: cada corte entra onde o anterior acabou (mesmos quadros do vídeo).
+  let iniCorte = 0;
+  const trechosSom = cortes.map((_, k) => {
+    const t = { arquivo: nomeVideo, ss: pontos[k], ini: iniCorte, dur: quadros[k] / FPS };
+    iniCorte += quadros[k] / FPS;
+    return t;
+  });
+  const somTrailer = await somDoTrailer(ff, dir, trechosSom, analise.palavras, seg.total);
 
   // 7) Montagem (as mesmas 2 passadas).
   o.fase?.("montagem");
@@ -731,6 +777,7 @@ async function gerarDividido(c: { p: PacoteVideo; dir: string; o: OpcoesGerador;
       divisoria: "divisoria.png",
       cartoes,
       efeitos,
+      somTrailer,
       corBarra: MARCA.cores.destaque,
       trilha: { arquivo: "trilha.wav", bpm: estilo.bpm, volume: VIDEO.musica[p.musica ?? "media"].volume, razao: VIDEO.musica[p.musica ?? "media"].razao },
       leve,

@@ -104,3 +104,8 @@ social (Instagram) funcionando.
 **Estilo TV do vídeo horizontal (2026-12-10, `video-formato-tv.md`):** núcleo novo `scripts/video/horizontal-tv.ts`, `app/video/longo/gerador-tv.server.ts`,
 `legenda-srt.ts` e os quadros `Sting`/`FaixaNome`/`SelosLancamento` de `quadros-h.tsx`; do site só `MARCA.video.longo.tv`. Protótipo local:
 `VIDEO_TESTE=1 npx tsx --tsconfig tsconfig.json scripts/video/teste-horizontal.ts --estilo tv [--trailer-db -22|-18|-14]`. Testes: `horizontal-tv.teste.ts`.
+
+**Som do trailer no vertical (2026-12-23):** núcleo `scripts/video/som-trailer.ts` (curvas) + `somTrailer` no `PlanoMontagem` de `ffmpeg.ts`
++ `somDoTrailer` em `app/video/gerador.server.ts`. Enquanto o trailer está na tela (tela dividida: até o fechamento; tela cheia: os trechos
+de vídeo), o som dele toca 18 dB abaixo sob a voz e sobe nas pausas, como no estilo TV; a música sai nesses trechos e volta no resto.
+Trailer sem som (< −45 LUFS) fica de fora. A versão do TikTok segue só com voz e efeitos. Teste: `som-trailer.teste.ts`.

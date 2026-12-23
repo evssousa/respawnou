@@ -3,6 +3,7 @@
 // cartão de abertura que entra deslizando e sai com fade, barra de progresso, legenda ASS queimada e só a narração no áudio.
 // Aqui só se monta o comando; quem roda é o gerador (app/video/gerador.server.ts).
 import { filtroPassada1Dividida } from "./dividido";
+import { expressaoGanho, type PontoGanho } from "./horizontal-tv";
 
 export const FPS = 30;
 /** Duração de cada transição (s). */
@@ -52,6 +53,11 @@ export interface PlanoMontagem {
   semAbertura?: boolean;
   /** PNG 1080×160 sobreposto em y 880 até o fechamento (faixa da divisa). */
   divisoria?: string;
+  /**
+   * Som do trailer (som-trailer.ts): faixa já montada na linha do tempo (trailer-som.wav), com a curva dele (baixo sob a voz) e a
+   * curva da música (some onde há trailer).
+   */
+  somTrailer?: { arquivo: string; pontos: PontoGanho[]; musica: PontoGanho[] };
 }
 
 /** Instantes (s) em que cada transição está no meio: serve para posicionar os "whooshes" da trilha. */
@@ -179,6 +185,8 @@ export function montar(plano: PlanoMontagem): { args: string[]; filtro: string }
   if (plano.trilha) args.push(...t1, "-i", plano.trilha.arquivo);
   const iEfeitos = plano.trilha && plano.efeitos ? idx++ : -1;
   if (plano.trilha && plano.efeitos) args.push(...t1, "-i", plano.efeitos.arquivo);
+  const iSomTrailer = plano.somTrailer ? idx++ : -1;
+  if (plano.somTrailer) args.push(...t1, "-i", plano.somTrailer.arquivo);
 
   partes.push(`movie=${arq.molduraTopo},format=yuva420p[mtopo]`);
   partes.push(`movie=${arq.molduraBase},format=yuva420p[mbase]`);
@@ -212,16 +220,26 @@ export function montar(plano: PlanoMontagem): { args: string[]; filtro: string }
   // Barra de progresso (abaixo da zona do topo do app).
   partes.push(`color=c=0x${(plano.corBarra ?? "#c8ff2e").replace("#", "")}:s=1080x8:r=${FPS}:d=${s3(total)}[barra];[v2][barra]overlay=x='-w+w*t/${s3(total)}':y=226:eval=frame:enable='lt(t,${s3(fechamento.ini)})'[v3]`);
   partes.push(`[v3]subtitles=${arq.legenda}:fontsdir=fonts,format=yuv420p[vout]`);
+  // Voz normalizada; a música fica baixa e abaixa mais ainda quando alguém fala (sidechain). Com trailer, a música sai nos trechos
+  // dele e o som do trailer entra com a curva própria (baixo sob a voz, sobe nas pausas). Soma tudo e limita.
+  const st = plano.somTrailer;
+  partes.push(`[${iAudio}:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=2${plano.trilha ? ",asplit=2[vz1][vz2]" : "[vz1]"}`);
+  const mistura = ["[vz1]"];
   if (plano.trilha) {
-    // Voz normalizada; a música fica baixa e abaixa mais ainda quando alguém fala (sidechain), depois soma e limita.
-    partes.push(`[${iAudio}:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=2,asplit=2[vz1][vz2]`);
-    partes.push(`[${iTrilha}:a]volume=${(plano.trilha!.volume ?? 0.3).toFixed(2)},apad=pad_dur=3[mus]`);
-    partes.push(`[mus][vz2]sidechaincompress=threshold=0.02:ratio=${plano.trilha!.razao ?? 9}:attack=15:release=450[duck]`);
+    const semMusicaNoTrailer = st ? `,volume='${expressaoGanho(st.musica)}':eval=frame` : "";
+    partes.push(`[${iTrilha}:a]volume=${(plano.trilha.volume ?? 0.3).toFixed(2)}${semMusicaNoTrailer},apad=pad_dur=3[mus]`);
+    partes.push(`[mus][vz2]sidechaincompress=threshold=0.02:ratio=${plano.trilha.razao ?? 9}:attack=15:release=450[duck]`);
+    mistura.push("[duck]");
     if (plano.efeitos) {
       partes.push(`[${iEfeitos}:a]volume=${plano.efeitos.volume}[efx]`);
-      partes.push(`[vz1][duck][efx]amix=inputs=3:duration=first:dropout_transition=0,volume=3,alimiter=limit=0.95[aout]`);
-    } else partes.push(`[vz1][duck]amix=inputs=2:duration=first:dropout_transition=0,volume=2,alimiter=limit=0.95[aout]`);
-  } else partes.push(`[${iAudio}:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=2[aout]`);
+      mistura.push("[efx]");
+    }
+  }
+  if (st) {
+    partes.push(`[${iSomTrailer}:a]volume='${expressaoGanho(st.pontos)}':eval=frame,apad=pad_dur=3[trl]`);
+    mistura.push("[trl]");
+  }
+  partes.push(mistura.length === 1 ? "[vz1]anull[aout]" : `${mistura.join("")}amix=inputs=${mistura.length}:duration=first:dropout_transition=0,volume=${mistura.length},alimiter=limit=0.95[aout]`);
   const filtro = partes.join(";\n");
   args.push(
     "-filter_complex_script", "filtro.txt",
