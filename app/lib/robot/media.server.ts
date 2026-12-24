@@ -26,6 +26,8 @@ export interface ProbedImage {
   url: string;
   alt?: string;
   source?: string;
+  jogo?: string;
+  link?: string;
   width: number;
   height: number;
   hash: string;
@@ -141,7 +143,7 @@ export async function probeImage(img: MediaImage): Promise<ProbedImage | null> {
     }
     if (!size) continue;
     const sharpness = sharp ? await measureSharpness(sharp, src.buf) : null;
-    return { url, alt: img.alt, source: img.source, ...size, hash: createHash("sha1").update(src.buf).digest("hex"), buf: src.buf, type: src.type, sharpness };
+    return { url, alt: img.alt, source: img.source, jogo: img.jogo, link: img.link, ...size, hash: createHash("sha1").update(src.buf).digest("hex"), buf: src.buf, type: src.type, sharpness };
   }
   return null;
 }
@@ -152,6 +154,18 @@ async function miniatura(buf: Buffer): Promise<Uint8Array | null> {
   if (!sharp) return null;
   try {
     return await sharp(buf).resize({ width: 16, withoutEnlargement: true }).greyscale().raw().toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+/** Cópia pequena para o Gemini olhar (null sem o sharp). */
+export async function copiaPequena(p: ProbedImage): Promise<{ mime: string; data: string } | null> {
+  const sharp = await loadSharp();
+  if (!sharp) return null;
+  try {
+    const { data } = await sharp(p.buf).resize({ width: 640, withoutEnlargement: true }).webp({ quality: 70 }).toBuffer({ resolveWithObject: true });
+    return { mime: "image/webp", data: data.toString("base64") };
   } catch {
     return null;
   }

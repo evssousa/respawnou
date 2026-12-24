@@ -1,7 +1,7 @@
 // Monta o corpo final da matéria a partir do texto do Gemini + mídia (sem rede).
 // Regras do Anime Profile (worker/html.ts e enrichArticleMedia), adaptadas:
 // - vídeo do YouTube logo depois do lide;
-// - uma imagem abaixo de cada h2, sem repetir a capa;
+// - imagem logo abaixo do h2 da seção de que ela trata (image-match.ts), sem repetir a capa;
 // - pelo menos 1 link interno (se o Gemini não pôs, a 1ª menção de plataforma vira link);
 // - "Leia também" no meio do texto, para outra matéria relacionada.
 import type { Block } from "../types.ts";
@@ -12,6 +12,10 @@ export interface BodyImage {
   width?: number;
   height?: number;
   credit?: string;
+  /** Número do h2 (a partir de 0) da seção de que a imagem trata. */
+  secao: number;
+  /** Descrição do que aparece na imagem. */
+  alt?: string;
 }
 
 export interface AssembleInput {
@@ -80,13 +84,15 @@ export function assembleBody(o: AssembleInput): Block[] {
     if (at > 0) out.splice(at + 1, 0, { type: "p", text: `Leia também: [${extra.title}](${extra.url})` });
   }
 
-  // Imagens abaixo de cada h2 (alt descreve a seção, em português).
-  const images = [...o.images];
-  for (let i = 0; i < out.length && images.length; i++) {
+  // Uma imagem abaixo do h2 da sua seção (sem descrição própria, o alt usa o título da seção).
+  let secao = -1;
+  for (let i = 0; i < out.length; i++) {
     const b = out[i];
     if (b.type !== "h2") continue;
-    const img = images.shift()!;
-    out.splice(i + 1, 0, { type: "img", src: img.src, alt: `${o.focusKeyword}: ${b.text}`.slice(0, 250), width: img.width, height: img.height, credit: img.credit });
+    secao++;
+    const img = o.images.find((x) => x.secao === secao);
+    if (!img) continue;
+    out.splice(i + 1, 0, { type: "img", src: img.src, alt: (img.alt || `${o.focusKeyword}: ${b.text}`).slice(0, 250), width: img.width, height: img.height, credit: img.credit });
     i++;
   }
 

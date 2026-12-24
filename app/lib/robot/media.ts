@@ -7,6 +7,10 @@ export interface MediaImage {
   alt?: string;
   /** Veículo de onde veio (crédito "Imagem: reprodução/<veículo>"). */
   source?: string;
+  /** Jogo da imagem, quando se sabe (listas): só entra na seção dele. */
+  jogo?: string;
+  /** Ficha, loja ou matéria do assunto da imagem (listas). */
+  link?: string;
 }
 
 export interface SourceMedia {

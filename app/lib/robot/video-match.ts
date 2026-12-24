@@ -24,7 +24,7 @@ const limpa = (s: string) =>
     .replace(/[’']/g, " ");
 
 /** Palavras e separadores ("|") do texto; número romano vira algarismo e GTA vira o nome por extenso. */
-function partes(s: string): string[] {
+export function partes(s: string): string[] {
   const t = limpa(s).replace(/\bgta\b/g, "grand theft auto");
   return (t.match(/[a-z0-9]+|[^a-z0-9\s]+/g) ?? []).map((w) => (/^[a-z0-9]/.test(w) ? (ROMANOS[w] ?? w) : "|"));
 }

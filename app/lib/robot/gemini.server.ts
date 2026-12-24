@@ -90,11 +90,11 @@ function suggestedModel(err: GeminiError) {
  * `modelos` (opcional): ordem própria de modelos para esta chamada (ex.: o vídeo usa outros modelos que o robô de matérias, que
  * costuma esgotar a cota do primeiro). Nesse caso o modelo "escolhido" do robô não é alterado.
  */
-export async function generateJson<T>(opts: { system: string; prompt: string; schema: object; temperature?: number; modelos?: string[] }): Promise<{ data: T; model: string }> {
+export async function generateJson<T>(opts: { system: string; prompt: string; schema: object; temperature?: number; modelos?: string[]; imagens?: { mime: string; data: string }[] }): Promise<{ data: T; model: string }> {
   const bodyFor = (model: string) =>
     JSON.stringify({
       systemInstruction: { parts: [{ text: opts.system }] },
-      contents: [{ role: "user", parts: [{ text: opts.prompt }] }],
+      contents: [{ role: "user", parts: [...(opts.imagens ?? []).flatMap((im, i) => [{ text: `IMAGEM ${i + 1}:` }, { inlineData: { mimeType: im.mime, data: im.data } }]), { text: opts.prompt }] }],
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: opts.schema,

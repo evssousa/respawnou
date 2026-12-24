@@ -149,7 +149,8 @@ async function steamDeals(week: string): Promise<Compilation | null> {
         .filter(Boolean)
         .join("\n"),
     });
-    if (app.screenshots[0]) media.images.push({ url: app.screenshots[0], source: "Steam" });
+    // Duas por jogo: se a 1ª virar capa, a seção dele ainda tem a 2ª.
+    for (const url of app.screenshots.slice(0, 2)) media.images.push({ url, source: "Steam", jogo: app.name, link: app.url });
     ofertasSocial.push({ nome: app.name, imagem: app.screenshots[0] ?? null, preco: app.price.now, precoAntes: app.price.normal, desconto: app.price.discount });
   }
   if (sources.length < 5) return null;
@@ -202,10 +203,11 @@ async function weekRecap(week: string): Promise<Compilation | null> {
   });
   const media = emptyMedia();
   for (const p of posts) {
-    if (!p.image_url) continue;
+    // Capas em cartão do próprio site ("Arte: Respawnou") têm texto de outra matéria: não ilustram o resumo.
+    if (!p.image_url || /^Arte:/i.test(p.image_credit ?? "")) continue;
     // Crédito original da imagem ("Imagem: reprodução/IGN" → IGN).
     const source = p.image_credit?.replace(/^Imagem:\s*(divulgação|reprodução)\//i, "").trim() || undefined;
-    media.images.push({ url: p.image_url.startsWith("http") ? p.image_url : absoluteUrl(p.image_url), source });
+    media.images.push({ url: p.image_url.startsWith("http") ? p.image_url : absoluteUrl(p.image_url), source, link: `/${p.section}/${p.slug}` });
   }
   return {
     kind: "resumo",
@@ -259,7 +261,7 @@ async function monthFree(period: string, start: Date): Promise<Compilation | nul
   const media = emptyMedia();
   for (const g of games) {
     const image = json<{ image?: string }>(g.extra, {}).image;
-    if (image) media.images.push({ url: image, source: g.store });
+    if (image) media.images.push({ url: image, source: g.store, jogo: g.name });
   }
   sources.unshift({
     name: "Respawnou",
@@ -331,7 +333,7 @@ async function monthReleases(period: string, start: Date): Promise<Compilation |
       .join("\n"),
   }));
   const media = emptyMedia();
-  for (const g of sorted) if (g.image_url) media.images.push({ url: g.image_url, source: "IGDB" });
+  for (const g of sorted) if (g.image_url) media.images.push({ url: g.image_url, source: "IGDB", jogo: g.name, link: `/jogos/${g.slug}` });
   sources.unshift({
     name: "Respawnou",
     title: `Lançamentos de ${monthName}`,
@@ -416,7 +418,7 @@ function gameSource(g: GameRow, extra = ""): Source {
 
 const mediaOf = (games: GameRow[]) => {
   const media = emptyMedia();
-  for (const g of games) if (g.image_url) media.images.push({ url: g.image_url, source: "IGDB" });
+  for (const g of games) if (g.image_url) media.images.push({ url: g.image_url, source: "IGDB", jogo: g.name, link: `/jogos/${g.slug}` });
   return media;
 };
 

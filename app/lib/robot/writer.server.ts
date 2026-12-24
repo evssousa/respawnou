@@ -6,9 +6,10 @@ import { json } from "../db.server.ts";
 import { assembleBody, stripLinks } from "./assemble.ts";
 import { generateJson } from "./gemini.server.ts";
 import { emptyMedia, mergeMedia, type SourceMedia } from "./media.ts";
-import { steamGame, youtubeTrailer } from "./enrich.server.ts";
+import { youtubeTrailer } from "./enrich.server.ts";
 import { videoCombina } from "./video-match.ts";
-import { chooseMedia, probeImage, SHARP_MIN, storeImage, type ProbedImage } from "./media.server.ts";
+import { colocarImagens, type ImagemColocada } from "./image-place.server.ts";
+import { chooseMedia, storeImage, type ProbedImage } from "./media.server.ts";
 import { autoFix, checkDraft, sanitizeLinks, type DraftArticle, type DraftBlock } from "./quality.ts";
 import { fetchArticle } from "./rss.server.ts";
 import { countWords } from "./text.ts";
@@ -57,7 +58,7 @@ export interface BuiltArticle {
   readMinutes: number;
   cover: ProbedImage;
   coverAlt: string;
-  bodyImages: ProbedImage[];
+  bodyImages: ImagemColocada[];
   video?: { youtubeId: string; title: string };
   sources: { name: string; url: string }[];
   model: string;
@@ -236,7 +237,7 @@ export async function writeFromSources({ sources, media, brief, extraSchema, ext
   if (sourceWords < 200) return { ok: false, status: "skipped", reason: `pouco conteúdo nas fontes (${sourceWords} palavras)` };
 
   // Mídia antes do Gemini: sem capa utilizável a pauta sai, sem gastar cota.
-  const chosen = await chooseMedia(media.images, 3);
+  const chosen = await chooseMedia(media.images, 6);
   if (!chosen) return { ok: false, status: "skipped", reason: `sem imagem de capa utilizável: grande, horizontal e nítida (${media.images.length} candidata(s))` };
   let video: BuiltArticle["video"];
   for (const id of media.videos.slice(0, 3)) {
@@ -297,24 +298,8 @@ ${sourcesBlock(sources)}`;
     const platforms = (raw.platforms ?? []).filter((p) => (PLATFORMS as readonly string[]).includes(p));
     const keyword = draft.focusKeyword.trim();
 
-    // Fontes com pouca imagem: completa com capturas oficiais da Steam (uma por h2, até 3).
-    const bodyImages = [...chosen.body];
-    const wanted = Math.min(3, linked.filter((b) => b.type === "h2").length);
-    if (bodyImages.length < wanted) {
-      const steam = await steamGame(keyword);
-      if (steam) {
-        const seen = new Set([chosen.cover.hash, ...bodyImages.map((b) => b.hash)]);
-        for (const url of steam.screenshots.slice(0, 6)) {
-          if (bodyImages.length >= wanted) break;
-          const shot = await probeImage({ url, source: "Steam" });
-          if (shot && !seen.has(shot.hash) && shot.width >= 600 && (shot.sharpness ?? SHARP_MIN) >= SHARP_MIN) {
-            seen.add(shot.hash);
-            bodyImages.push(shot);
-          }
-        }
-        if (bodyImages.length > chosen.body.length) fixes.push(`${bodyImages.length - chosen.body.length} captura(s) da Steam (${steam.name})`);
-      }
-    }
+    // Cada imagem na seção de que trata; a que não é de nenhuma seção fica de fora.
+    const bodyImages = await colocarImagens({ draft: linked, titulo: draft.title, keyword, cover: chosen.cover, candidatas: chosen.body, fontes: media.images, fixes });
     // A página da fonte pode ter vídeo de outro assunto (relacionados, anúncios): só fica o que é mesmo do jogo.
     if (video && !videoCombina(video.title, keyword)) {
       fixes.push("vídeo da fonte descartado (outro assunto)");
@@ -330,7 +315,7 @@ ${sourcesBlock(sources)}`;
     const body = assembleBody({
       draft: linked,
       focusKeyword: keyword,
-      images: bodyImages.map((p) => ({ src: p.url, width: p.width, height: p.height, credit: credit(p) })),
+      images: bodyImages.map((p) => ({ src: p.url, width: p.width, height: p.height, credit: credit(p), secao: p.secao, alt: p.descricao })),
       video: video && { youtubeId: video.youtubeId, title: `${draft.focusKeyword}: ${video.title}`.slice(0, 200) },
       related: ctx.related,
       platforms,
