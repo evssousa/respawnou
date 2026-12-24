@@ -5,14 +5,14 @@ Portal de games. **Leia só este arquivo ao começar:** ele diz o que falta. O q
 
 ## Status
 
-**Versão 1: 4 de 8 metas prontas.** Previsão: 03/01/2027 para a parte que depende de nós. A resposta do AdSense depende do Google.
+**Versão 1: 5 de 8 metas prontas.** Previsão: 03/01/2027 para a parte que depende de nós. A resposta do AdSense depende do Google.
 
 | Meta da versão 1 | Status |
 |---|---|
 | Site, robô de notícias, painel, Arcade, fichas e calendário no ar | ✅ |
 | Instagram, TikTok e vídeos (vertical e YouTube) funcionando | ✅ |
 | Matérias patrocinadas com pagamento real e editor do cliente | ✅ |
-| Matérias mais fracas revisadas e responsável real na `/redacao` | 🔄 |
+| Matérias mais fracas revisadas e `/redacao` definida (sem nome do responsável, por decisão do dono) | ✅ |
 | 9 textos próprios publicados | ✅ |
 | Menu Anúncios do painel organizado em abas | ⏳ |
 | Contagem de visitas conferida | ⏳ |
@@ -22,14 +22,12 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 
 ## Próximos passos
 
-1. Mostrar o responsável real na `/redacao`, assim que o dono disser o nome (P). A revisão das matérias está pronta: [revisao-materias.md](revisao-materias.md)
-2. Conferir a indexação no Search Console e pedir a nova revisão do AdSense, a partir de 27/12 e só com o 1 pronto ([adsense.md](adsense.md)) (P)
-3. Reorganizar o menu Anúncios em abas: Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense. Confirmar a divisão com o dono antes; proposta em [historico.md](historico.md) (M)
-4. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
+1. Conferir a indexação no Search Console e pedir a nova revisão do AdSense, a partir de 27/12 ([adsense.md](adsense.md)) (P)
+2. Reorganizar o menu Anúncios em abas: Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense. Confirmar a divisão com o dono antes; proposta em [historico.md](historico.md) (M)
+3. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
 
 ## Pendências suas
 
-- **`/redacao`:** dizer o nome do responsável que aparece na página.
 - **Rascunhos parados em Matérias:** ler e publicar ou apagar os de número 186, 206 e 211.
 - **Conferir os textos 194, 195 e 199:** Pix e boleto no checkout da Steam, preços da lista e regras da Epic e do Prime Gaming.
 - **Quando o AdSense aprovar:** criar os 4 blocos e colar os IDs no painel ([anuncios.md](anuncios.md), fase C) e enviar ao IGDB o e-mail que o Claude escrever.

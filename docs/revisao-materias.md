@@ -44,6 +44,6 @@ que ficaram: 55/181 e 179/202 (lista e resumo usam a foto de um dos jogos citado
 - Capa: a da página original vem antes da imagem do RSS, que às vezes é a chamada de outra matéria (`writer.server.ts`).
 - Testes: `npm run test:robo`.
 
-## Falta
+## Encerrada em 2026-12-24
 
-- Nome do responsável na `/redacao` (dono).
+A `/redacao` fica sem nome do responsável, por decisão do dono (ver [decisoes.md](decisoes.md)).
