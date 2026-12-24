@@ -6,12 +6,12 @@ import { ARCADE_GAMES } from "~/lib/arcade";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export async function loader() {
-  // Só páginas com conteúdo (editorias e calendário vazios ficam de fora; /plataforma e /autores têm noindex).
+  // Só páginas com conteúdo (editorias e calendário vazios ficam de fora; /plataforma, /autores e matérias marcadas têm noindex).
   const [posts, games, available] = await Promise.all([getAllPosts(), getAllGames(), getAvailability()]);
   const entries: { loc: string; lastmod?: string; changefreq?: string }[] = [
     { loc: "/", changefreq: "hourly" },
     ...navFor(available).map((n) => ({ loc: n.to, changefreq: n.to === "/lancamentos" ? "daily" : n.to === "/arcade" ? "weekly" : "hourly" })),
-    ...posts.map((p) => ({ loc: postUrl(p), lastmod: p.updatedAt ?? p.publishedAt })),
+    ...posts.filter((p) => !p.noindex).map((p) => ({ loc: postUrl(p), lastmod: p.updatedAt ?? p.publishedAt })),
     ...games.map((g) => ({ loc: `/jogos/${g.slug}`, changefreq: "weekly" })),
     ...ARCADE_GAMES.map((g) => ({ loc: `/arcade/${g.slug}`, changefreq: "monthly", lastmod: g.updated })),
     ...DOC_PAGES.map((d) => ({ loc: d.to, lastmod: d.updated, changefreq: "yearly" })),

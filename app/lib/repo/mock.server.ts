@@ -39,6 +39,10 @@ export const mockRepo: Repo = {
     return MOCK_POSTS.find((p) => p.section === section && p.slug === slug) ?? null;
   },
 
+  async findRedirect() {
+    return null;
+  },
+
   async allPosts(limit) {
     const sorted = [...MOCK_POSTS].sort(byDateDesc);
     return limit ? sorted.slice(0, limit) : sorted;

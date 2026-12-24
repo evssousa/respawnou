@@ -69,6 +69,8 @@ export interface Post {
   review?: Review;
   featured?: boolean;
   views: number;
+  /** Fica no site, mas fora do Google e do sitemap (docs/revisao-materias.md). */
+  noindex?: boolean;
   /** Só na pré-visualização do admin (rascunho/arquivada). */
   status?: string;
   source?: { name: string; url: string };

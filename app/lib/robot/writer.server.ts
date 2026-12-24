@@ -7,6 +7,7 @@ import { assembleBody, stripLinks } from "./assemble.ts";
 import { generateJson } from "./gemini.server.ts";
 import { emptyMedia, mergeMedia, type SourceMedia } from "./media.ts";
 import { steamGame, youtubeTrailer } from "./enrich.server.ts";
+import { videoCombina } from "./video-match.ts";
 import { chooseMedia, probeImage, SHARP_MIN, storeImage, type ProbedImage } from "./media.server.ts";
 import { autoFix, checkDraft, sanitizeLinks, type DraftArticle, type DraftBlock } from "./quality.ts";
 import { fetchArticle } from "./rss.server.ts";
@@ -313,6 +314,11 @@ ${sourcesBlock(sources)}`;
         }
         if (bodyImages.length > chosen.body.length) fixes.push(`${bodyImages.length - chosen.body.length} captura(s) da Steam (${steam.name})`);
       }
+    }
+    // A página da fonte pode ter vídeo de outro assunto (relacionados, anúncios): só fica o que é mesmo do jogo.
+    if (video && !videoCombina(video.title, keyword)) {
+      fixes.push("vídeo da fonte descartado (outro assunto)");
+      video = undefined;
     }
     // Sem vídeo nas fontes: trailer no YouTube (só com YOUTUBE_API_KEY).
     if (!video) {

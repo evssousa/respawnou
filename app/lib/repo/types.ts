@@ -26,6 +26,8 @@ export interface Repo {
   findMostRead(limit: number, exclude: string[]): Promise<Post[]>;
   /** unpublished: inclui rascunhos e arquivadas (só para a pré-visualização do admin). */
   findPost(section: string, slug: string, unpublished?: boolean): Promise<Post | null>;
+  /** Destino (caminho interno) de uma matéria arquivada, quando houver. */
+  findRedirect(section: string, slug: string): Promise<string | null>;
   /** Todos os posts publicados (sitemap, RSS). */
   allPosts(limit?: number): Promise<Post[]>;
   /** Busca: todos os termos precisam aparecer (sem diferenciar acentos). */

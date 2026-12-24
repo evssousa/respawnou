@@ -229,6 +229,10 @@ export function clickbaitReason(title: string): string | null {
   return null;
 }
 
+/** Palavras comuns que o modelo às vezes devolve sem acento (matéria inteira "nao", "titulo", "apos"...). */
+const SEM_ACENTO = /(?<![\p{L}\p{N}/-])(nao|voce|tambem|apos|ate|ja|titulo|titulos|lancamento|lancou|disponivel|disponiveis|conteudo|conteudos|memoria|minimo|minimos|necessario|numeros|historia|estrategia|especificacoes|proximo|proxima|promocao|expansao|versao|acao)(?![\p{L}\p{N}/-])/giu;
+export const semAcentos = (s: string) => [...new Set([...s.matchAll(SEM_ACENTO)].map((m) => m[1].toLowerCase()))];
+
 /** Lista de problemas (vazia = aprovada). As mensagens vão para o Gemini na nova tentativa. */
 export function checkDraft(d: DraftArticle, ctx: CheckContext): string[] {
   const issues: string[] = [];
@@ -250,6 +254,9 @@ export function checkDraft(d: DraftArticle, ctx: CheckContext): string[] {
   const banned = BANNED.filter((p) => all.includes(p));
   if (banned.length) issues.push(`Expressões de texto de IA: ${banned.join(", ")}. Reescreva esses trechos.`);
   if (hasEnglishSentence(plain)) issues.push("Há frase inteira em inglês sem tradução no corpo.");
+
+  const crus = semAcentos([d.title, d.excerpt, d.metaDescription, plain].join(" "));
+  if (crus.length > 1) issues.push(`Texto sem acentos (${crus.slice(0, 6).join(", ")}). Escreva em português correto, com todos os acentos e cedilhas.`);
 
   const words = countWords(plain);
   if (words < ctx.minWords)

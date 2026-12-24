@@ -837,8 +837,8 @@ async function insertPost(a: BuiltArticle, slug: string, source: { name: string;
   const gameId = extra.gameId ?? (await gameIdFor(a.focusKeyword, gameKey).catch(() => null));
   const [res] = await db().query<ResultSetHeader>(
     `INSERT INTO posts (section, slug, status, origin, title, excerpt, meta_description, focus_keyword, tags, platforms, author, read_minutes, art,
-       image_url, image_alt, image_credit, body, source_name, source_url, review, tag, game_id, published_at)
-     VALUES (?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${publishedAt})`,
+       image_url, image_alt, image_credit, body, source_name, source_url, review, tag, game_id, noindex, published_at)
+     VALUES (?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${publishedAt})`,
     [
       a.section,
       slug,
@@ -861,6 +861,7 @@ async function insertPost(a: BuiltArticle, slug: string, source: { name: string;
       review ? JSON.stringify(review) : null,
       tag ?? null,
       gameId,
+      tag === "Requisitos" ? 1 : 0, // guias em molde ficam no site, fora do Google (docs/revisao-materias.md)
     ],
   );
   // Instagram: só matéria publicada entra na fila (rascunho não); a arte e o envio saem no próximo tick.

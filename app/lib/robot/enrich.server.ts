@@ -1,6 +1,7 @@
 // Mídia extra quando as fontes trazem pouca: capturas de tela oficiais da loja Steam (API pública,
 // sem chave) e trailer no YouTube (API de dados, opcional: só com YOUTUBE_API_KEY).
 // Chamado depois do Gemini, quando já se sabe a palavra-chave (nome do jogo).
+import { ehMarca, videoCombina } from "./video-match.ts";
 import { USER_AGENT } from "./rss.server.ts";
 import { stripTags } from "./text.ts";
 
@@ -137,11 +138,11 @@ export async function steamApp(appId: number): Promise<SteamGame | null> {
 
 /**
  * Trailer no YouTube (precisa de YOUTUBE_API_KEY; cada busca gasta 100 da cota grátis de 10.000/dia).
- * Aceita só vídeo incorporável cujo título tem o nome do jogo e cara de material oficial.
+ * Aceita só vídeo incorporável cujo título é do jogo com esse nome exato (video-match.ts) e tem cara de material oficial.
  */
 export async function youtubeTrailer(keyword: string): Promise<{ youtubeId: string; title: string } | null> {
   const key = process.env.YOUTUBE_API_KEY;
-  if (!key) return null;
+  if (!key || ehMarca(keyword)) return null;
   const params = new URLSearchParams({
     part: "snippet",
     q: `${keyword} trailer`,
@@ -155,10 +156,9 @@ export async function youtubeTrailer(keyword: string): Promise<{ youtubeId: stri
   const data = await getJson<{ items?: { id: { videoId: string }; snippet: { title: string; channelTitle: string } }[] }>(
     `https://www.googleapis.com/youtube/v3/search?${params}`,
   );
-  const k = norm(keyword);
   const ok = (data?.items ?? []).find((v) => {
     const t = norm(v.snippet.title);
-    return t.includes(k) && /\b(trailer|gameplay|teaser|reveal|launch|announcement|anuncio|lancamento)\b/.test(t) && !/\b(reaction|react|review|analise|explained|theory|leak)\b/.test(t);
+    return videoCombina(decodeHtml(v.snippet.title), keyword) && /\b(trailer|gameplay|teaser|reveal|launch|announcement|anuncio|lancamento)\b/.test(t) && !/\b(reaction|react|review|analise|explained|theory|leak)\b/.test(t);
   });
   return ok ? { youtubeId: ok.id.videoId, title: decodeHtml(ok.snippet.title) } : null;
 }

@@ -108,6 +108,9 @@ export async function getPost(section: string, slug: string, unpublished = false
   return { ...toView(post), body: post.body };
 }
 
+/** Matéria arquivada que virou outra página: caminho do destino (301). */
+export const getPostRedirect = (section: string, slug: string) => repo().findRedirect(section, slug);
+
 export async function getAllPosts(limit?: number): Promise<Post[]> {
   return repo().allPosts(limit);
 }

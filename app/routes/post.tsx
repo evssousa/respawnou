@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { data, Link } from "react-router";
+import { data, Link, redirect } from "react-router";
 import type { Route } from "./+types/post";
 import { AdSlot } from "~/components/AdSlot";
 import { ArcadeThumb } from "~/components/ArcadeThumb";
@@ -12,7 +12,7 @@ import { MostRead, PostCard, ScoreBadge } from "~/components/cards";
 import { ShareButtons } from "~/components/ShareButtons";
 import { Art, Hud, Kicker, PlatformTags, SectionTitle } from "~/components/ui";
 import { isAdmin } from "~/lib/admin/auth.server";
-import { getBoosts, getGame, getMostRead, getPost, listPosts } from "~/lib/content.server";
+import { getBoosts, getGame, getMostRead, getPost, getPostRedirect, listPosts } from "~/lib/content.server";
 import { formatDate, formatDateTime, formatScore } from "~/lib/format";
 import { bodyWords, inArticleSlots } from "~/lib/ad-placement";
 import { arcadeGame, dailyArcade } from "~/lib/arcade";
@@ -26,7 +26,11 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const sectionSlug = firstSegment(request);
   const preview = new URL(request.url).searchParams.get("previa") === "1" && (await isAdmin(request));
   const post = await getPost(sectionSlug, params.slug, preview);
-  if (!post) throw data("Post não encontrado", { status: 404 });
+  if (!post) {
+    const destino = await getPostRedirect(sectionSlug, params.slug);
+    if (destino) throw redirect(destino, 301);
+    throw data("Post não encontrado", { status: 404 });
+  }
 
   const [game, related, mostRead, boosts] = await Promise.all([
     post.gameSlug ? getGame(post.gameSlug) : Promise.resolve(null),
@@ -65,6 +69,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
       path: post.url,
       image: post.image?.src,
       type: "article",
+      noindex: post.noindex,
       imageAlt: post.image?.alt,
       section: loaderData.section.label,
       tags: post.tags,

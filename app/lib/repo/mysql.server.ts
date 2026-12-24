@@ -65,6 +65,7 @@ interface PostRow {
   sponsor_name: string | null;
   sponsored_until: string | null;
   sponsor_meta?: unknown;
+  noindex: number;
 }
 
 interface GameRow {
@@ -121,6 +122,7 @@ function toPost(r: PostRow): Post {
     body: json<Block[]>(r.body, []),
     review: json<Review | undefined>(r.review, undefined),
     featured: Boolean(r.featured),
+    noindex: Boolean(r.noindex),
     views: r.views,
     source: r.source_name && r.source_url ? { name: r.source_name, url: r.source_url } : undefined,
     sponsor: r.sponsor_order_id
@@ -165,7 +167,7 @@ function toGame(r: GameRow): Game {
 // Listagens não precisam do corpo do texto: evita trafegar o JSON inteiro.
 const POST_COLS = `p.section, p.slug, p.title, p.excerpt, p.tag, p.platforms, g.slug AS game_slug, p.author, p.read_minutes,
   p.art, p.image_url, p.image_alt, p.image_credit, p.review, p.featured, p.views, p.source_name, p.source_url, p.published_at, p.updated_at,
-  p.sponsor_order_id, p.sponsor_name, p.sponsored_until`;
+  p.sponsor_order_id, p.sponsor_name, p.sponsored_until, p.noindex`;
 const FROM_POSTS = `FROM posts p LEFT JOIN games g ON g.id = p.game_id`;
 // Matéria patrocinada (docs/patrocinado.md): some no instante em que vence, mesmo se a varredura falhar.
 const PUBLISHED = `p.status = 'published' AND p.published_at <= UTC_TIMESTAMP() AND (p.sponsored_until IS NULL OR p.sponsored_until > UTC_TIMESTAMP())`;
@@ -250,6 +252,12 @@ export const mysqlRepo: Repo = {
     const post = toPost(rows[0]);
     // Rascunho nunca publicado não tem data: mostra a de agora na prévia.
     return unpublished ? { ...post, publishedAt: post.publishedAt ?? new Date().toISOString(), status: rows[0].status } : post;
+  },
+
+  async findRedirect(section, slug) {
+    const [r] = await query<{ to: string | null }>("SELECT redirect_to AS `to` FROM posts WHERE section = ? AND slug = ? AND status = 'archived' LIMIT 1", [section, slug]);
+    // Só caminho interno: nunca manda o leitor para outro site.
+    return r?.to && /^\/(?!\/)/.test(r.to) ? r.to : null;
   },
 
   async allPosts(limit = 50000) {
