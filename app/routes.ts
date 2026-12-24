@@ -78,7 +78,10 @@ export default [
     layout("routes/admin/grupo.tsx", { id: "admin-grupo-anuncios" }, [
       route("patrocinado", "routes/admin/patrocinado.tsx"),
       route("patrocinado/:id", "routes/admin/patrocinado-pedido.tsx"),
+      route("anuncios/agenda", "routes/admin/anuncios-agenda.tsx"),
       route("receita", "routes/admin/receita.tsx"),
+      route("anuncios/precos", "routes/admin/anuncios-precos.tsx"),
+      route("anuncios/ajustes", "routes/admin/anuncios-ajustes.tsx"),
       route("anuncios/adsense", "routes/admin/anuncios-adsense.tsx"),
     ]),
     layout("routes/admin/grupo.tsx", { id: "admin-grupo-config" }, [

@@ -31,8 +31,11 @@ export const MENUS: Grupo[] = [
     rotuloCurto: "Anúncios",
     to: "/admin/patrocinado",
     abas: [
-      { id: "patrocinado", rotulo: "Patrocinado", to: "/admin/patrocinado", prefixos: ["/admin/patrocinado"] },
+      { id: "pedidos", rotulo: "Pedidos", to: "/admin/patrocinado", prefixos: ["/admin/patrocinado"] },
+      { id: "agenda", rotulo: "Agenda", to: "/admin/anuncios/agenda", prefixos: ["/admin/anuncios/agenda"] },
       { id: "receita", rotulo: "Receita", to: "/admin/receita", prefixos: ["/admin/receita"] },
+      { id: "precos", rotulo: "Preços e textos", to: "/admin/anuncios/precos", prefixos: ["/admin/anuncios/precos"] },
+      { id: "ajustes", rotulo: "Ajustes", to: "/admin/anuncios/ajustes", prefixos: ["/admin/anuncios/ajustes"] },
       { id: "adsense", rotulo: "AdSense", to: "/admin/anuncios/adsense", prefixos: ["/admin/anuncios/adsense"] },
     ],
   },

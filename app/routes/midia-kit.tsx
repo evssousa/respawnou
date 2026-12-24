@@ -39,7 +39,7 @@ export default function MidiaKitRota({ loaderData }: Route.ComponentProps) {
     <>
       {loaderData.previa && (
         <p className="mx-auto mt-6 max-w-[1000px] border-l-4 border-warn bg-ink-2 px-4 py-3 text-sm text-warn print:hidden">
-          Mídia kit DESATIVADO: só você (admin) vê esta página; o público é mandado para o /anuncie. Ative em /admin/patrocinado → Mídia kit.
+          Mídia kit DESATIVADO: só você (admin) vê esta página; o público é mandado para o /anuncie. Ative em /admin/anuncios/ajustes → Mídia kit.
         </p>
       )}
       <MidiaKit dados={loaderData.dados} precos={loaderData.precos} pdf={loaderData.pdf} />

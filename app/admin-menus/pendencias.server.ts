@@ -23,8 +23,8 @@ async function calcular(): Promise<Pendencia[]> {
   const add = (p: Pendencia) => {
     if (p.n > 0) out.push(p);
   };
-  add({ grupo: "anuncios", aba: "patrocinado", n: analise, texto: pl(analise, "pedido em análise", "pedidos em análise"), to: "/admin/patrocinado?aba=analise", tom: "warn" });
-  add({ grupo: "anuncios", aba: "patrocinado", n: doSite, texto: pl(doSite, "pedido novo pelo site", "pedidos novos pelo site"), to: "/admin/patrocinado?aba=cliente", tom: "acc" });
+  add({ grupo: "anuncios", aba: "pedidos", n: analise, texto: pl(analise, "pedido em análise", "pedidos em análise"), to: "/admin/patrocinado?aba=analise", tom: "warn" });
+  add({ grupo: "anuncios", aba: "pedidos", n: doSite, texto: pl(doSite, "pedido novo pelo site", "pedidos novos pelo site"), to: "/admin/patrocinado?aba=cliente", tom: "acc" });
   add({ grupo: "redes", aba: "videos", n: videos, texto: pl(videos, "vídeo esperando aprovação", "vídeos esperando aprovação"), to: "/admin/videos", tom: "warn" });
   add({ grupo: "redes", aba: "videos", n: longos, texto: pl(longos, "vídeo do YouTube em rascunho", "vídeos do YouTube em rascunho"), to: "/admin/videos/youtube", tom: "warn" });
   add({ grupo: "redes", aba: "tiktok", n: inbox, texto: `${pl(inbox, "vídeo", "vídeos")} no app do TikTok esperando "Já postei"`, to: "/admin/tiktok", tom: "warn" });

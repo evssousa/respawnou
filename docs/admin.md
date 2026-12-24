@@ -56,7 +56,9 @@ Código: `app/routes/admin/*`, `app/lib/admin/*` (auth, dados, conversor do corp
    execuções com detalhes; atualiza sozinho a cada 5 s enquanto algo roda. Card **Compilação agora**:
    ofertas da Steam, resumo da semana, grátis do mês ou lançamentos do mês, com teste sem gravar ou
    publicação imediata (ignora dia, horário e limite).
-5b. **Patrocinado** (`/admin/patrocinado`, 2026-11-28, `patrocinado.md`): "+ Novo pedido" (e-mail de quem pediu) gera o
+5b. **Anúncios**, seis abas desde 2026-12-24: Pedidos (abaixo), Agenda dos extras (`/admin/anuncios/agenda`), Receita, Preços e textos
+   (`/admin/anuncios/precos`: preços, modelos de resposta, assinatura do Zoho), Ajustes (`/admin/anuncios/ajustes`: pedidos pelo site e
+   mídia kit) e AdSense. **Pedidos** (`/admin/patrocinado`, 2026-11-28, `patrocinado.md`): "+ Novo pedido" (e-mail de quem pediu) gera o
    link pessoal do cliente (`/pedido-patrocinado/<token>`, 7 dias) e o texto pronto do e-mail (botões Copiar); números do mês
    (em análise, aguardando pagamento, no ar, recebido bruto/líquido); abas por situação. **Detalhe** (`/admin/patrocinado/:id`):
    conteúdo enviado, imagens (privadas, `/admin/patrocinado/arquivo/<id>/<arquivo>`), links, histórico, checagem (só o dono vê),

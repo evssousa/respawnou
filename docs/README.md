@@ -23,8 +23,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 ## Próximos passos
 
 1. Conferir a indexação no Search Console e pedir a nova revisão do AdSense, a partir de 27/12 ([adsense.md](adsense.md)) (P)
-2. Reorganizar o menu Anúncios em abas: Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense. Confirmar a divisão com o dono antes; proposta em [historico.md](historico.md) (M)
-3. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
+2. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
 
 ## Pendências suas
 

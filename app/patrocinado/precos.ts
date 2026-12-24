@@ -1,4 +1,4 @@
-// Preços, sempre em centavos. O padrão está no config.ts; o dono muda pelo painel (/admin/patrocinado → Preços), gravado
+// Preços, sempre em centavos. O padrão está no config.ts; o dono muda pelo painel (/admin/anuncios/precos), gravado
 // em settings.sponsored_prices e lido por precos.server.ts. As telas recebem a tabela do loader.
 import { DURACOES, EXTRAS, PACOTES } from "./config";
 import type { Duracao, ExtraCodigo, ExtraPedido, Pacote } from "./tipos";

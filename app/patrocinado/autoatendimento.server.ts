@@ -159,7 +159,7 @@ async function avisarLimiteGlobal() {
   await sendMail({
     subject: "[Patrocinado] Limite diário de pedidos pelo site atingido",
     text: `Hoje já chegaram ${AUTO.globalDia} pedidos pelo formulário ${absoluteUrl(ROTA_INICIO)}. Os próximos ficam barrados até amanhã.
-Se for spam, desligue a chave "Aceitar pedidos pelo site" em ${absoluteUrl("/admin/patrocinado")}.`,
+Se for spam, desligue a chave "Aceitar pedidos pelo site" em ${absoluteUrl("/admin/anuncios/ajustes")}.`,
   });
 }
 

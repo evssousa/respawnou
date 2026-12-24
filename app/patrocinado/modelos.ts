@@ -1,4 +1,4 @@
-// Modelos de resposta para os e-mails que chegam pedindo publicação ou divulgação (painel → /admin/patrocinado).
+// Modelos de resposta para os e-mails que chegam pedindo publicação ou divulgação (painel → /admin/anuncios/precos).
 // O dono copia, troca o [nome] e responde. Para quem vai seguir para o pagamento, o melhor é "+ Novo pedido", que já manda
 // o link pessoal por e-mail. Os valores vêm da tabela de preços do painel.
 import { PRAZO_LINK_DIAS, RESPOSTA_DIAS_UTEIS, ROTA_INICIO, ROTA_TERMOS, SITE_NOME } from "./config";

@@ -112,7 +112,7 @@ export default function AdminRobot({ loaderData }: Route.ComponentProps) {
 
       <Card title="Compilação agora">
         <Form method="post" className="flex flex-wrap items-center gap-2">
-          <select name="kind" aria-label="Tipo de compilação" className="min-h-10 border border-line bg-ink px-3 text-sm">
+          <select name="kind" aria-label="Tipo de compilação" className="min-h-10 max-w-full border border-line bg-ink px-3 text-sm">
             {COMPILATIONS.map((c) => (
               <option key={c.kind} value={c.kind}>
                 {c.label} (automática: {c.auto})

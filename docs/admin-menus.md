@@ -45,7 +45,7 @@ um `<Outlet />`; não tem loader. Consequências:
 | **Painel** → `/admin` | Resumo · Visitas | `/admin` · `/admin/visitas` | é exatamente `/admin` · começa com `/admin/visitas` |
 | **Matérias** → `/admin/materias` | (sem abas) | `/admin/materias`, `/nova`, `/:id` | começa com `/admin/materias` |
 | **Redes Sociais** → `/admin/redes` | Visão geral · Instagram · TikTok · Vídeos | `/admin/redes` · `/admin/instagram` · `/admin/tiktok` · `/admin/videos` | `/admin/redes` · `/admin/instagram*` · `/admin/tiktok*` · `/admin/videos*` (inclui `/videos/youtube*` e `/videos/longos*`) |
-| **Anúncios** → `/admin/patrocinado` | Patrocinado · Receita · AdSense (AM10) | `/admin/patrocinado` · `/admin/receita` · `/admin/anuncios/adsense` | `/admin/patrocinado*` · `/admin/receita` · `/admin/anuncios/adsense` |
+| **Anúncios** → `/admin/patrocinado` | Pedidos · Agenda · Receita · Preços e textos · Ajustes · AdSense (seis abas desde 2026-12-24) | `/admin/patrocinado` · `/admin/anuncios/agenda` · `/admin/receita` · `/admin/anuncios/precos` · `/admin/anuncios/ajustes` · `/admin/anuncios/adsense` | igual ao endereço; `/admin/patrocinado*` inclui o pedido |
 | **Configuração** → `/admin/robo` | Robô · Fila de pautas · Fontes · Geral | `/admin/robo` · `/admin/fila` · `/admin/fontes` · `/admin/config` | igual ao endereço |
 
 Rotas de recurso (sem tela) ficam **fora** dos layouts, como hoje: `upload`, `busca-materias`, `instagram/previa/:id`,

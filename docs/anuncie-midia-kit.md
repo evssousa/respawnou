@@ -1,6 +1,6 @@
 # Anuncie (página única) + Mídia kit (página e PDF)
 
-> **2026-11-28 (dono):** mídia kit **desativado** enquanto os números são baixos. Liga/desliga em `/admin/patrocinado → Mídia kit`
+> **2026-11-28 (dono):** mídia kit **desativado** enquanto os números são baixos. Liga/desliga em `/admin/anuncios/ajustes → Mídia kit`
 > (`settings.media_kit_ativo`, padrão desligado). Desligado: `/midia-kit` manda o público para `/anuncie` (302) e o card some do
 > `/anuncie`; o admin logado vê a página com um aviso, sem cache público.
 
