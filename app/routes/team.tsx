@@ -7,7 +7,7 @@ import { absoluteUrl, AUTHORS, SECTIONS, SITE } from "~/lib/site";
 export const meta = () => [
   ...seo({
     title: "Redação",
-    description: `Quem faz o ${SITE.name}: os autores de cada editoria, a pessoa que confere o que é publicado e como as matérias são produzidas e corrigidas.`,
+    description: `Quem faz o ${SITE.name}: os autores de cada editoria e como as matérias são produzidas, conferidas por amostragem e corrigidas.`,
     path: "/redacao",
   }),
   {
@@ -30,7 +30,7 @@ const sections: DocSection[] = [
         <p>
           O {SITE.name} é um portal pequeno que combina três coisas: <strong>tecnologia e inteligência artificial</strong>, que ajudam a escrever as
           matérias a partir de fontes identificadas; <strong>regras fixas</strong>, que impedem inventar números, datas ou declarações; e{" "}
-          <strong>uma pessoa</strong>, que confere tudo depois de publicado e corrige, remove ou acrescenta o que for preciso.
+          <strong>uma pessoa</strong>, que confere as matérias por amostragem, depois de publicadas, e corrige o que encontrar ou o que for apontado pelos leitores.
         </p>
         <p>
           Os perfis acima são os <strong>autores da redação</strong>, um por tipo de conteúdo: servem para você saber que tipo de texto está lendo e de onde ele
@@ -45,7 +45,7 @@ const sections: DocSection[] = [
     body: (
       <>
         <ul>
-          <li>as matérias publicadas: uma pessoa lê depois da publicação e <strong>corrige, remove ou acrescenta</strong> o que for preciso;</li>
+          <li>as matérias publicadas, <strong>por amostragem</strong>: uma pessoa lê parte delas depois da publicação e corrige, remove ou acrescenta o que for preciso;</li>
           <li>a <strong>peça semanal</strong> (lista comentada ou guia), que nasce como rascunho e só é publicada depois da revisão;</li>
           <li>as <strong>correções</strong> pedidas pelos leitores, que viram nota no fim da matéria com a data e o que mudou;</li>
           <li>as <strong>regras</strong> da automação (fontes, limites, o que nunca fazer) e a escolha das editorias.</li>

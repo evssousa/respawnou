@@ -4,8 +4,8 @@ Mais recente no topo. Cada decisão diz o que foi decidido, quando e por quê.
 
 ## 2026-12-24: `/redacao` sem nome do responsável
 
-- **O quê:** a página não cita o nome do dono. Continua com os autores por editoria, a informação de que uma pessoa confere o que é
-  publicado e o contato. Não escrever o nome em páginas, dados estruturados nem documentos (o repositório é público).
+- **O quê:** a página não cita o nome do dono. Continua com os autores por editoria, a informação de que uma pessoa confere as matérias
+  por amostragem depois de publicadas (mesma frase na política editorial) e o contato. Não escrever o nome em páginas, dados estruturados nem documentos (o repositório é público).
 - **Por quê:** o dono prefere não aparecer, e o AdSense não exige nome; pede site com conteúdo próprio, contato e políticas claras.
 
 ## 2026-12-19: agenda de vídeos v2 (`agenda-videos-v2.md`, aprovada pelo dono e implementada no mesmo dia)
