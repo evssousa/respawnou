@@ -5,7 +5,7 @@ Portal de games. **Leia só este arquivo ao começar:** ele diz o que falta. O q
 
 ## Status
 
-**Versão 1: 3 de 8 metas prontas.** Previsão: 03/01/2027 para a parte que depende de nós. A resposta do AdSense depende do Google.
+**Versão 1: 4 de 8 metas prontas.** Previsão: 03/01/2027 para a parte que depende de nós. A resposta do AdSense depende do Google.
 
 | Meta da versão 1 | Status |
 |---|---|
@@ -13,7 +13,7 @@ Portal de games. **Leia só este arquivo ao começar:** ele diz o que falta. O q
 | Instagram, TikTok e vídeos (vertical e YouTube) funcionando | ✅ |
 | Matérias patrocinadas com pagamento real e editor do cliente | ✅ |
 | Matérias mais fracas revisadas e responsável real na `/redacao` | ⏳ |
-| 9 textos próprios publicados (hoje são 6; os 3 últimos estão em rascunho) | 🔄 |
+| 9 textos próprios publicados | ✅ |
 | Menu Anúncios do painel organizado em abas | ⏳ |
 | Contagem de visitas conferida | ⏳ |
 | Revisão do AdSense pedida de novo | ⏳ depois das anteriores |
@@ -23,14 +23,12 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 ## Próximos passos
 
 1. Revisar as matérias mais fracas (ampliar, juntar ou arquivar) e mostrar na `/redacao` quem é o responsável real (M)
-2. Publicar juntos os 3 textos da 3ª leva (217, 218 e 219) depois do ok do dono; eles se linkam entre si (P)
-3. Conferir a indexação no Search Console e pedir a nova revisão do AdSense, a partir de 27/12 e só com 1 e 2 prontos ([adsense.md](adsense.md)) (P)
-4. Reorganizar o menu Anúncios em abas: Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense. Confirmar a divisão com o dono antes; proposta em [historico.md](historico.md) (M)
-5. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
+2. Conferir a indexação no Search Console e pedir a nova revisão do AdSense, a partir de 27/12 e só com o 1 pronto ([adsense.md](adsense.md)) (P)
+3. Reorganizar o menu Anúncios em abas: Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense. Confirmar a divisão com o dono antes; proposta em [historico.md](historico.md) (M)
+4. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
 
 ## Pendências suas
 
-- **Ler os textos 217, 218 e 219** em Matérias (assinaturas, jogos e crianças, golpes) e dar o ok para publicar os 3 juntos.
 - **Rascunhos parados em Matérias:** ler e publicar ou apagar os de número 186, 206 e 211.
 - **Conferir os textos 194, 195 e 199:** Pix e boleto no checkout da Steam, preços da lista e regras da Epic e do Prime Gaming.
 - **Quando o AdSense aprovar:** criar os 4 blocos e colar os IDs no painel ([anuncios.md](anuncios.md), fase C) e enviar ao IGDB o e-mail que o Claude escrever.
