@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-24: triagem aprovada e no ar: 37 matérias arquivadas com redirecionamento, 18 notas viraram 4 matérias, 24 guias de requisitos fora da busca e 63 imagens erradas ou repetidas tiradas de 45 matérias. Robô corrigido (vídeo, acentos e imagens).
 - 2026-12-24: revisão das matérias fracas começada: 28 corrigidas no ar (14 com vídeo de outro assunto) e triagem proposta em [revisao-materias.md](revisao-materias.md).
 - 2026-12-24: capas dos guias 193, 194 e 199 a 201 refeitas com a mesma margem segura e conferidas no computador e no celular. Com isso, os 8 guias próprios com capa em cartão estão corrigidos (o 195 usa captura de jogo).
 - 2026-12-24: capas dos guias 217 a 219 refeitas. No computador a página corta a capa em cerca de 21:9: numa arte de 1600×900, deixar textos entre 150 e 770 px de altura.

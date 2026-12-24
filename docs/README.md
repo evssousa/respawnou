@@ -22,15 +22,14 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 
 ## Próximos passos
 
-1. Matérias fracas: 28 corrigidas; executar a triagem de [revisao-materias.md](revisao-materias.md) depois do ok do dono, corrigir a
-   escolha de vídeo do robô e mostrar o responsável real na `/redacao` (M)
+1. Mostrar o responsável real na `/redacao`, assim que o dono disser o nome (P). A revisão das matérias está pronta: [revisao-materias.md](revisao-materias.md)
 2. Conferir a indexação no Search Console e pedir a nova revisão do AdSense, a partir de 27/12 e só com o 1 pronto ([adsense.md](adsense.md)) (P)
 3. Reorganizar o menu Anúncios em abas: Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense. Confirmar a divisão com o dono antes; proposta em [historico.md](historico.md) (M)
 4. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
 
 ## Pendências suas
 
-- **Matérias fracas:** aprovar os grupos A, B e C de [revisao-materias.md](revisao-materias.md) e dizer o nome que aparece na `/redacao`.
+- **`/redacao`:** dizer o nome do responsável que aparece na página.
 - **Rascunhos parados em Matérias:** ler e publicar ou apagar os de número 186, 206 e 211.
 - **Conferir os textos 194, 195 e 199:** Pix e boleto no checkout da Steam, preços da lista e regras da Epic e do Prime Gaming.
 - **Quando o AdSense aprovar:** criar os 4 blocos e colar os IDs no painel ([anuncios.md](anuncios.md), fase C) e enviar ao IGDB o e-mail que o Claude escrever.

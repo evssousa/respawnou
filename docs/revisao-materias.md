@@ -15,28 +15,31 @@ Começada em 2026-12-24. Objetivo: tirar do site o que o AdSense chama de "conte
 - **Erro de fato ou texto quebrado:** 2, 12, 26, 48, 51, 101, 106, 145, 175, 202.
 - Endereços e datas não mudaram.
 
-## Proposta (espera o ok do dono)
+## Feito: triagem no ar (aprovada pelo dono em 2026-12-24)
 
-**A. Arquivar 18, já vencidas:**
-- Grátis que acabou: 4, 8, 58, 68, 123, 203.
-- Listas antigas de promoção da Steam: 14, 64, 92, 127, 163 (fica a 190, a mais recente).
-- Resumos e lançamentos de semanas passadas: 28, 72, 102, 137, 173, 106, 142 (fica o 202).
+Matéria arquivada leva o leitor (301) para `posts.redirect_to`. Links internos de 37 matérias foram trocados.
 
-**B. Juntar 18 em 4 e arquivar 4 de antes do lançamento de GTA 6:**
-- Guia de roubos, dinheiro e sobrevivência em GTA 6: 50, 52, 56, 66, 70, 87.
-- Guia de veículos e segredos de GTA 6: 65, 83, 90, 93, 116.
-- Recordes de GTA 6: 67, 73, 82, 96.
-- Saída e volta de Jensen Huang à Nvidia: 12, 48, 79.
-- Arquivar: 6, 35, 41, 44.
+- **A. Arquivadas, já vencidas (18):** 4, 8, 58, 68, 123, 203 → guia 199; 14, 64, 92, 127, 163 → 190; 28, 72, 102, 137, 173 → 202;
+  106, 142 → `/lancamentos`.
+- **B. 18 notas viraram 4 matérias:** 87 (roubos, cofres, máscaras e cura em GTA 6; recebeu 50, 52, 56, 66, 70), **220, nova** (tanque,
+  helicóptero, nitro e segredos; recebeu 65, 83, 90, 93, 116), 82 (GTA 6 em números; recebeu 67, 73, 96), 79 (Jensen Huang; recebeu 12, 48).
+  As 4 de antes do lançamento (6, 35, 41, 44) → review 63.
+- **C. Fora da busca (`posts.noindex`):** os 24 guias "Requisitos de PC". Continuam no site; os próximos já nascem assim.
+- Ressalva: na 220, o trecho do carro com pintura de anime está atribuído à GameSpot, mas a página recusou o acesso e não foi reconferida.
 
-**C. Tirar da busca (`noindex`) os 24 guias "Requisitos de PC":** 10, 16, 21, 30, 36, 42, 49, 55, 85, 94, 101, 118, 122, 130, 138,
-154, 160, 167, 175, 184, 189, 196, 205, 214. Seguem o mesmo molde e repetem a página da Steam. Continuam no site para o leitor.
+## Feito: imagens do corpo (2026-12-24)
 
-**Antes de executar:** criar o redirecionamento 301 (o site não tem um para matéria arquivada) e o `noindex` por matéria, e trocar
-os links internos: 24 matérias apontam para as do grupo A e 19 para as do B.
+As 403 imagens internas das matérias no ar foram olhadas uma a uma. Saíram 63, de 45 matérias: retratos de jornalistas e um anúncio
+repetido do PC Gamer (28), outros anúncios (4), imagens de outro jogo ou assunto (20) e fotos repetidas na mesma página (11).
+As capas não entraram nessa conferência.
 
-## Causa a corrigir no robô
+## Robô corrigido
 
-`youtubeTrailer` (`app/lib/robot/enrich.server.ts`) aceita qualquer vídeo cujo título contenha o nome buscado: "Hunger" casou com
-"The Hunger Games". Falta exigir correspondência mais exata e pular a busca quando o assunto é empresa ou pessoa.
-O robô também deveria recusar texto sem acentos.
+- Vídeo: só entra se o título combinar com o jogo (`video-match.ts`); empresa e pessoa não puxam trailer.
+- Texto sem acentos é recusado (`quality.ts`).
+- Imagem: fora bloco de oferta, imagem que se repete em 3 ou mais matérias do mesmo feed e a mesma foto em outro arquivo (`media.ts`).
+- Testes: `npm run test:robo`.
+
+## Falta
+
+- Nome do responsável na `/redacao` (dono).
