@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-24: AdSense, 3ª leva em rascunho: 217 (assinaturas em reais, Loot), 218 (jogos e crianças, Atlas) e 219 (golpes e recuperação de conta, Atlas), com capa e quadro. Preços e regras conferidos nas páginas oficiais em 24/12; se demorar a publicar, conferir os preços do 217 de novo. Temas que sobraram: Família Steam, acesso antecipado, edições e passes, dublados por preço, espaço em disco.
 - 2026-12-24: documentação reorganizada. O README passou a ter só metas, próximos passos e pendências; o texto anterior está abaixo.
 
 ---
