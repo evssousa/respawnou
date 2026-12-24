@@ -12,7 +12,7 @@ Portal de games. **Leia só este arquivo ao começar:** ele diz o que falta. O q
 | Site, robô de notícias, painel, Arcade, fichas e calendário no ar | ✅ |
 | Instagram, TikTok e vídeos (vertical e YouTube) funcionando | ✅ |
 | Matérias patrocinadas com pagamento real e editor do cliente | ✅ |
-| Matérias mais fracas revisadas e responsável real na `/redacao` | ⏳ |
+| Matérias mais fracas revisadas e responsável real na `/redacao` | 🔄 |
 | 9 textos próprios publicados | ✅ |
 | Menu Anúncios do painel organizado em abas | ⏳ |
 | Contagem de visitas conferida | ⏳ |
@@ -22,13 +22,15 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 
 ## Próximos passos
 
-1. Revisar as matérias mais fracas (ampliar, juntar ou arquivar) e mostrar na `/redacao` quem é o responsável real (M)
+1. Matérias fracas: 28 corrigidas; executar a triagem de [revisao-materias.md](revisao-materias.md) depois do ok do dono, corrigir a
+   escolha de vídeo do robô e mostrar o responsável real na `/redacao` (M)
 2. Conferir a indexação no Search Console e pedir a nova revisão do AdSense, a partir de 27/12 e só com o 1 pronto ([adsense.md](adsense.md)) (P)
 3. Reorganizar o menu Anúncios em abas: Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense. Confirmar a divisão com o dono antes; proposta em [historico.md](historico.md) (M)
 4. Conferir a contagem de visitas contra o GA4 e trocar "mais lidas" para os últimos 7 dias (M)
 
 ## Pendências suas
 
+- **Matérias fracas:** aprovar os grupos A, B e C de [revisao-materias.md](revisao-materias.md) e dizer o nome que aparece na `/redacao`.
 - **Rascunhos parados em Matérias:** ler e publicar ou apagar os de número 186, 206 e 211.
 - **Conferir os textos 194, 195 e 199:** Pix e boleto no checkout da Steam, preços da lista e regras da Epic e do Prime Gaming.
 - **Quando o AdSense aprovar:** criar os 4 blocos e colar os IDs no painel ([anuncios.md](anuncios.md), fase C) e enviar ao IGDB o e-mail que o Claude escrever.
@@ -49,7 +51,7 @@ Congelado: só entra em Próximos passos quando as 8 metas estiverem prontas, ou
 **Uso no dia a dia:** [arquitetura](arquitetura.md) · [banco de dados](banco-de-dados.md) · [deploy na VPS](deploy-vps.md) · [robô](automacao.md) ·
 [painel](admin.md) · [Arcade](arcade.md) · [módulo de vídeo](modulo-video.md) · [Instagram](instagram.md) · [TikTok](tiktok.md)
 
-**Ligados ao que falta:** [AdSense](adsense.md) · [anúncios](anuncios.md) · [menus do painel](admin-menus.md) · [crescimento](crescimento.md)
+**Ligados ao que falta:** [revisão das matérias](revisao-materias.md) · [AdSense](adsense.md) · [anúncios](anuncios.md) · [menus do painel](admin-menus.md) · [crescimento](crescimento.md)
 
 **Planos já executados (consulta):** [crescimento rápido](crescimento-rapido.md) · [patrocinado](patrocinado.md) · [patrocinado v2](patrocinado-v2.md) ·
 [decisões do patrocinado](patrocinado-decisoes.md) · [Anuncie e mídia kit](anuncie-midia-kit.md) · [editor visual](editor-visual.md) ·

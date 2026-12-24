@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-24: revisão das matérias fracas começada: 28 corrigidas no ar (14 com vídeo de outro assunto) e triagem proposta em [revisao-materias.md](revisao-materias.md).
 - 2026-12-24: capas dos guias 193, 194 e 199 a 201 refeitas com a mesma margem segura e conferidas no computador e no celular. Com isso, os 8 guias próprios com capa em cartão estão corrigidos (o 195 usa captura de jogo).
 - 2026-12-24: capas dos guias 217 a 219 refeitas. No computador a página corta a capa em cerca de 21:9: numa arte de 1600×900, deixar textos entre 150 e 770 px de altura.
 - 2026-12-24: AdSense, 3ª leva **publicada** às 16:09 UTC com o ok do dono (9 textos próprios no ar): 217 (assinaturas em reais, Loot), 218 (jogos e crianças, Atlas) e 219 (golpes e recuperação de conta, Atlas), com capa e quadro. Preços e regras conferidos nas páginas oficiais em 24/12; os preços do 217 envelhecem, rever de tempos em tempos. Temas que sobraram: Família Steam, acesso antecipado, edições e passes, dublados por preço, espaço em disco.
