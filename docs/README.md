@@ -29,7 +29,6 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 ## Pendências suas
 
 - **Rascunhos parados em Matérias:** ler e publicar ou apagar os de número 186, 206 e 211.
-- **Conferir os textos 194, 195 e 199:** Pix e boleto no checkout da Steam, preços da lista e regras da Epic e do Prime Gaming.
 - **Quando o AdSense aprovar:** criar os 4 blocos e colar os IDs no painel ([anuncios.md](anuncios.md), fase C) e enviar ao IGDB o e-mail que o Claude escrever.
 
 ## Depois da versão 1

@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-24: textos 194, 195 e 199 conferidos nas páginas oficiais: 2 preços atualizados (Hela R$ 119,99, Guns of Eschaton R$ 149,99) e prazo de 24 horas das ofertas de fim de ano da Epic. Os preços do 195 envelhecem; rever de tempos em tempos.
 - 2026-12-24: imagem abaixo do subtítulo agora é do jogo de que a seção fala: robô corrigido (`image-place.server.ts`) e 21 matérias acertadas no ar.
 - 2026-12-24: `/redacao` definida sem nome do responsável; meta das matérias fracas concluída (5 de 8).
 - 2026-12-24: 172 capas conferidas, 7 trocadas; o robô passou a preferir a capa da página original à do RSS.
