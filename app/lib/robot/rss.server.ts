@@ -1,6 +1,6 @@
 // Leitura de feeds RSS 2.0 e Atom.
 import { XMLParser } from "fast-xml-parser";
-import { emptyMedia, mediaFromHtml, mediaFromRssItem, type SourceMedia } from "./media.ts";
+import { emptyMedia, mediaFromHtml, mediaFromRssItem, semRepetidasNoFeed, type SourceMedia } from "./media.ts";
 import { decodeEntities, extractArticleText, stripTags } from "./text.ts";
 
 export const USER_AGENT = "Mozilla/5.0 (compatible; RespawnouBot/1.0; +https://respawnou.com.br/sobre)";
@@ -78,7 +78,7 @@ export async function fetchFeed(url: string): Promise<FeedItem[]> {
       media: mediaFromRssItem(it, html),
     });
   }
-  return items.filter((i) => i.title && /^https?:\/\//.test(i.url));
+  return semRepetidasNoFeed(items.filter((i) => i.title && /^https?:\/\//.test(i.url)));
 }
 
 /** Baixa a página da matéria: texto principal e mídia (vazios se o site bloquear ou falhar). */

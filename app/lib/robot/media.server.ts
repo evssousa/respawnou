@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { mediaDir } from "../../../server-paths.mjs";
-import { imageCandidates, type MediaImage } from "./media.ts";
+import { imageCandidates, mesmaFoto, type MediaImage } from "./media.ts";
 import { USER_AGENT } from "./rss.server.ts";
 
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -146,6 +146,17 @@ export async function probeImage(img: MediaImage): Promise<ProbedImage | null> {
   return null;
 }
 
+/** Miniatura em cinza (16 px de largura) para reconhecer a mesma foto em outro arquivo. */
+async function miniatura(buf: Buffer): Promise<Uint8Array | null> {
+  const sharp = await loadSharp();
+  if (!sharp) return null;
+  try {
+    return await sharp(buf).resize({ width: 16, withoutEnlargement: true }).greyscale().raw().toBuffer();
+  } catch {
+    return null;
+  }
+}
+
 export interface ChosenMedia {
   cover: ProbedImage;
   body: ProbedImage[];
@@ -159,9 +170,13 @@ export interface ChosenMedia {
 export async function chooseMedia(images: MediaImage[], bodyLimit = 3, maxProbes = 10): Promise<ChosenMedia | null> {
   const probed: ProbedImage[] = [];
   const hashes = new Set<string>();
+  const minis: (Uint8Array | null)[] = [];
   for (const img of images.slice(0, maxProbes)) {
     const p = await probeImage(img);
     if (!p || hashes.has(p.hash)) continue;
+    const mini = await miniatura(p.buf);
+    if (minis.some((m) => mesmaFoto(m, mini))) continue;
+    minis.push(mini);
     hashes.add(p.hash);
     probed.push(p);
   }

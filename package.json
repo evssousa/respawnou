@@ -13,7 +13,7 @@
     "admin:hash": "node scripts/admin-hash.ts",
     "test:editor": "npx tsx --tsconfig tsconfig.json app/editor/editor.teste.ts && npx tsx --tsconfig tsconfig.json app/editor/editor-dom.teste.ts",
     "test:agenda": "npx tsx --tsconfig tsconfig.json app/video/agenda/agenda.teste.ts && npx tsx --tsconfig tsconfig.json app/video/agenda/tarefas.teste.ts",
-    "test:robo": "npx tsx --tsconfig tsconfig.json app/lib/robot/video-match.teste.ts",
+    "test:robo": "npx tsx --tsconfig tsconfig.json app/lib/robot/video-match.teste.ts && npx tsx --tsconfig tsconfig.json app/lib/robot/media.teste.ts",
     "test:menus": "npx tsx --tsconfig tsconfig.json app/admin-menus/menus.teste.ts"
   },
   "dependencies": {

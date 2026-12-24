@@ -24,7 +24,7 @@ const BAD_IMAGE = /sprite|icon|logo|avatar|author|byline|headshot|mugshot|placeh
 
 // Blocos que ficam dentro da página (às vezes no meio do texto) e não são da matéria: ofertas, "leia mais", autor, newsletter.
 // Comparado com o começo de cada classe (ou o id) do bloco.
-const JUNK_BLOCK = /^(hawk|recirc|related|newsletter|author|byline|sidebar|promo|sponsor|advert|affiliate|comments?|trending|recommended|popular-box|deal-widget|deals|more-from|read-?more)([-_]|$)/i;
+const JUNK_BLOCK = /^(hawk|recirc|related|newsletter|author|byline|sidebar|promo|sponsor|advert|affiliate|comments?|trending|recommended|popular-box|deal-widget|deals|product|more-from|read-?more)([-_]|$)/i;
 
 /** Tira do HTML os blocos acima, com tudo o que há dentro (conta as aberturas e fechamentos da mesma tag). */
 export function stripJunkBlocks(html: string): string {
@@ -44,7 +44,7 @@ export function stripJunkBlocks(html: string): string {
       }
     } else if (!close) {
       const names = `${attr(attrs, "class")} ${attr(attrs, "id")}`.split(/\s+/).filter(Boolean);
-      if (/\bdata-mrf-recirculation\b/i.test(attrs) || names.some((n) => JUNK_BLOCK.test(n))) open = { tag, start: m.index, depth: 1 };
+      if (/\bdata-mrf-recirculation\b|data-action=["']Deal Block/i.test(attrs) || names.some((n) => JUNK_BLOCK.test(n))) open = { tag, start: m.index, depth: 1 };
     }
   }
   let out = "";
@@ -183,6 +183,27 @@ export function imageKey(url: string) {
   } catch {
     return url;
   }
+}
+
+/**
+ * Tira as imagens que se repetem em várias matérias do mesmo feed: são anúncios ou enfeites do site
+ * (o PC Gamer põe a mesma oferta no meio de quase todas), não fotos do assunto.
+ */
+export function semRepetidasNoFeed<T extends { media: SourceMedia }>(items: T[], limite = 3): T[] {
+  const vezes = new Map<string, number>();
+  for (const it of items) for (const k of new Set(it.media.images.map((i) => imageKey(i.url)))) vezes.set(k, (vezes.get(k) ?? 0) + 1);
+  return items.map((it) => ({ ...it, media: { ...it.media, images: it.media.images.filter((i) => vezes.get(imageKey(i.url))! < limite) } }));
+}
+
+/** Mesma foto em arquivos diferentes? Compara miniaturas em cinza (claro/escuro em relação à média). */
+export function mesmaFoto(a: Uint8Array | null, b: Uint8Array | null): boolean {
+  if (!a || !b || !a.length || a.length !== b.length) return false;
+  const media = (x: Uint8Array) => x.reduce((n, v) => n + v, 0) / x.length;
+  const ma = media(a);
+  const mb = media(b);
+  let dif = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] > ma !== b[i] > mb) dif++;
+  return dif / a.length <= 0.03;
 }
 
 function dedupe(m: SourceMedia): SourceMedia {
