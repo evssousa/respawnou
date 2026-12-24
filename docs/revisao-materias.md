@@ -36,12 +36,19 @@ repetido do PC Gamer (28), outros anúncios (4), imagens de outro jogo ou assunt
 GamesRadar+) e 168 (igual à da 89). Saíram mais 2 imagens internas erradas (144 e 168), e a fonte da 24 foi corrigida. Capas repetidas
 que ficaram: 55/181 e 179/202 (lista e resumo usam a foto de um dos jogos citados).
 
+**Imagem na seção certa:** as imagens foram conferidas de novo contra o subtítulo acima delas (menos nos guias de requisitos, que são de
+um jogo só) e 21 matérias mudaram. Imagens movidas: 31, 86, 155, 169, 185, 190, 202, 216 e o mapa de roubos da 220, que foi para a 87.
+Capturas novas da Steam: 190, 197 e 204. Só retirada: 11, 32, 43, 45, 57, 114, 136, 164 e 176. A causa era o robô distribuir as
+imagens em ordem: quando a primeira virava capa, as outras desciam um jogo.
+
 ## Robô corrigido
 
 - Vídeo: só entra se o título combinar com o jogo (`video-match.ts`); empresa e pessoa não puxam trailer.
 - Texto sem acentos é recusado (`quality.ts`).
 - Imagem: fora bloco de oferta, imagem que se repete em 3 ou mais matérias do mesmo feed e a mesma foto em outro arquivo (`media.ts`).
 - Capa: a da página original vem antes da imagem do RSS, que às vezes é a chamada de outra matéria (`writer.server.ts`).
+- Imagem na seção certa (`image-place.server.ts`, `image-match.ts`): em listas, pelo jogo ou link do item; em notícias, o Gemini olha as
+  imagens e escolhe a seção, ou descarta. Seção sem imagem que combine fica sem imagem.
 - Testes: `npm run test:robo`.
 
 ## Encerrada em 2026-12-24

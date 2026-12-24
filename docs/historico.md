@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-24: imagem abaixo do subtítulo agora é do jogo de que a seção fala: robô corrigido (`image-place.server.ts`) e 21 matérias acertadas no ar.
 - 2026-12-24: `/redacao` definida sem nome do responsável; meta das matérias fracas concluída (5 de 8).
 - 2026-12-24: 172 capas conferidas, 7 trocadas; o robô passou a preferir a capa da página original à do RSS.
 - 2026-12-24: triagem aprovada e no ar: 37 matérias arquivadas com redirecionamento, 18 notas viraram 4 matérias, 24 guias de requisitos fora da busca e 63 imagens erradas ou repetidas tiradas de 45 matérias. Robô corrigido (vídeo, acentos e imagens).
