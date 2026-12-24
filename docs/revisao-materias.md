@@ -31,13 +31,17 @@ Matéria arquivada leva o leitor (301) para `posts.redirect_to`. Links internos 
 
 As 403 imagens internas das matérias no ar foram olhadas uma a uma. Saíram 63, de 45 matérias: retratos de jornalistas e um anúncio
 repetido do PC Gamer (28), outros anúncios (4), imagens de outro jogo ou assunto (20) e fotos repetidas na mesma página (11).
-As capas não entraram nessa conferência.
+
+**Capas:** as 172 foram olhadas no mesmo dia e 7 foram trocadas: 24, 37, 111 e 120 (mostravam outro jogo), 144 e 156 (arte com a marca da
+GamesRadar+) e 168 (igual à da 89). Saíram mais 2 imagens internas erradas (144 e 168), e a fonte da 24 foi corrigida. Capas repetidas
+que ficaram: 55/181 e 179/202 (lista e resumo usam a foto de um dos jogos citados).
 
 ## Robô corrigido
 
 - Vídeo: só entra se o título combinar com o jogo (`video-match.ts`); empresa e pessoa não puxam trailer.
 - Texto sem acentos é recusado (`quality.ts`).
 - Imagem: fora bloco de oferta, imagem que se repete em 3 ou mais matérias do mesmo feed e a mesma foto em outro arquivo (`media.ts`).
+- Capa: a da página original vem antes da imagem do RSS, que às vezes é a chamada de outra matéria (`writer.server.ts`).
 - Testes: `npm run test:robo`.
 
 ## Falta

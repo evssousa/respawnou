@@ -181,8 +181,8 @@ async function gatherSources(group: SourceItem[]) {
     const text = full.split(/\s+/).slice(0, 1500).join(" ");
     if (countWords(text) >= 40) sources.push({ name: g.feed_name, title: g.title, url: g.url, date: g.published_at, text });
     const rss = json<SourceMedia>(g.media, emptyMedia());
-    // Ordem: imagens do RSS (escolhidas pelo próprio site) e depois as da página.
-    const merged = mergeMedia(rss, page.media);
+    // Ordem: capa da própria página (og:image), imagens do RSS e o resto da página. O RSS às vezes traz antes a chamada de outra matéria.
+    const merged = mergeMedia({ ...emptyMedia(), images: page.media.images.slice(0, 1) }, rss, page.media);
     merged.images = merged.images.map((i) => ({ ...i, source: g.feed_name }));
     medias.push(merged);
   }
