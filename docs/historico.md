@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-24: capas dos guias 199 a 201 refeitas com a mesma margem segura e conferidas no computador e no celular. Os guias 193 e 194 (18/12) ainda têm o rótulo do topo cortado.
 - 2026-12-24: capas dos guias 217 a 219 refeitas. No computador a página corta a capa em cerca de 21:9: numa arte de 1600×900, deixar textos entre 150 e 770 px de altura.
 - 2026-12-24: AdSense, 3ª leva **publicada** às 16:09 UTC com o ok do dono (9 textos próprios no ar): 217 (assinaturas em reais, Loot), 218 (jogos e crianças, Atlas) e 219 (golpes e recuperação de conta, Atlas), com capa e quadro. Preços e regras conferidos nas páginas oficiais em 24/12; os preços do 217 envelhecem, rever de tempos em tempos. Temas que sobraram: Família Steam, acesso antecipado, edições e passes, dublados por preço, espaço em disco.
 - 2026-12-24: documentação reorganizada. O README passou a ter só metas, próximos passos e pendências; o texto anterior está abaixo.
