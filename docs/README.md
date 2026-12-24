@@ -5,7 +5,7 @@ Portal de games. **Leia só este arquivo ao começar:** ele diz o que falta. O q
 
 ## Status
 
-**Versão 1: 5 de 8 metas prontas.** Previsão: 03/01/2027 para a parte que depende de nós. A resposta do AdSense depende do Google.
+**Versão 1: 6 de 8 metas prontas.** Previsão: 03/01/2027 para a parte que depende de nós. A resposta do AdSense depende do Google.
 
 | Meta da versão 1 | Status |
 |---|---|
@@ -14,7 +14,7 @@ Portal de games. **Leia só este arquivo ao começar:** ele diz o que falta. O q
 | Matérias patrocinadas com pagamento real e editor do cliente | ✅ |
 | Matérias mais fracas revisadas e `/redacao` definida (sem nome do responsável, por decisão do dono) | ✅ |
 | 9 textos próprios publicados | ✅ |
-| Menu Anúncios do painel organizado em abas | ⏳ |
+| Menu Anúncios do painel organizado em abas | ✅ |
 | Contagem de visitas conferida | ⏳ |
 | Revisão do AdSense pedida de novo | ⏳ depois das anteriores |
 
