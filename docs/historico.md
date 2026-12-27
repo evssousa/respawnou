@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-27: `/ads.txt` volta a ser servido pelo site; o redirecionamento para a WeForAds dava 404 e o AdSense não achava a nossa linha.
 - 2026-12-27: robô: a checagem de números inventados passou a reconhecer "23rd", "16GB" e "15,000" = "15 mil" (`inventedNumbers` em `text.ts`; teste em `scripts/test-numeros.ts`). Corrigido no criasite, respawnou e vibecoin.
 - 2026-12-24: menu Anúncios em seis abas (Pedidos, Agenda, Receita, Preços e textos, Ajustes, AdSense); a página Patrocinado virou só a lista de pedidos. Sem migration, endereços antigos intactos. Corrigida a rolagem lateral do painel no celular. Da proposta de 03/12 sobrou a tela do pedido (situação no topo e abas internas), não pedida.
 - 2026-12-24: textos 194, 195 e 199 conferidos nas páginas oficiais: 2 preços atualizados (Hela R$ 119,99, Guns of Eschaton R$ 149,99) e prazo de 24 horas das ofertas de fim de ano da Epic. Os preços do 195 envelhecem; rever de tempos em tempos.

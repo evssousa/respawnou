@@ -103,6 +103,6 @@ anúncios, celular sem rolagem lateral.
 
 ## WeForAds no ads.txt (2026-12-17)
 
-`/ads.txt` responde 301 para `https://adstxt.weforads.com/1915.txt` (conta 1915; o painel deles exige o redirecionamento). A linha do
-nosso AdSense fica no painel da WeForAds, em "Add your own ads.txt entries": conferir que continua lá se o AdSense reclamar do
-`ads.txt`. Ao encerrar a parceria, voltar a gerar o arquivo em `app/routes/ads-txt.ts` (histórico do git).
+**Desde 2026-12-27** o site serve o próprio `/ads.txt` (200): primeiro a nossa linha do AdSense (de `ADSENSE_CLIENT`), depois as linhas
+da WeForAds (conta 1915), lidas de `https://adstxt.weforads.com/1915.txt` quando o arquivo existe. De 17 a 27/12 era um redirecionamento
+301 para lá, pedido pelo painel deles; o arquivo deu 404 e o AdSense parou de achar a nossa linha. Não voltar ao redirecionamento.
