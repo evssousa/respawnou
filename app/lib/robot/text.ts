@@ -108,3 +108,31 @@ export function numbersIn(s: string) {
   }
   return out;
 }
+
+const SCALE: Record<string, number> = { mil: 1e3, k: 1e3, thousand: 1e3, mi: 1e6, m: 1e6, milhao: 1e6, milhoes: 1e6, million: 1e6, bi: 1e9, bn: 1e9, b: 1e9, bilhao: 1e9, bilhoes: 1e9, billion: 1e9 };
+const SCALED = /(?<![\p{L}\d])(\d[\d.,]*)[\s-]?(mil|thousand|milh[aã]o|milh[oõ]es|million|bilh[aã]o|bilh[oõ]es|billion|mi|bi|bn|k|m|b)(?![\p{L}\d])/giu;
+
+/** Números com escala por extenso: "15 mil", "15K" e "2,5 milhões" viram "15000" e "2500000". A chave é o número como numbersIn o devolve. */
+function scaledNumbers(s: string) {
+  const out: [raw: string, full: string][] = [];
+  for (const m of s.matchAll(SCALED)) {
+    const n = m[1].replace(/[.,]+$/, "");
+    // Um só separador com 1 ou 2 casas é decimal (2,5 ou 2.5); o resto é separador de milhar.
+    const value = /^\d+[.,]\d{1,2}$/.test(n) ? Number(n.replace(",", ".")) : Number(n.replace(/\D/g, ""));
+    const scale = SCALE[m[2].toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")];
+    out.push([n.replace(/\D/g, "").replace(/^0+(?=\d)/, ""), String(Math.round(value * scale))]);
+  }
+  return out;
+}
+
+/**
+ * Números do texto que não existem nas fontes. Na fonte vale também o número colado em letras ("23rd", "16GB") e o
+ * escrito em outra escala ("15,000" na fonte e "15 mil" no texto são o mesmo número).
+ */
+export function inventedNumbers(text: string, source: string, tolerated: string[] = []) {
+  const allowed = new Set([...tolerated, ...numbersIn(source), ...scaledNumbers(source).map(([, full]) => full)]);
+  for (const n of numbersIn(source.replace(/(\d)(?=\p{L})/gu, "$1 "))) allowed.add(n);
+  const full = new Map<string, string[]>();
+  for (const [raw, f] of scaledNumbers(text)) full.set(raw, [...(full.get(raw) ?? []), f]);
+  return [...numbersIn(text)].filter((n) => !allowed.has(n) && !full.get(n)?.every((f) => allowed.has(f)));
+}
