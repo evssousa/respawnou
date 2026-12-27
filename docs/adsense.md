@@ -101,8 +101,7 @@ anúncios, celular sem rolagem lateral.
 - Search Console: queda brusca de páginas indexadas é sinal de alerta de "conteúdo de baixo valor".
 - Taxa de descarte do robô (itens ignorados por falta de substância) visível no admin.
 
-## WeForAds no ads.txt (2026-12-17)
+## ads.txt
 
-**Desde 2026-12-27** o site serve o próprio `/ads.txt` (200): primeiro a nossa linha do AdSense (de `ADSENSE_CLIENT`), depois as linhas
-da WeForAds (conta 1915), lidas de `https://adstxt.weforads.com/1915.txt` quando o arquivo existe. De 17 a 27/12 era um redirecionamento
-301 para lá, pedido pelo painel deles; o arquivo deu 404 e o AdSense parou de achar a nossa linha. Não voltar ao redirecionamento.
+O site serve o próprio `/ads.txt` (`app/routes/ads-txt.ts`), só com a linha do nosso AdSense, a partir de `ADSENSE_CLIENT`. A parceria com a
+WeForAds acabou (dono, 2026-12-27) e saiu do código. Não redirecionar o arquivo para terceiros: de 17 a 27/12 isso derrubou a nossa linha.
