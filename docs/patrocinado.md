@@ -67,7 +67,7 @@ qualquer estado antes de pago ──(dono)──→ cancelado · no_ar ──(es
 | `no_ar` | "No ar até DD/MM/AAAA" + link da matéria | Matéria, vencimento, "Tirar do ar" |
 | `encerrado` | "Esta publicação terminou em DD/MM/AAAA." | Histórico |
 | `recusado` | Motivos + "Nada foi cobrado." | Histórico |
-| `expirado` | "Este link expirou. Responda o e-mail para pedir outro." | "Reabrir" (gera novo prazo) |
+| `expirado` | "Este link expirou. Responda o e-mail para pedir outro." | "Reabrir pedido" (escolhe os dias; 2026-12-29: também estende prazo antes de vencer e aceita pagamento por fora do Mercado Pago) |
 | `cancelado` | "Este pedido foi cancelado." | Histórico |
 
 Prazos: o link aceita envio por **7 dias** a partir da criação (e de novo 7 dias a partir de cada pedido de ajuste). A
@@ -245,7 +245,7 @@ cripto vira "alerta" em vez de "bloqueio" (ver "Como copiar").
   - `ajuste` (de `em_analise`): exige ≥ 1 motivo; `link_expires_at = agora + 7 dias`; `status = 'ajuste'`.
   - `recusar` (de `em_analise` ou `ajuste`): exige ≥ 1 motivo; `status = 'recusado'`; apaga as imagens privadas e o
     rascunho (PT4/PT6).
-- `cancelar(id)` (qualquer estado antes de `pago`); `reabrir(id)` (de `expirado`): volta para `aguardando_envio` se nunca
+- `cancelar(id)` (qualquer estado antes de `pago`); `estender(id, dias, porFora)` (substituiu `reabrir` em 2026-12-29; de `expirado`): volta para `aguardando_envio` se nunca
   enviou, para `ajuste` se já enviou, ou recria a preferência se estava em `aguardando_pagamento`; novo prazo de 7 dias.
 - Toda mudança de estado usa `UPDATE ... WHERE id = ? AND status IN (...)` e confere `affectedRows` (evita corrida entre o
   aviso do Mercado Pago, a varredura e o painel).

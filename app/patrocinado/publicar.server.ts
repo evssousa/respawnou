@@ -6,13 +6,13 @@ import { AUTO, DURACOES } from "./config";
 import { formatarReais } from "./precos";
 import { exec, query } from "./db";
 import { cancelarOrder, consultarOrder, mpConfigurado, type Order } from "./mercadopago.server";
-import { lerReferencia } from "./referencia";
+import { lerReferencia, referenciaFora } from "./referencia";
 import { aplicarExtras, cancelarExtrasDoPedido, reservarExtras } from "./extras.server";
 import { aplicarProrrogacao, cancelarPendente, marcarAvisado, paraAvisarVencimento, pendentesParaConferir, registrarInicial, tipoDoPagamento } from "./prorrogacao.server";
 import { sendMail } from "~/lib/mail.server";
 import { absoluteUrl } from "~/lib/site";
 import { avisarCliente, avisarExtras, avisarProrrogacao, avisarVencimento } from "./avisos.server";
-import { evento, pedidoPorId, sqlData } from "./pedidos.server";
+import { evento, naEtapaDoPagamento, pedidoPorId, sqlData } from "./pedidos.server";
 import type { Pedido } from "./tipos";
 
 const centavos = (v: string | number | undefined) => Math.round(Number(v ?? 0) * 100);
@@ -96,7 +96,7 @@ async function erro(id: number, msg: string) {
 }
 
 /** Publica a matéria paga. Só age se o pedido estiver esperando pagamento (ou expirou, mas o cliente pagou no limite). */
-export async function marcarPago(p: Pedido, o: Order, valor: number): Promise<string> {
+export async function marcarPago(p: Pedido, o: Pick<Order, "id">, valor: number): Promise<string> {
   // A API de Orders não traz a tarifa por pagamento: fee_cents fica vazio (a tela Receita da etapa 2 resolve).
   const claim = await exec(
     `UPDATE sponsored_orders SET status = 'pago', mp_payment_id = ?, paid_cents = ?, paid_at = UTC_TIMESTAMP(), closed_at = NULL
@@ -145,6 +145,16 @@ export async function marcarPago(p: Pedido, o: Order, valor: number): Promise<st
   await evento(p.id, agora ? "publicado" : "agendado", { em: momento.toISOString() });
   await avisarCliente(p.id);
   return agora ? "publicado" : "agendado";
+}
+
+/** Pagamento recebido fora do Mercado Pago, confirmado pelo dono: publica como qualquer pedido pago. */
+export async function confirmarPorFora(id: number, valor: number | null): Promise<string | null> {
+  if (!valor) return "Informe o valor recebido em reais (por exemplo, 75,50).";
+  const p = await pedidoPorId(id);
+  if (!p || !naEtapaDoPagamento(p)) return "Só dá para confirmar o pagamento de um pedido aprovado que ainda não foi pago.";
+  if (p.mpPreferenceId) return 'Este pedido ainda tem cobrança no Mercado Pago. Antes, estenda o prazo com "Pagamento por fora" marcado.';
+  const r = await marcarPago(p, { id: referenciaFora(id) }, valor);
+  return r === "publicado" || r === "agendado" ? null : `Pagamento registrado, mas confira a matéria: ${r}.`;
 }
 
 /** Tira do ar: post arquivado, pedido encerrado. */

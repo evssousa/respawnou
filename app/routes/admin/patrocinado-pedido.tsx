@@ -14,11 +14,11 @@ import { rotuloOpcao } from "~/patrocinado/extras";
 import { adiarExtra, boostsDoPedido, cancelarExtra, estadoDoBoost } from "~/patrocinado/extras.server";
 import { PRECOS, rotuloLoja, SITUACOES } from "~/patrocinado/vitrine";
 import { mailConfigured } from "~/lib/mail.server";
-import { avisarCliente } from "~/patrocinado/avisos.server";
+import { avisarCliente, avisarPrazo } from "~/patrocinado/avisos.server";
 import { mpConfigurado } from "~/patrocinado/mercadopago.server";
-import { cancelar, decidir, eventosDo, linkDoPedido, pedidoPorId, reabrir, type Acao } from "~/patrocinado/pedidos.server";
+import { cancelar, decidir, eventosDo, linkDoPedido, naEtapaDoPagamento, estender, pedidoPorId, type Acao } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, lerReais, precoCentavos, quandoBR, somarExtras } from "~/patrocinado/precos";
-import { anteciparFim, conciliar, despublicar, retirar, varrer } from "~/patrocinado/publicar.server";
+import { anteciparFim, conciliar, confirmarPorFora, despublicar, retirar, varrer } from "~/patrocinado/publicar.server";
 import { carregarPrecos } from "~/patrocinado/precos.server";
 import { textoDaSituacao } from "~/patrocinado/textos";
 import { comAssinatura } from "~/patrocinado/modelos";
@@ -39,7 +39,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const urlMateria = post ? `/${post.section}/${post.slug}` : null;
   const msg = new URL(request.url).searchParams.get("ok");
   const boosts = (await boostsDoPedido(p.id).catch(() => [])).map((b) => ({ ...b, estado: estadoDoBoost(b) }));
-  return { p, boosts, eventos, link, urlMateria, postStatus: post?.status ?? null, despublicada: post?.status === "archived" && (p.status === "pago" || p.status === "no_ar"), texto: comAssinatura(textoDaSituacao(p, link, urlMateria), SITE.url, SITE.email), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
+  return { p, etapaPagamento: naEtapaDoPagamento(p), boosts, eventos, link, urlMateria, postStatus: post?.status ?? null, despublicada: post?.status === "archived" && (p.status === "pago" || p.status === "no_ar"), texto: comAssinatura(textoDaSituacao(p, link, urlMateria), SITE.url, SITE.email), mp: mpConfigurado(), mail: mailConfigured(), msg, precos: await carregarPrecos() };
 }
 
 const OK: Record<string, string> = {
@@ -47,7 +47,8 @@ const OK: Record<string, string> = {
   ajuste: "Ajuste pedido. O e-mail automático sai quando o SMTP estiver configurado (veja o histórico); senão, copie o texto pronto.",
   recusar: "Pedido recusado. O e-mail automático sai quando o SMTP estiver configurado (veja o histórico); senão, copie o texto pronto.",
   cancelar: "Pedido cancelado.",
-  reabrir: "Pedido reaberto com novo prazo.",
+  estender: "Prazo atualizado. O link do cliente continua o mesmo.",
+  por_fora: "Pagamento confirmado. A matéria foi publicada (ou agendada) e o cliente recebe o e-mail.",
   retirar: "Matéria tirada do ar e pedido encerrado.",
   despublicar: "Matéria despublicada. O pedido continua valendo; é só republicar quando quiser.",
   republicar: "Matéria de volta ao ar.",
@@ -82,7 +83,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     const boost = Number(f.get("boost"));
     erro = !p ? "Pedido não encontrado." : intent === "extra_adiar" ? await adiarExtra(boost, p) : await cancelarExtra(boost, p);
   } else if (intent === "cancelar") erro = await cancelar(id);
-  else if (intent === "reabrir") erro = await reabrir(id);
+  else if (intent === "estender") {
+    erro = await estender(id, Number(f.get("dias")), f.get("por_fora") === "1");
+    if (!erro && f.get("avisar") === "1") await avisarPrazo(id);
+  } else if (intent === "por_fora") erro = await confirmarPorFora(id, lerReais(String(f.get("recebido") ?? "")));
   else if (intent === "retirar") await retirar(id, "manual");
   else if (intent === "antecipar") erro = await anteciparFim(id);
   else if (intent === "despublicar" || intent === "republicar") erro = await despublicar(id, intent === "despublicar");
@@ -96,8 +100,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   } else erro = "Ação desconhecida.";
 
   if (erro) return data({ erro, info: null }, { status: 400 });
-  // E-mail automático ao cliente (aprovado, ajuste, recusado, reaberto). Sem SMTP, fica o "Texto pronto".
-  if (["aprovar", "ajuste", "recusar", "reabrir"].includes(intent)) await avisarCliente(id);
+  // E-mail automático ao cliente (aprovado, ajuste, recusado). Sem SMTP, fica o "Texto pronto".
+  if (["aprovar", "ajuste", "recusar"].includes(intent)) await avisarCliente(id);
   return volta(intent);
 }
 
@@ -120,11 +124,11 @@ export default function AdminPedido({ loaderData: d, actionData }: Route.Compone
       {actionData?.erro && <Notice tone="warn">{actionData.erro}</Notice>}
       {actionData?.info && <Notice>{actionData.info}</Notice>}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="order-last flex min-w-0 flex-col gap-4 lg:order-none">
           <Conteudo d={d} />
         </div>
-        <div className="order-first flex flex-col gap-4 self-start lg:sticky lg:top-6 lg:order-none">
+        <div className="order-first flex min-w-0 flex-col gap-4 self-start max-lg:w-full lg:sticky lg:top-6 lg:order-none">
           <Situacao d={d} />
         </div>
       </div>
@@ -287,6 +291,51 @@ function Motivos({ lista }: { lista: { code: string; text: string }[] }) {
         </label>
       ))}
     </div>
+  );
+}
+
+/** Estender o prazo do link ou do pagamento; em pedido expirado, reabre com prazo novo. */
+function Prazo({ d, ocupado }: { d: D; ocupado: boolean }) {
+  const { p } = d;
+  const expirado = p.status === "expirado";
+  const atual = d.etapaPagamento ? p.mpPrefExpiresAt : p.linkExpiresAt;
+  return (
+    <Card title={expirado ? "Reabrir com novo prazo" : "Estender o prazo"}>
+      <Form method="post" className="flex flex-col gap-3">
+        <input type="hidden" name="intent" value="estender" />
+        <p className="text-sm text-body">
+          Prazo {d.etapaPagamento ? "do pagamento" : "para o cliente enviar"}: {quandoBR(atual)}.{" "}
+          {expirado ? "O novo prazo conta a partir de agora." : "Os dias são somados a esse prazo; se ele já passou, contam a partir de agora."}
+        </p>
+        <Field label="Dias a mais">
+          <select name="dias" defaultValue="7" className={inputCls}>
+            {[3, 7, 15, 30].map((n) => (
+              <option key={n} value={n}>
+                {n} dias
+              </option>
+            ))}
+          </select>
+        </Field>
+        {d.etapaPagamento && (
+          <label className="flex min-h-9 items-start gap-2 text-sm text-paper">
+            <input type="checkbox" name="por_fora" value="1" defaultChecked={!p.mpPreferenceId} className="mt-1 accent-[var(--color-acc)]" />
+            <span>
+              Pagamento por fora (sem Mercado Pago)
+              <span className="block text-xs text-muted">
+                Marcado: cancela a cobrança do Mercado Pago e você confirma o recebimento aqui. Desmarcado: gera uma cobrança nova com o mesmo valor.
+              </span>
+            </span>
+          </label>
+        )}
+        <label className="flex min-h-9 items-center gap-2 text-sm text-paper">
+          <input type="checkbox" name="avisar" value="1" defaultChecked={d.mail} disabled={!d.mail} className="accent-[var(--color-acc)]" />
+          Avisar o cliente por e-mail
+        </label>
+        <Button tone="primary" disabled={ocupado}>
+          {expirado ? "Reabrir pedido" : "Estender prazo"}
+        </Button>
+      </Form>
+    </Card>
   );
 }
 
@@ -469,11 +518,25 @@ function Situacao({ d }: { d: D }) {
         </Card>
       )}
 
-      {p.status === "expirado" && (
-        <Form method="post">
-          <input type="hidden" name="intent" value="reabrir" />
-          <Button disabled={ocupado}>Reabrir (novo prazo)</Button>
-        </Form>
+      {["aguardando_envio", "ajuste", "aguardando_pagamento", "expirado"].includes(p.status) && <Prazo d={d} ocupado={ocupado} />}
+
+      {d.etapaPagamento && !p.mpPreferenceId && (
+        <Card title="Pagamento por fora">
+          <Form
+            method="post"
+            className="flex flex-col gap-3"
+            onSubmit={(e) => !confirm("O dinheiro já caiu na sua conta? A matéria é publicada na hora (ou na data marcada) e o cliente recebe o e-mail de confirmação.") && e.preventDefault()}
+          >
+            <input type="hidden" name="intent" value="por_fora" />
+            <p className="text-sm text-body">Este pedido não tem cobrança no Mercado Pago. Quando receber, confirme aqui para publicar.</p>
+            <Field label="Valor recebido (R$)">
+              <input name="recebido" inputMode="decimal" required defaultValue={p.priceCents ? (p.priceCents / 100).toFixed(2).replace(".", ",") : ""} className={inputCls} />
+            </Field>
+            <Button tone="primary" disabled={ocupado}>
+              Confirmar pagamento e publicar
+            </Button>
+          </Form>
+        </Card>
       )}
 
       {["pago", "no_ar", "encerrado"].includes(p.status) && d.boosts.length > 0 && (

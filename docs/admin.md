@@ -63,7 +63,7 @@ Código: `app/routes/admin/*`, `app/lib/admin/*` (auth, dados, conversor do corp
    (em análise, aguardando pagamento, no ar, recebido bruto/líquido); abas por situação. **Detalhe** (`/admin/patrocinado/:id`):
    conteúdo enviado, imagens (privadas, `/admin/patrocinado/arquivo/<id>/<arquivo>`), links, histórico, checagem (só o dono vê),
    Aprovar (valor combinado opcional, gera o pagamento no Mercado Pago), Pedir ajuste e Recusar (motivos prontos), Conferir
-   pagamento, Reabrir, Tirar do ar, Cancelar e o texto pronto da situação. O rascunho da matéria é criado sozinho a cada envio e
+   pagamento, Estender o prazo ou reabrir (3, 7, 15 ou 30 dias), Pagamento por fora (sem Mercado Pago, confirmado à mão), Tirar do ar, Cancelar e o texto pronto da situação. O rascunho da matéria é criado sozinho a cada envio e
    pode ser editado em `/admin/materias/:id`; o editor bloqueia Publicar/Destaque/Vídeo (quem publica é o pagamento).
    **v2 (2026-12-02, `patrocinado-v2.md`):** card **Pedidos pelo site** (chave `settings.sponsored_selfservice`, pedidos/abertos
    hoje, barrados desde o último início); pedidos do site levam a marca SITE e só aparecem nas abas depois que o cliente abre o

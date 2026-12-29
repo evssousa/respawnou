@@ -16,3 +16,11 @@ export function lerReferencia(ref: unknown): { pedido: number; pagamento: number
   const m = String(ref ?? "").match(new RegExp(`^${PREFIXO}-(\\d+)(?:-p(\\d+))?$`));
   return m ? { pedido: Number(m[1]), pagamento: m[2] ? Number(m[2]) : null } : null;
 }
+
+/** Pagamento combinado fora do Mercado Pago (Pix direto, PayPal...), confirmado à mão no painel. */
+export const referenciaFora = (pedido: number) => `fora-${pedido}`;
+export const pagoPorFora = (p: { mpPaymentId: string | null }) => Boolean(p.mpPaymentId?.startsWith("fora-"));
+
+/** Novo prazo ao estender: soma os dias ao prazo atual ou, se ele já passou, a partir de agora. */
+export const novoPrazo = (atual: string | null, dias: number, agora = Date.now()) =>
+  new Date(Math.max(agora, atual ? Date.parse(atual) || 0 : 0) + dias * 86400_000);

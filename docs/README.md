@@ -27,7 +27,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 
 ## Pendências suas
 
-- **Rascunhos parados em Matérias:** ler e publicar ou apagar os de número 186, 206 e 211.
+- **Rascunho parado em Matérias:** ler e publicar ou apagar o de número 186. O 206 é a matéria do pedido patrocinado #21: **não apagar** (sai sozinho quando o pagamento for confirmado).
 - **Quando o AdSense aprovar:** criar os 4 blocos e colar os IDs no painel ([anuncios.md](anuncios.md), fase C) e enviar ao IGDB o e-mail que o Claude escrever.
 
 ## Depois da versão 1

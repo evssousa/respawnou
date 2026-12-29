@@ -43,11 +43,14 @@ interface NovaOrder {
   centavos: number;
   email: string;
   volta: string;
+  /** Validade da cobrança em dias (padrão PRAZO_PAGAMENTO_DIAS). */
+  dias?: number;
 }
 
 async function criarOrder(o: NovaOrder): Promise<{ id: string; initPoint: string; expira: Date } | { erro: string }> {
   if (!mpConfigurado()) return { erro: "Mercado Pago não configurado (falta a variável MERCADO_PAGO_ACCESS_TOKEN no Coolify)." };
-  const expira = new Date(Date.now() + PRAZO_PAGAMENTO_DIAS * 86400_000);
+  const dias = o.dias ?? PRAZO_PAGAMENTO_DIAS;
+  const expira = new Date(Date.now() + dias * 86400_000);
   const valor = reais(o.centavos);
   const r = await mp<{ id: string; checkout_url?: string }>("/v1/orders", {
     method: "POST",
@@ -57,7 +60,7 @@ async function criarOrder(o: NovaOrder): Promise<{ id: string; initPoint: string
       processing_mode: "manual",
       total_amount: valor,
       external_reference: o.ref,
-      expiration_time: `P${PRAZO_PAGAMENTO_DIAS}D`,
+      expiration_time: `P${dias}D`,
       description: `Publicidade ${SITE_NOME}`,
       payer: { email: o.email },
       items: [
@@ -85,13 +88,14 @@ async function criarOrder(o: NovaOrder): Promise<{ id: string; initPoint: string
 }
 
 /** Cobrança inicial do pedido aprovado. Guardamos o id da order em mp_preference_id e o checkout_url em mp_init_point. */
-export async function criarPreferencia(p: Pedido): Promise<{ id: string; initPoint: string; expira: Date } | { erro: string }> {
+export async function criarPreferencia(p: Pedido, dias?: number): Promise<{ id: string; initPoint: string; expira: Date } | { erro: string }> {
   if (!p.priceCents || !p.package || !p.duration) return { erro: "Pedido sem valor ou pacote." };
   return criarOrder({
     ref: referencia(p.id),
     titulo: `${SITE_NOME} · ${PACOTES[p.package].nome} patrocinada (${DURACOES[p.duration].nome} no ar)${p.extras.length ? ` + ${p.extras.length} extra${p.extras.length > 1 ? "s" : ""}` : ""}`.slice(0, 120),
     descricao: `Pedido #${p.id}: ${p.title ?? "matéria patrocinada"}`,
     centavos: p.priceCents,
+    dias,
     email: p.contactEmail,
     volta: absoluteUrl(`${ROTA_PEDIDO}/${p.token}`),
   });

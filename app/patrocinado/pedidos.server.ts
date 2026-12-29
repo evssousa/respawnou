@@ -8,10 +8,11 @@ import { checar } from "./checagem";
 import { extrasValidos } from "./extras";
 import { MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, PRAZO_PAGAMENTO_DIAS, ROTA_PEDIDO, SECAO_DESTINO, SECAO_VITRINE } from "./config";
 import { exec, iso, json, query } from "./db";
-import { cancelarOrder, criarPreferencia } from "./mercadopago.server";
+import { cancelarOrder, consultarOrder, criarPreferencia, mpConfigurado } from "./mercadopago.server";
 import { precoCentavos, somarExtras } from "./precos";
 import { carregarPrecos } from "./precos.server";
 import { apagarRascunho, montarRascunho } from "./rascunho.server";
+import { novoPrazo } from "./referencia";
 import type { Duracao, Evento, ExtraPedido, FichaJogo, ImagemPedido, ItemChecagem, LeadPedido, LinkPedido, Origem, Pacote, Pedido, Status } from "./tipos";
 
 interface Linha {
@@ -321,27 +322,56 @@ export async function cancelar(id: number): Promise<string | null> {
   return null;
 }
 
-/** Expirado → volta para onde parou, com novo prazo. */
-export async function reabrir(id: number): Promise<string | null> {
+/** Aprovado esperando pagamento, ou que expirou nessa etapa. */
+export const naEtapaDoPagamento = (p: Pedido) =>
+  p.status === "aguardando_pagamento" || (p.status === "expirado" && Boolean(p.priceCents && p.decidedAt && !p.decisionReasons.length));
+
+/**
+ * Estende o prazo (ou reabre um pedido expirado). Envio e ajuste: muda só a validade do link. Pagamento: a cobrança do
+ * Mercado Pago tem validade própria, então é refeita com o mesmo valor; com `porFora`, fica sem cobrança e o dono
+ * confirma o pagamento no painel.
+ */
+export async function estender(id: number, dias: number, porFora: boolean): Promise<string | null> {
+  if (!Number.isInteger(dias) || dias < 1 || dias > 60) return "Escolha quantos dias a mais.";
   const p = await pedidoPorId(id);
-  if (!p || p.status !== "expirado") return "Só dá para reabrir um pedido expirado.";
-  if (p.priceCents && p.decidedAt && !p.decisionReasons.length) {
-    // Estava aprovado e o pagamento venceu: nova cobrança (a antiga é cancelada).
-    if (p.mpPreferenceId) await cancelarOrder(p.mpPreferenceId);
-    const pref = await criarPreferencia(p);
-    if ("erro" in pref) return pref.erro;
-    await exec(
-      `UPDATE sponsored_orders SET status = 'aguardando_pagamento', mp_preference_id = ?, mp_init_point = ?, mp_pref_expires_at = ?, closed_at = NULL
-       WHERE id = ? AND status = 'expirado'`,
-      [pref.id, pref.initPoint, sqlData(pref.expira), id],
-    );
-  } else {
-    await exec(
-      `UPDATE sponsored_orders SET status = ?, link_expires_at = UTC_TIMESTAMP() + INTERVAL ${PRAZO_LINK_DIAS} DAY, closed_at = NULL WHERE id = ? AND status = 'expirado'`,
-      [p.submissions > 0 ? "ajuste" : "aguardando_envio", id],
-    );
+  if (!p || !["aguardando_envio", "ajuste", "aguardando_pagamento", "expirado"].includes(p.status)) return "Este pedido não tem prazo para estender.";
+  const mudou = "O pedido mudou de situação enquanto você decidia. Recarregue a página.";
+
+  if (!naEtapaDoPagamento(p)) {
+    const status = p.status !== "expirado" ? p.status : p.submissions > 0 ? "ajuste" : "aguardando_envio";
+    const ate = novoPrazo(p.linkExpiresAt, dias);
+    const r = await exec("UPDATE sponsored_orders SET status = ?, link_expires_at = ?, closed_at = NULL WHERE id = ? AND status = ?", [status, sqlData(ate), id, p.status]);
+    if (!r.affected) return mudou;
+    await evento(id, "prazo", { dias, ate: ate.toISOString(), reaberto: p.status === "expirado" });
+    return null;
   }
-  await evento(id, "reaberto");
+
+  // O cliente pode ter acabado de pagar a cobrança antiga: nesse caso não se cria outra.
+  if (p.mpPreferenceId) {
+    const antiga = await consultarOrder(p.mpPreferenceId);
+    if (antiga.ok && ["processed", "processing"].includes(antiga.data.status)) return "Há um pagamento feito ou em andamento nesta cobrança. Use \"Conferir pagamento agora\".";
+    if (!antiga.ok && mpConfigurado() && antiga.status !== 404) return `Não deu para conferir a cobrança atual, nada foi mudado. ${antiga.erro}`;
+  }
+  let ate = novoPrazo(p.mpPrefExpiresAt, dias);
+  let nova: { id: string; initPoint: string } | null = null;
+  if (!porFora) {
+    const pref = await criarPreferencia(p, Math.ceil((ate.getTime() - Date.now()) / 86400_000));
+    if ("erro" in pref) return pref.erro;
+    nova = pref;
+    ate = pref.expira;
+  }
+  const r = await exec(
+    `UPDATE sponsored_orders SET status = 'aguardando_pagamento', mp_preference_id = ?, mp_init_point = ?, mp_pref_expires_at = ?, closed_at = NULL
+     WHERE id = ? AND status = ? AND mp_payment_id IS NULL`,
+    [nova?.id ?? null, nova?.initPoint ?? null, sqlData(ate), id, p.status],
+  );
+  if (!r.affected) {
+    if (nova) await cancelarOrder(nova.id);
+    return mudou;
+  }
+  // Só depois de gravar a nova: a antiga é cancelada para o cliente não pagar duas vezes.
+  const antigaCancelada = p.mpPreferenceId ? await cancelarOrder(p.mpPreferenceId) : null;
+  await evento(id, "prazo", { dias, ate: ate.toISOString(), porFora, reaberto: p.status === "expirado", antiga: p.mpPreferenceId, antiga_cancelada: antigaCancelada });
   return null;
 }
 

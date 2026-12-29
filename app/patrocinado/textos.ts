@@ -1,6 +1,7 @@
 // Textos prontos para o dono colar na resposta do e-mail (etapa 1; na etapa 2 viram e-mails automáticos).
 import { MARCA_FATURA, MOTIVOS_AJUSTE, MOTIVOS_RECUSA, PRAZO_LINK_DIAS, REDE, SITE_NOME } from "./config";
 import { aPartirDe, diaBR, formatarReais, quandoBR } from "./precos";
+import { pagoPorFora } from "./referencia";
 import type { Pedido } from "./tipos";
 
 const ola = (nome?: string | null) => (nome ? `Olá, ${nome.split(" ")[0]}!` : "Olá!");
@@ -23,7 +24,7 @@ export function textoInicial(nome: string | null, link: string, aPartirDeCentavo
 /** Mensagem da situação atual do pedido (painel → "Texto pronto"). */
 export function textoDaSituacao(p: Pedido, link: string, urlMateria?: string | null): string {
   const nota = p.decisionNote ? `${p.decisionNote.trim()} ` : "";
-  const fatura = `A cobrança pode aparecer na fatura como ${MARCA_FATURA} ou ${REDE}.`;
+  const fatura = pagoPorFora(p) ? "" : `A cobrança pode aparecer na fatura como ${MARCA_FATURA} ou ${REDE}.`;
   switch (p.status) {
     case "aguardando_envio":
       return textoInicial(p.contactName, link);
@@ -32,6 +33,8 @@ export function textoDaSituacao(p: Pedido, link: string, urlMateria?: string | n
     case "ajuste":
       return `${ola(p.contactName)} Revisamos seu texto e precisamos de um ajuste antes de seguir: ${motivos(p.decisionReasons, MOTIVOS_AJUSTE)}. ${nota}É só abrir o mesmo link, corrigir e enviar de novo (vale até ${quandoBR(p.linkExpiresAt)}): ${link}`;
     case "aguardando_pagamento":
+      if (!p.mpInitPoint)
+        return `${ola(p.contactName)} Seu texto foi aprovado. O valor é ${formatarReais(p.priceCents ?? 0)}, com pagamento combinado por e-mail até ${quandoBR(p.mpPrefExpiresAt)}. Assim que confirmarmos o recebimento, a matéria entra no ar ${p.publishAt ? `em ${quandoBR(p.publishAt)}` : "na hora"}. Você acompanha por aqui: ${link}`;
       return `${ola(p.contactName)} Seu texto foi aprovado. O pagamento (${formatarReais(p.priceCents ?? 0)}, Pix ou cartão) está no mesmo link, válido até ${quandoBR(p.mpPrefExpiresAt)}: ${link}. Assim que o pagamento for confirmado, a matéria entra no ar ${p.publishAt ? `em ${quandoBR(p.publishAt)}` : "na hora"}. ${fatura}`;
     case "pago":
       return `${ola(p.contactName)} Pagamento confirmado. A matéria será publicada em ${quandoBR(p.publishAt)}. ${fatura}`;

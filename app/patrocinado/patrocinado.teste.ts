@@ -4,7 +4,7 @@ import { checar, termosRecusados, validarEnvio } from "./checagem";
 import { aplicarLinksAntigos, corpoDoPedido, garantirMarcaVideo, limparTexto, linksDoTexto, textoParaBlocos, tirarMarca } from "./formato";
 import { extrasValidos, proximaVaga } from "./extras";
 import { contarPalavras, formatarReais, lerReais, precoCentavos, TABELA_PADRAO } from "./precos";
-import { idDaReferencia, lerReferencia } from "./referencia";
+import { idDaReferencia, lerReferencia, novoPrazo, pagoPorFora, referenciaFora } from "./referencia";
 import type { ExtraPedido, FichaJogo } from "./tipos";
 import { rotuloLoja, validarFicha, youtubeId } from "./vitrine";
 
@@ -13,6 +13,12 @@ const base = { pacote: "pequena" as const, titulo: "Um título bom o bastante", 
 const bloqueios = (c: Parameters<typeof checar>[0]) => checar(c).filter((x) => x.level === "bloqueio").map((x) => x.code);
 
 assert.equal(contarPalavras("olá, mundo! é-um teste"), 4);
+const agora = Date.parse("2026-12-29T12:00:00Z");
+assert.equal(novoPrazo("2026-12-31T12:00:00Z", 7, agora).toISOString(), "2027-01-07T12:00:00.000Z"); // soma ao prazo atual
+assert.equal(novoPrazo("2026-12-20T12:00:00Z", 7, agora).toISOString(), "2027-01-05T12:00:00.000Z"); // vencido: a partir de agora
+assert.equal(novoPrazo(null, 3, agora).toISOString(), "2027-01-01T12:00:00.000Z");
+assert.ok(pagoPorFora({ mpPaymentId: referenciaFora(21) }));
+assert.ok(!pagoPorFora({ mpPaymentId: "ORD01" }) && !pagoPorFora({ mpPaymentId: null }));
 assert.deepEqual(bloqueios({ ...base, texto: palavras(600) }), []);
 assert.deepEqual(bloqueios({ ...base, texto: palavras(601) }), ["palavras"]);
 assert.ok(bloqueios({ ...base, texto: palavras(200), links: [{ url: "https://a.com", label: "a" }, { url: "https://b.com", label: "b" }] }).includes("links"));

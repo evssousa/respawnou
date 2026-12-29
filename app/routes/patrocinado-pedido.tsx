@@ -20,6 +20,7 @@ import { DURACOES, EDITORIAS, EXTRAS, ROTA_INICIO, SECAO_DESTINO, FRASE_FATURA, 
 import { adicionarImagem, pedidoPorToken, removerImagem, salvarEnvio } from "~/patrocinado/pedidos.server";
 import { contarPalavras, diaBR, formatarReais, precoCentavos, quandoBR, type TabelaPrecos } from "~/patrocinado/precos";
 import { carregarPrecos } from "~/patrocinado/precos.server";
+import { pagoPorFora } from "~/patrocinado/referencia";
 import { conciliar, conciliarPagamentosAvulsos } from "~/patrocinado/publicar.server";
 import { iniciarProrrogacao, podeProrrogar } from "~/patrocinado/prorrogacao.server";
 import { avisarCliente, avisarDono } from "~/patrocinado/avisos.server";
@@ -139,6 +140,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       preco: p.priceCents,
       pagarUrl: p.status === "aguardando_pagamento" ? p.mpInitPoint : null,
       pagarAte: p.mpPrefExpiresAt,
+      porFora: p.status === "aguardando_pagamento" ? !p.mpInitPoint : pagoPorFora(p),
       liveUntil: p.liveUntil,
       closedAt: p.closedAt,
       urlMateria,
@@ -352,11 +354,20 @@ function Situacao({ d }: { d: D }) {
               Pagar com Pix ou cartão →
             </a>
           )}
-          <p className="font-mono text-xs text-muted">PIX · CARTÃO À VISTA</p>
-          <p className="text-sm text-body">
-            Pagamento seguro pelo Mercado Pago. O cartão não passa pelo nosso site. Este pagamento vale até {quandoBR(d.pagarAte)}.
-          </p>
-          <p className="text-sm text-body">{FRASE_FATURA}</p>
+          {d.porFora ? (
+            <p className="text-[15px] text-paper">
+              O pagamento foi combinado por e-mail e vale até {quandoBR(d.pagarAte)}. Assim que confirmarmos o recebimento, a matéria entra no ar
+              {d.publishAt ? ` em ${quandoBR(d.publishAt)}` : ""} e você recebe um aviso.
+            </p>
+          ) : (
+            <>
+              <p className="font-mono text-xs text-muted">PIX · CARTÃO À VISTA</p>
+              <p className="text-sm text-body">
+                Pagamento seguro pelo Mercado Pago. O cartão não passa pelo nosso site. Este pagamento vale até {quandoBR(d.pagarAte)}.
+              </p>
+              <p className="text-sm text-body">{FRASE_FATURA}</p>
+            </>
+          )}
           <Resumo d={d} />
         </section>
       );
@@ -365,7 +376,7 @@ function Situacao({ d }: { d: D }) {
         <>
           <Faixa tom="ok" titulo="PAGAMENTO CONFIRMADO">
             <p>A matéria será publicada em {quandoBR(d.publishAt)}.</p>
-            <p className="text-sm text-body">{FRASE_FATURA}</p>
+            {!d.porFora && <p className="text-sm text-body">{FRASE_FATURA}</p>}
           </Faixa>
           <SeusExtras d={d} />
         </>

@@ -11,6 +11,7 @@ import { boostsDoPedido, type Boost } from "./extras.server";
 import { evento, linkDoPedido, pedidoPorId } from "./pedidos.server";
 import { aPartirDe, diaBR, formatarReais, precoCentavos, quandoBR } from "./precos";
 import { carregarPrecos } from "./precos.server";
+import { pagoPorFora } from "./referencia";
 import type { Pedido } from "./tipos";
 
 async function urlDaMateria(p: Pedido) {
@@ -146,7 +147,7 @@ export async function emailDaSituacao(p: Pedido): Promise<Email | null> {
           ...(p.liveUntil ? ([["No ar até", diaBR(p.liveUntil)]] as [string, string][]) : []),
           ...linhasDeBoosts(boosts),
         ]),
-        rodape: ["Este e-mail serve como recibo simples, sem valor fiscal.", fatura],
+        rodape: ["Este e-mail serve como recibo simples, sem valor fiscal.", ...(pagoPorFora(p) ? [] : [fatura])],
       };
     }
     case "recusado":
@@ -216,6 +217,41 @@ async function enviarAoCliente(p: Pedido, e: Email, tipo: string) {
   }
   const ok = await sendMail({ to: p.contactEmail, subject: e.assunto, text: texto(e), html: html(e) });
   await evento(p.id, "email", { tipo, enviado: ok });
+}
+
+/** Prazo estendido (ou pedido reaberto) pelo painel. */
+export async function avisarPrazo(id: number): Promise<void> {
+  try {
+    const p = await pedidoPorId(id);
+    if (!p) return;
+    const pagamento = p.status === "aguardando_pagamento";
+    const porFora = pagamento && !p.mpInitPoint;
+    const ate = quandoBR(pagamento ? p.mpPrefExpiresAt : p.linkExpiresAt, true);
+    const titulo = p.title ? `“${p.title}”` : "a sua matéria";
+    await enviarAoCliente(
+      p,
+      {
+        assunto: `Você tem mais prazo (pedido #${p.id})`,
+        resumo: `O novo prazo vai até ${ate}.`,
+        titulo: "Você tem mais prazo",
+        saudacao: primeiroNome(p) ? `Olá, ${primeiroNome(p)}!` : "Olá!",
+        paragrafos: [
+          pagamento ? `Estendemos o prazo para o pagamento de ${titulo} até **${ate}**.` : `Estendemos o prazo para você enviar ${titulo} até **${ate}**.`,
+          porFora
+            ? "O pagamento segue como combinamos por e-mail. Se tiver qualquer dúvida, é só responder esta mensagem."
+            : pagamento
+              ? "O pagamento continua no mesmo link do pedido, por Pix ou cartão."
+              : "O link do pedido continua o mesmo.",
+        ],
+        ...(pagamento ? { destaque: formatarReais(p.priceCents ?? 0) } : {}),
+        botao: { rotulo: pagamento && !porFora ? "Pagar com Pix ou cartão" : "Abrir o pedido", url: linkDoPedido(p.token) },
+        detalhes: detalhesDo(p, [["Novo prazo", ate]]),
+      },
+      "prazo",
+    );
+  } catch (err) {
+    console.error("[patrocinado] e-mail de prazo:", err);
+  }
 }
 
 /** "Sua matéria sai do ar em 15 dias": oferece a prorrogação pelo link. */
