@@ -27,6 +27,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ falta
 
 ## Pendências suas
 
+- **Pedido patrocinado #21 (venceu em 29/12):** decidir se reabre agora (Anúncios → Pedidos → Encerrados → #21 → "Reabrir com novo prazo", com "Pagamento por fora"). Quando receber: "Confirmar pagamento e publicar".
+- **02/01/2027, promoção de ano novo:** em Anúncios → Preços e textos, clicar na ordem: tabela nova, #21 (se não pagou até 31/12) e e-mail aos interessados. Antes dessa data os botões ficam travados.
 - **Rascunho parado em Matérias:** ler e publicar ou apagar o de número 186. O 206 é a matéria do pedido patrocinado #21: **não apagar** (sai sozinho quando o pagamento for confirmado).
 - **Quando o AdSense aprovar:** criar os 4 blocos e colar os IDs no painel ([anuncios.md](anuncios.md), fase C) e enviar ao IGDB o e-mail que o Claude escrever.
 

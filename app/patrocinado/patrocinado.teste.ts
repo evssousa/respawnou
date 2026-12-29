@@ -5,6 +5,7 @@ import { aplicarLinksAntigos, corpoDoPedido, garantirMarcaVideo, limparTexto, li
 import { extrasValidos, proximaVaga } from "./extras";
 import { contarPalavras, formatarReais, lerReais, precoCentavos, TABELA_PADRAO } from "./precos";
 import { idDaReferencia, lerReferencia, novoPrazo, pagoPorFora, referenciaFora } from "./referencia";
+import { promoAplicada, promoLiberada, TABELA_PROMO } from "./promocao";
 import type { ExtraPedido, FichaJogo } from "./tipos";
 import { rotuloLoja, validarFicha, youtubeId } from "./vitrine";
 
@@ -19,6 +20,12 @@ assert.equal(novoPrazo("2026-12-20T12:00:00Z", 7, agora).toISOString(), "2027-01
 assert.equal(novoPrazo(null, 3, agora).toISOString(), "2027-01-01T12:00:00.000Z");
 assert.ok(pagoPorFora({ mpPaymentId: referenciaFora(21) }));
 assert.ok(!pagoPorFora({ mpPaymentId: "ORD01" }) && !pagoPorFora({ mpPaymentId: null }));
+const tabelaPromo = { ...TABELA_PROMO, extrasAtivos: TABELA_PADRAO.extrasAtivos };
+assert.ok(!promoLiberada(Date.parse("2027-01-01T23:59:00-03:00")) && promoLiberada(Date.parse("2027-01-02T00:00:00-03:00")));
+assert.ok(promoAplicada(tabelaPromo) && !promoAplicada(TABELA_PADRAO));
+const comExtras = [{ codigo: "home_principal" as const, opcao: "72h" }, { codigo: "home_log" as const, opcao: "72h" }, { codigo: "lateral" as const, opcao: "30d" }];
+assert.equal(precoCentavos("vitrine", "perm", TABELA_PADRAO, comExtras), 7550);
+assert.equal(precoCentavos("vitrine", "perm", tabelaPromo, comExtras), 3350);
 assert.deepEqual(bloqueios({ ...base, texto: palavras(600) }), []);
 assert.deepEqual(bloqueios({ ...base, texto: palavras(601) }), ["palavras"]);
 assert.ok(bloqueios({ ...base, texto: palavras(200), links: [{ url: "https://a.com", label: "a" }, { url: "https://b.com", label: "b" }] }).includes("links"));

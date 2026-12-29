@@ -2,6 +2,7 @@
 
 O que já foi feito, mais recente no topo. **Só consulta:** o que falta está no [README.md](README.md). Procure por palavra em vez de ler inteiro.
 
+- 2026-12-29: promoção de ano novo **preparada, não aplicada**: cartão em Anúncios → Preços e textos (tabela a partir de R$ 4,90, preço novo para o pedido aprovado e não pago, e-mail a quem não enviou a matéria), travado no servidor até 02/01/2027 e some sozinho em 01/02/2027. Sem migration.
 - 2026-12-29: painel do pedido ganhou "Estender o prazo" (link ou pagamento, também reabre expirado) e "Pagamento por fora": sem cobrança no Mercado Pago, o dono confirma o recebimento e a matéria é publicada. Sem migration.
 - 2026-12-27: `/ads.txt` volta a ser servido pelo site; o redirecionamento para a WeForAds dava 404 e o AdSense não achava a nossa linha. WeForAds encerrada pelo dono e tirada do código.
 - 2026-12-27: robô: a checagem de números inventados passou a reconhecer "23rd", "16GB" e "15,000" = "15 mil" (`inventedNumbers` em `text.ts`; teste em `scripts/test-numeros.ts`). Corrigido no criasite, respawnou e vibecoin.

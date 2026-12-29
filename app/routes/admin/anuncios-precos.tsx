@@ -9,15 +9,18 @@ import { DURACOES, EXTRAS, PACOTES } from "~/patrocinado/config";
 import { assinaturaHtml, modeloHtml, modelosDeResposta, type Modelo } from "~/patrocinado/modelos";
 import { CODIGOS_EXTRA, formatarReais, lerReais, TABELA_PADRAO, type TabelaPrecos } from "~/patrocinado/precos";
 import { carregarPrecos, salvarPrecos } from "~/patrocinado/precos.server";
+import { aplicarTabelaPromo, enviarPromocao, painelPromocao, promocaoNoAprovado } from "~/patrocinado/promocao.server";
+import { PromocaoCard } from "~/patrocinado/promocao-card";
 import { Copiar, CopiarFormatado } from "~/patrocinado/ui";
 
 export const meta = () => adminMeta("Preços e textos");
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const precos = await carregarPrecos();
+  const [precos, promo] = await Promise.all([carregarPrecos(), painelPromocao()]);
   return {
     precos,
+    promo,
     padrao: TABELA_PADRAO,
     modelos: modelosDeResposta(SITE.url, precos).map((m) => ({ ...m, html: modeloHtml(m.texto, SITE.url, SITE.email) })),
     assinatura: assinaturaHtml(SITE.url, SITE.email),
@@ -27,10 +30,27 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   await requireAdmin(request);
   const f = await request.formData();
+  const intent = String(f.get("intent") ?? "");
+  if (intent.startsWith("promo_")) {
+    const falhou = (erro: string) => data({ erro, precosOk: null, promoOk: null }, { status: 400 });
+    if (intent === "promo_tabela") {
+      const erro = await aplicarTabelaPromo();
+      return erro ? falhou(erro) : { erro: null, precosOk: null, promoOk: "Tabela da promoção no ar." };
+    }
+    if (f.get("confirmo") !== "1") return falhou("Marque a caixa de confirmação antes de enviar.");
+    if (intent === "promo_enviar") {
+      const r = await enviarPromocao(f.getAll("id").map(Number));
+      return typeof r === "string" ? falhou(r) : { erro: null, precosOk: null, promoOk: `Enviando ${r} e-mail(s), um a cada 2 segundos ou pouco mais. Recarregue a página para acompanhar.` };
+    }
+    if (intent === "promo_aprovado") {
+      const erro = await promocaoNoAprovado(Number(f.get("id")), f.get("por_fora") === "1");
+      return erro ? falhou(erro) : { erro: null, precosOk: null, promoOk: "Preço novo aplicado, prazo reaberto e e-mail enviado." };
+    }
+  }
   if (f.get("intent") === "precos" || f.get("intent") === "precos_padrao") {
     if (f.get("intent") === "precos_padrao") {
       await salvarPrecos(null);
-      return { erro: null, precosOk: "Preços voltaram ao padrão." };
+      return { erro: null, promoOk: null, precosOk: "Preços voltaram ao padrão." };
     }
     const ler = (k: string, min: number) => {
       const v = String(f.get(k) ?? "").trim();
@@ -49,11 +69,11 @@ export async function action({ request }: Route.ActionArgs) {
       t.extras[c] = Object.fromEntries(Object.keys(EXTRAS[c].opcoes).map((o) => [o, ler(`e_${c}_${o}`, 100) ?? -1]));
     }
     if ([...Object.values(t.pacotes), ...Object.values(t.duracoes), ...Object.values(t.prorrogacao), ...CODIGOS_EXTRA.flatMap((c) => Object.values(t.extras[c]))].some((x) => x < 0))
-      return data({ erro: "Preço inválido: use o formato 49,90 (pacotes a partir de 1,00; tempo no ar pode ser 0).", precosOk: null }, { status: 400 });
+      return data({ erro: "Preço inválido: use o formato 49,90 (pacotes a partir de 1,00; tempo no ar pode ser 0).", precosOk: null, promoOk: null }, { status: 400 });
     await salvarPrecos(t);
-    return { erro: null, precosOk: "Preços salvos. Valem para os próximos pedidos aprovados (os já aprovados mantêm o valor)." };
+    return { erro: null, promoOk: null, precosOk: "Preços salvos. Valem para os próximos pedidos aprovados (os já aprovados mantêm o valor)." };
   }
-  return data({ erro: "Ação desconhecida.", precosOk: null }, { status: 400 });
+  return data({ erro: "Ação desconhecida.", precosOk: null, promoOk: null }, { status: 400 });
 }
 
 export default function AdminAnunciosPrecos({ loaderData: d, actionData }: Route.ComponentProps) {
@@ -61,6 +81,8 @@ export default function AdminAnunciosPrecos({ loaderData: d, actionData }: Route
     <>
       <PageTitle>Preços e textos</PageTitle>
       {actionData?.erro && <Notice tone="warn">{actionData.erro}</Notice>}
+      {actionData?.promoOk && <Notice>{actionData.promoOk}</Notice>}
+      {d.promo && <PromocaoCard d={d.promo} />}
       <Precos precos={d.precos} padrao={d.padrao} msg={actionData?.precosOk ?? undefined} />
       <Modelos modelos={d.modelos} assinatura={d.assinatura} />
     </>

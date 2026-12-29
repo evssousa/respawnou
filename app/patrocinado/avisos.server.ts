@@ -20,7 +20,7 @@ async function urlDaMateria(p: Pedido) {
   return post ? absoluteUrl(`/${post.section}/${post.slug}`) : null;
 }
 
-const primeiroNome = (p: Pedido) => (p.contactName || "").trim().split(/\s+/)[0] || "";
+export const primeiroNome = (p: Pedido) => (p.contactName || "").trim().split(/\s+/)[0] || "";
 const motivosDe = (p: Pedido) =>
   p.decisionReasons.map((c) => [...MOTIVOS_AJUSTE, ...MOTIVOS_RECUSA].find((m) => m.code === c)?.text).filter(Boolean) as string[];
 
@@ -210,13 +210,14 @@ export async function avisarCliente(id: number): Promise<void> {
   }
 }
 
-async function enviarAoCliente(p: Pedido, e: Email, tipo: string) {
+export async function enviarAoCliente(p: Pedido, e: Email, tipo: string): Promise<boolean> {
   if (!mailConfigured()) {
     await evento(p.id, "email", { tipo, enviado: false, motivo: "SMTP não configurado" });
-    return;
+    return false;
   }
   const ok = await sendMail({ to: p.contactEmail, subject: e.assunto, text: texto(e), html: html(e) });
   await evento(p.id, "email", { tipo, enviado: ok });
+  return ok;
 }
 
 /** Prazo estendido (ou pedido reaberto) pelo painel. */

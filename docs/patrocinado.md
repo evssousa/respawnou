@@ -929,3 +929,11 @@ A conta Mercado Pago (CPF) **já está criada**. Falta, nesta ordem:
     promete "número de leituras 30 dias depois"; aqui o cliente envia o texto e não há relatório (decisão do dono).
     Recomendo: no criasite, o formato padrão vira o deste plano (texto do cliente, revisado, sem relatório) e "escrito
     pela redação" fica como extra (PT26); ajustar o mídia kit quando ele for executado.
+
+## Promoção de ano novo (temporário, 2026-12-29)
+
+- Código: `app/patrocinado/promocao.ts` (datas, tabela e textos), `promocao.server.ts` (quem recebe e envio) e `promocao-card.tsx`. Nada acontece sem clique, e o servidor recusa antes de `PROMO_INICIO`.
+- Recebe o e-mail: pedido criado antes de 02/01/2027, sem nenhum envio, expirado ou com link aberto; um por endereço. O link passa a valer 15 dias.
+- Pedido aprovado e não pago: valor recalculado pela tabela nova, prazo de 15 dias, com ou sem Mercado Pago.
+- O e-mail só sai com a tabela nova no ar. Quem já recebeu não recebe de novo; falha pode ser reenviada (evento `email`, tipo `promo_ano_novo`).
+- Desfazer os preços: Mudar preços → "Voltar ao padrão". Depois de fevereiro, os três arquivos podem ser apagados.
