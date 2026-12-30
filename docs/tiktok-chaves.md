@@ -95,7 +95,7 @@ padrão, "Rascunho no app") é o que vamos testar primeiro.
 1. Com o **Sandbox** selecionado no topo, abra **Credentials**: copie o **"Client key"** e o **"Client secret"**.
    (As chaves do Sandbox podem ser diferentes das do Production. Para os testes usamos as do Sandbox; quando o app for
    aprovado, trocamos pelas do Production.)
-2. Coolify (`https://painel.criasite.app`) → projeto do respawnou → app → **Environment Variables** → adicione:
+2. Coolify (`https://painel.midiakest.com.br`) → projeto do respawnou → app → **Environment Variables** → adicione:
    - `TIKTOK_CLIENT_KEY` = o Client key
    - `TIKTOK_CLIENT_SECRET` = o Client secret
 
